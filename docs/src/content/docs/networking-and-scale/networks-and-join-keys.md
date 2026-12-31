@@ -7,7 +7,7 @@ Start an FDC cluster on one machine or connect workers across your network. A jo
 
 ## Create a cell
 
-A *cell* is one FDC cluster. Its control service manages the cluster, and its workers run models. You can run both on the same machine.
+Each FDC cluster pairs a control service that manages coordination with workers that run models. You can run both on the same machine.
 
 In [your host configuration](/fdc-cli/reference/configuration/), add a `[control]` section, a `[worker]` section, or both. Point control at its etcd database and tell each worker how to reach control. On a LAN, set where each service listens and which address it announces. Give each service the TLS credentials it needs to connect.
 

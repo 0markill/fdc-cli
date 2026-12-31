@@ -155,7 +155,7 @@ Run your own relay so devices can connect when firewalls block a direct path.
 fdc relay serve --config ./relay.toml
 ```
 
-`--config` points to the relay’s addresses, TLS files, and limits. The CLI looks for `fdc-relay` beside its own executable. If your relay is installed elsewhere, run the component directly. See [self-hosted relay setup](/fdc-cli/networking-and-scale/self-hosted-relay/).
+`--config` points to the relay’s addresses, TLS files, and limits. The CLI looks for `fdc-relay` beside its own executable. If your relay is installed elsewhere, run the binary directly. See [self-hosted relay setup](/fdc-cli/networking-and-scale/self-hosted-relay/).
 
 :::note
 Coming in a future release. For now, check service logs and listener health in place of `fdc relay status`.
@@ -170,10 +170,10 @@ fdc discover --local-only --root ./models
 fdc discover --local-only --root ./models inspect model.gguf --explain
 ```
 
-The first command lists files in the named root. The second narrows the results to `model.gguf`, if present. Add `--explain` to see whether the result establishes how the model can run. A local match alone can’t tell you what a worker can run.
+The first command lists files in the named root. The second narrows the results to `model.gguf`, if present. Add `--explain` to see whether the result confirms how the model can run. A local match alone can’t tell you what a worker can run.
 
 - Repeat `--root` to search additional directories. The default is `~/.fdc/models`.
-- Use `--refresh` to revalidate catalog feeds. Use `--offline` to skip network access and use eligible cached data. Use `--local-only` to search local files without catalog caches.
+- Use `--refresh` to revalidate catalog feeds. Use `--offline` to skip network access and use available cached data. Use `--local-only` to search local files without catalog caches.
 - The CLI accepts `--for` for an intended use and `--context-length` for a token count. Ranking by these settings is coming in a future release.
 
 ## fdc catalog
@@ -206,7 +206,7 @@ Make a model available on your network using a file that describes its exact con
 fdc deploy --manifest ./model.toml --model ./model.gguf
 ```
 
-Use `--manifest` for the flat TOML deployment file. `--model` supplies the model’s location. In the example, `./model.gguf` refers to the file inside the worker’s `models` root. If you supply `--model`, you can repeat `--mirror` for other locations of the same artifact. Set `--context-length` in tokens to override the manifest’s context length.
+Use `--manifest` for the flat TOML deployment file. `--model` supplies the model’s location. In the example, `./model.gguf` refers to the file inside the worker’s `models` root. If you supply `--model`, you can repeat `--mirror` for other locations of the same file. Set `--context-length` in tokens to override the manifest’s context length.
 
 Run `fdc status` afterward to check when workers are ready. See [manifest fields and source formats](/fdc-cli/models/deploying-models/).
 
@@ -242,7 +242,7 @@ fdc adapter inspect ADAPTER_ID
 | Drain or remove an adapter | Run `fdc adapter drain ADAPTER_ID --deadline-millis 30000` to wait for workers to release it. Then use `fdc adapter remove ADAPTER_ID`. |
 | Work with files offline | Use `fdc adapter convert`, `modify`, `merge`, `transfer`, or `evaluate`. The command forwards your arguments to its optional toolkit executable beside the CLI. |
 
-When registering or replacing a file, give the artifact revision, size, and digest. `--digest-algorithm` accepts `sha256` or `blake3`. Repeat `--source ROOT:PATH` to list places workers can read the file. For replacement, `--expected-revision` checks that the record hasn’t changed since you inspected it.
+When registering or replacing a file, give the file’s revision, size, and digest. `--digest-algorithm` accepts `sha256` or `blake3`. Repeat `--source ROOT:PATH` to list places workers can read the file. For replacement, `--expected-revision` checks that the record hasn’t changed since you inspected it.
 
 When registering, repeat `--label KEY=VALUE` or `--annotation KEY=TEXT` for metadata. To identify the original base of a quantized model, supply all three of `--base-model-revision`, `--base-model-digest-algorithm`, and `--base-model-digest`. If you’re checking the vocabulary, supply `--expected-vocabulary-digest-algorithm` and `--expected-vocabulary-digest` together.
 

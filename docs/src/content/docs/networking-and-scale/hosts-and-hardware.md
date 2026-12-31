@@ -7,13 +7,13 @@ FDC can run models on a CPU and use GPU memory (VRAM) to speed things up when av
 
 ## Start and check a host
 
-Start with a local hardware preview. It reports the number of logical processors. The `--compare` flag also tells you that FDC needs measurements from workers to compare backends.
+Start with a local hardware preview. It shows how many logical processors this machine has. With `--compare`, it also notes that comparing backends requires measurements from connected workers.
 
 ```sh
 fdc host preview --compare
 ```
 
-Start the services you set up in your host config. The supervisor runs in the foreground, so use a second terminal to list workers in your current context.
+Start the services you set up in your host config. The host runner stays in the foreground, so open a second terminal to list workers in your current context.
 
 ```sh
 fdc host start --config ./config/host.toml
@@ -34,7 +34,7 @@ Workers discover the CPU and supported accelerators in your build, including App
 
 If a model is bigger than available RAM, check whether it can [stream weights from SSD](/fdc-cli/models/execution-and-tuning/). Leave room for the disk cache, data moving into memory, and the model's work on each request.
 
-To cap a worker's memory or disk use, set `[resources].max_memory_bytes` and `[resources].max_storage_bytes` in its config, then restart the role. The supervisor's role-specific `memory_bytes` sets a separate limit for the worker or control process. The CLI preview assumes you haven't asked for a cap. Workers, the supervisor, and the OS still enforce their budgets.
+To cap a worker's memory or disk use, set `[resources].max_memory_bytes` and `[resources].max_storage_bytes` in its config, then restart that role. The host runner's role-specific `memory_bytes` sets a separate limit for the worker or control process. The CLI preview assumes you haven't set a cap—workers, the host runner, and the OS still enforce their budgets.
 
 :::note
 Changing limits and stopping a host directly from the CLI are coming in a future release. These are the CLI forms for those operations.

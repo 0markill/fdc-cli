@@ -9,11 +9,11 @@ A deployment keeps the model and tokenizer identities fixed. Each identity recor
 
 ## Choose a source
 
-A source tells workers where to read the model file. For a local file, put it under an artifact root. That's a named directory in the worker config. For remote files, configure a named store the workers can reach.
+A source tells workers where to read the model file. For a local file, put it under a file root. That's a named directory in the worker config. For remote files, configure a named store the workers can reach.
 
 | Where your file lives | What you pass to FDC | What workers need |
 | --- | --- | --- |
-| Local disk | `./model.gguf` or `local://models/model.gguf` | A configured `models` artifact root. Paths starting with `./` are relative to that root. |
+| Local disk | `./model.gguf` or `local://models/model.gguf` | A configured `models` file root. Paths starting with `./` are relative to that root. |
 | HTTPS | `https://model-store.example.org/path/model.gguf` | An object store named `model-store.example.org`. FDC uses the rest of the path as the object key. |
 | S3 | `s3://inference-assets/models/model.gguf` | A configured store named `inference-assets`. |
 | Hugging Face | `hf://org/repo/resolve/revision/model.gguf` | A configured store matching the URL host. You can also download the GGUF at a fixed revision and put it in your local root. |

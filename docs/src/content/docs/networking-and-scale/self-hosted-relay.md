@@ -34,7 +34,7 @@ Start the relay in the foreground. The wrapper looks for `fdc-relay` beside the 
 fdc relay serve --config ./relay.toml
 ```
 
-If your installer put the component in a subdirectory, call the standalone binary from that location. It starts the same service.
+If your installer put the relay in a subdirectory, run the standalone binary from there. It starts the same service.
 
 ```sh
 fdc-relay serve --config ./relay.toml

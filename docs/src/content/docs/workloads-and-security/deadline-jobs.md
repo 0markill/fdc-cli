@@ -35,7 +35,7 @@ FDC uploads your input in chunks and checks the server’s reply before printing
 If you lose the reply, retry with the same operation ID, deployment and creation revision, timestamps, privacy setting, and input. Use a fresh ID for each new job.
 :::
 
-Jobs are private by default. FDC adds `"private": true` to the request even if you omit `--private`. If this job may use an external provider, pass `--allow-external-fallback` in place of `--private`. This skips the automatic privacy mark. External dispatch still needs an eligible route and permission under your serving policy.
+Jobs are private by default. FDC adds `"private": true` to the request even if you omit `--private`. If this job is allowed to use an external provider, pass `--allow-external-fallback` in place of `--private`. This skips the automatic privacy mark. External dispatch still needs a matching route and permission under your serving policy.
 
 ## Watch and retrieve
 

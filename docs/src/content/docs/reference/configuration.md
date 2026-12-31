@@ -53,7 +53,7 @@ Use development mode for loopback testing. For an authenticated operator connect
 | `FDC_CONFIG_B64` | Pass a base64 profile to `fdc profile import` when you omit `--file`. |
 | `FDC_RELEASE_URL` | Set the updater’s download directory when you omit `--release-url`. |
 | `FDC_GATEWAY_CONFIG` | Choose a config file for standalone gateway admin commands when you omit the path. |
-| `FDC_MIRROR`, `FDC_VERSION`, `FDC_INSTALL_DIR` | Set the bootstrap installer’s release root, version, and install directory. |
+| `FDC_MIRROR`, `FDC_VERSION`, `FDC_INSTALL_DIR` | Set the initial setup installer’s release root, version, and install directory. |
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, `FDC_BASE_URL`, `FDC_API_KEY` | FDC passes the variables named in your integration manifest to the client it launches. These point the client at the local connection and give it a session credential. |
 
 ## Gateway
@@ -63,7 +63,7 @@ Use a gateway to give clients one HTTPS URL for looking up routes across FDC clu
 | What you’re setting up | Fields |
 | --- | --- |
 | Addresses and identity | `listen`, `admin_url`, `cluster_id`, `gateway_id`. Use an HTTPS origin for `admin_url`. |
-| Certificates and keys | `certificate_pem`, `private_key_pem`, `ca_pem`, `admin_key`, `ingress_key`, `delegation_key`. Use separate keys for administration, ingress, and request delegation. |
+| Certificates and keys | `certificate_pem`, `private_key_pem`, `ca_pem`, `admin_key`, `ingress_key`, `delegation_key`. Use separate keys for administration, incoming traffic, and request delegation. |
 | Cluster directory | `directory`, `max_cells`, `max_directory_bytes`. The directory tells the gateway which clusters can serve each model or route. |
 | Connection and request limits | `max_connections`, `max_request_bytes`, `timeout_seconds`, `delegation_ttl_seconds`. |
 | Routing | `routes`. Include at least one route. |
@@ -86,7 +86,7 @@ Use `[ceilings]` to set what the relay can carry. Set `max_active_circuits` for 
 
 ## Performance
 
-Preview features go in the top-level `performance_enhancements` list of the startup config. Put the list before any TOML tables. For example, to try fast prompt reuse with eligible adapters, add:
+Preview features go in the top-level `performance_enhancements` list of the startup config. Put the list before any TOML tables. For example, to try fast prompt reuse with compatible adapters, add:
 
 ```toml
 performance_enhancements = ["alora_effective_prefix_reuse"]

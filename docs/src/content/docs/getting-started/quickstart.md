@@ -25,9 +25,10 @@ Have a small instruction-tuned model in GGUF format ready. GGUF is a model file 
 
 You’ll also need etcd to store the cluster’s records and Caddy to give the local model API a trusted HTTPS address. Install Codex CLI or Claude Code separately.
 
-## 2. Start the cell
+<a id="2-start-the-cell"></a>
+## 2. Start the cluster
 
-A cell is FDC’s name for a cluster. Here it’s just your control service and worker on one computer. Start etcd in its own terminal and leave it running. The supplied control config expects it at `http://127.0.0.1:2379`.
+Here your cluster is just your control service and worker on one computer. Start etcd in its own terminal and leave it running. The supplied control config expects it at `http://127.0.0.1:2379`.
 
 In a second terminal, change to the host package directory. The first line uses the default install location. These commands create the model and cache directories and give the worker a private key to identify itself. If the worker already has a key, it keeps it.
 
@@ -54,7 +55,7 @@ shasum -a 256 models/model.gguf
 wc -c < models/model.gguf
 ```
 
-Run the host supervisor from the host package. It starts the control and worker programs next to it. Leave this terminal open while you use FDC.
+Run the host runner (`./fdcctl`) from the host package. It starts and watches the control and worker programs next to it. Leave this terminal open while you use FDC.
 
 ```sh
 ./fdcctl --config ./config/host.toml host run

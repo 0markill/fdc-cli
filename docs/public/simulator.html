@@ -1,2273 +1,2414 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>FDC Distributed Inference Architecture Simulator</title>
-<script>
-try {
-  var p = window.parent !== window ? window.parent.document.documentElement.dataset.theme : null;
-  var s = localStorage.getItem('fdc-sim-scheme');
-  var m = s || p || 'light dark';
-  document.querySelector('meta[name="color-scheme"]').content = (m === 'light' || m === 'dark') ? m : 'light dark';
-} catch (_) {}
-</script>
-<style>
-@layer reset, tokens, layout, components, utilities;
-
-@layer reset {
-  *, *::before, *::after { box-sizing: border-box; }
-  body, h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
-  canvas, svg { display: block; }
-  button, input, select { font: inherit; color: inherit; }
-  button, select { cursor: pointer; }
-  button:disabled { cursor: not-allowed; opacity: 0.45; }
-}
-
-@layer tokens {
-  :root {
-    color-scheme: light dark;
-    &:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
-    &:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
-
-    --bg: light-dark(#f2f5f7, #0b1016);
-    --surface: light-dark(#ffffff, #111821);
-    --surface-2: light-dark(#e9eff3, #17212d);
-    --surface-3: light-dark(#dde6ec, #1e2b3a);
-    --ink: light-dark(#10202b, #e8f0f5);
-    --muted: light-dark(#495e6d, #93a7b7);
-    --line: light-dark(#c6d3dc, #273647);
-    --line-strong: light-dark(#9ab0bf, #3a4f66);
-
-    --mint: light-dark(#0d704a, #6ee7b7);
-    --blue: light-dark(#2457a6, #7cb3ff);
-    --violet: light-dark(#6c3ea8, #c4a4ff);
-    --amber: light-dark(#9a5308, #f2b974);
-    --coral: light-dark(#b32828, #f28b82);
-    --focus: light-dark(#1b5fb8, #8ab4f8);
-
-    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    --radius: 0.75rem;
-    --radius-sm: 0.45rem;
-  }
-}
-
-@layer layout {
-  body {
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--font-sans);
-    font-size: 0.875rem;
-    line-height: 1.45;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  .shell {
-    inline-size: min(1440px, 100%);
-    margin-inline: auto;
-    padding-inline: clamp(0.75rem, 2vw, 1.5rem);
-    padding-block: 1rem 2rem;
-    display: grid;
-    gap: 1rem;
-  }
-
-  .masthead {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem 1.25rem;
-
-    &.embedded {
-      justify-content: flex-end;
-      & .intro { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-    }
-  }
-
-  .intro {
-    max-inline-size: 74ch;
-    & h1 {
-      font-size: clamp(1.35rem, 2.8vw, 1.95rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-    }
-    & p {
-      margin-block-start: 0.35rem;
-      color: var(--muted);
-      font-size: 0.875rem;
-    }
-  }
-
-  .workspace {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
-
-  @media (min-width: 980px) {
-    .workspace {
-      grid-template-columns: minmax(0, 1fr) 21rem;
-    }
-  }
-
-  .main-stack {
-    display: grid;
-    gap: 1rem;
-    min-inline-size: 0;
-  }
-
-  .metrics-strip {
-    display: grid;
-    gap: 0.65rem;
-    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  }
-}
-
-@layer components {
-  .panel {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    min-inline-size: 0;
-  }
-
-  .panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
-    padding: 0.75rem 1rem;
-    border-block-end: 1px solid var(--line);
-
-    & h2 {
-      font-size: 0.92rem;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-    }
-  }
-
-  .panel-body {
-    padding: 0.85rem 1rem;
-  }
-
-  .mono {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .muted { color: var(--muted); font-size: 0.78rem; }
-
-  .pill-row {
-    display: flex;
-    flex-wrap: wrap;
-    flex-wrap: balance;
-    gap: 0.4rem;
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    min-block-size: 2rem;
-    padding: 0.3rem 0.65rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    font-size: 0.78rem;
-    font-weight: 600;
-    white-space: nowrap;
-
-    &:hover:not(:disabled) { border-color: var(--line-strong); }
-    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-
-    &[aria-pressed="true"], &.active {
-      border-color: var(--mint);
-      background: color-mix(in oklab, var(--mint) 14%, var(--surface-2));
-      color: var(--ink);
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem('fdc-sim-scheme');
+      if (saved === 'light' || saved === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch {}
+  </script>
+  <title>FDC Feature Architecture Walkthrough</title>
+  <style>
+    @property --fade-start {
+      syntax: "<length>";
+      inherits: false;
+      initial-value: 0px;
     }
 
-    &.danger[aria-pressed="true"] {
-      border-color: var(--coral);
-      background: color-mix(in oklab, var(--coral) 16%, var(--surface-2));
+    @property --fade-end {
+      syntax: "<length>";
+      inherits: false;
+      initial-value: 0px;
     }
 
-    &.primary {
-      border-color: var(--mint);
-      background: var(--mint);
-      color: light-dark(#ffffff, #07120e);
-    }
-  }
+    @layer reset, tokens, layout, components;
 
-  .field-select {
-    min-block-size: 2rem;
-    padding: 0.25rem 0.55rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    font-size: 0.8rem;
-    font-weight: 600;
-    inline-size: 100%;
+    @layer reset {
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
 
-    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  }
+      body, h1, h2, h3, p, ul, dl, dt, dd, figure {
+        margin: 0;
+      }
 
-  .theme-select {
-    inline-size: auto;
-    min-inline-size: 7rem;
-  }
+      [hidden] {
+        display: none !important;
+      }
 
-  /* Metrics cards */
-  .metric-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 0.75rem 0.9rem;
-    display: grid;
-    gap: 0.25rem;
-
-    & .label {
-      font-size: 0.72rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-    }
-    & .num {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: clamp(1.15rem, 2.2vw, 1.5rem);
-      font-weight: 700;
-      line-height: 1.1;
-    }
-    & .sub {
-      font-size: 0.74rem;
-      color: var(--muted);
-      line-height: 1.35;
-    }
-  }
-
-  /* Topology canvas container */
-  .topo-stage {
-    position: relative;
-    background: var(--bg);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    overflow: clip;
-    container-type: inline-size;
-  }
-
-  .topo-canvas {
-    inline-size: 100%;
-    block-size: 100%;
-  }
-
-  .topo-nodes {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  .node-card {
-    position: absolute;
-    pointer-events: auto;
-    transform: translate(-50%, -50%);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 0.6rem;
-    padding: 0.45rem 0.55rem;
-    text-align: left;
-    display: grid;
-    gap: 0.2rem;
-    min-inline-size: 0;
-    box-shadow: 0 2px 8px color-mix(in oklab, black 18%, transparent);
-
-    &:hover { border-color: var(--tone); }
-    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-    &[data-active="true"] { border-color: var(--tone); border-width: 1.5px; }
-    &[aria-pressed="true"] { border-color: var(--tone); outline: 2px solid var(--tone); outline-offset: 1px; z-index: 12; }
-    &[data-dead="true"] {
-      border-style: dashed;
-      border-color: var(--coral);
-      opacity: 0.68;
+      button, select, input {
+        font: inherit;
+        color: inherit;
+      }
     }
 
-    & .node-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.3rem;
-      font-size: 0.76rem;
-      font-weight: 700;
-      line-height: 1.15;
+    @layer tokens {
+      :root {
+        color-scheme: light dark;
+        --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+        --bg: light-dark(#f4f7fa, #0a1017);
+        --surface: light-dark(#ffffff, #111923);
+        --surface-2: light-dark(#e8eef3, #172230);
+        --stage-bg: light-dark(#fafcfe, #0c131c);
+        --line: light-dark(#c4d2dc, #243241);
+        --line-strong: light-dark(#8fa5b6, #374b60);
+        --ink: light-dark(#0f202d, #eef4f8);
+        --muted: light-dark(#455c6d, #9eb2c2);
+        --mint: light-dark(#0d704a, #6ee7b7);
+        --mint-soft: light-dark(#ddf4eb, #102a27);
+        --mint-ink: light-dark(#ffffff, #06140f);
+        --blue: light-dark(#1e56a0, #7cb3ff);
+        --blue-soft: light-dark(#e3eefc, #13253a);
+        --amber: light-dark(#964e05, #f2b974);
+        --amber-soft: light-dark(#fcf0dc, #2d2112);
+        --violet: light-dark(#6538a3, #c4a4ff);
+        --violet-soft: light-dark(#f1eaff, #231934);
+        --rose: light-dark(#b4233b, #fb7185);
+        --rose-soft: light-dark(#fde7eb, #31141c);
+        --radius: 0.9rem;
+        --radius-sm: 0.5rem;
+      }
+
+      :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+      }
+
+      :root:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+      }
     }
-    & .node-tag {
-      font-family: var(--font-mono);
-      font-size: 0.64rem;
-      padding: 0.08rem 0.32rem;
-      border-radius: 0.25rem;
-      background: var(--surface-2);
-      color: var(--tone);
-      font-weight: 600;
-      white-space: nowrap;
+
+    @layer layout {
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+        text-align: start;
+        min-block-size: 100dvh;
+        padding-block: clamp(1rem, 2.5vw, 1.75rem) clamp(1.5rem, 3vw, 2.5rem);
+        padding-inline: clamp(0.9rem, 3vw, 2rem);
+        accent-color: var(--mint);
+      }
+
+      .app {
+        max-inline-size: 76rem;
+        inline-size: 100%;
+        margin-inline: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.15rem;
+      }
+
+      .tablist-shell,
+      .stage-card,
+      .explainer,
+      .panels {
+        min-inline-size: 0;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        min-inline-size: 0;
+      }
+
+      .brand-mark {
+        flex: none;
+        inline-size: 2.35rem;
+        block-size: 2.35rem;
+        border-radius: 0.6rem;
+        background: var(--mint-soft);
+        border: 1px solid color-mix(in oklab, var(--mint) 45%, var(--line));
+        display: grid;
+        place-items: center;
+        color: var(--mint);
+      }
+
+      .brand-text {
+        display: grid;
+        gap: 0.12rem;
+        min-inline-size: 0;
+      }
+
+      .brand-text h1 {
+        font-size: clamp(1.2rem, 1rem + 0.85vw, 1.65rem);
+        font-weight: 750;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        text-wrap: balance;
+      }
+
+      .brand-text p {
+        font-size: 0.9rem;
+        color: var(--muted);
+        text-wrap: pretty;
+      }
+
+      .topbar-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+      }
+
+      .panels {
+        display: grid;
+      }
+
+      .panels > [role="tabpanel"] {
+        grid-area: 1 / 1;
+        min-inline-size: 0;
+      }
+
+      .explainer {
+        display: grid;
+        gap: 1.15rem;
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+
+      @media (min-width: 40rem) {
+        .stats-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
     }
-    & .node-sub {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      color: var(--muted);
-      line-height: 1.25;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
 
-  .mem-bar {
-    display: flex;
-    block-size: 6px;
-    inline-size: 100%;
-    border-radius: 999px;
-    background: var(--surface-3);
-    overflow: hidden;
-    gap: 1px;
+    @layer components {
+      .sr-only {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
 
-    & span { block-size: 100%; }
-    & .seg-w { background: var(--mint); }
-    & .seg-kv { background: var(--blue); }
-    & .seg-sc { background: var(--violet); }
-    & .seg-ad { background: var(--amber); }
-  }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        min-block-size: 2.35rem;
+        padding: 0.4rem 0.9rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
 
-  /* Inspector overlay */
-  .inspector {
-    position: absolute;
-    inset-block: 0.5rem;
-    inset-inline-end: 0.5rem;
-    inline-size: min(20rem, calc(100% - 1rem));
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: 0.65rem;
-    padding: 0.8rem 0.9rem;
-    overflow: auto;
-    overscroll-behavior: contain;
-    z-index: 20;
-    box-shadow: 0 12px 28px color-mix(in oklab, black 35%, transparent);
+      .btn:hover {
+        border-color: var(--mint);
+      }
 
-    & dl {
-      margin-block-start: 0.65rem;
-      padding-block-start: 0.65rem;
-      border-block-start: 1px solid var(--line);
-      display: grid;
-      gap: 0.5rem;
-      font-size: 0.78rem;
-    }
-    & dt {
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--mint);
-    }
-  }
+      .btn:focus-visible,
+      .theme-select:focus-visible,
+      .seg-btn:focus-visible,
+      .range-input:focus-visible,
+      .tab:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
 
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 1rem;
-    padding-block-start: 0.65rem;
-    font-size: 0.74rem;
-    color: var(--muted);
+      .btn-tour {
+        background: var(--mint-soft);
+        border-color: color-mix(in oklab, var(--mint) 55%, var(--line));
+        color: var(--mint);
+      }
 
-    & span { display: inline-flex; align-items: center; gap: 0.35rem; }
-  }
+      .btn-tour:hover {
+        background: color-mix(in oklab, var(--mint) 20%, var(--surface));
+      }
 
-  .swatch {
-    display: inline-block;
-    inline-size: 1.15rem;
-    block-size: 0;
-    border-block-start: 2px solid currentColor;
+      .btn-icon {
+        min-inline-size: 2.35rem;
+        padding-inline: 0.65rem;
+      }
 
-    &.dashed { border-block-start-style: dashed; }
-    &.dotted { border-block-start-style: dotted; }
-  }
+      .theme-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
 
-  /* Gantt waterfall */
-  .gantt-wrap {
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    padding: 0.4rem;
-    overflow-x: auto;
-    overscroll-behavior: contain;
-  }
+      .theme-select {
+        min-block-size: 2.35rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 0.86rem;
+        font-weight: 550;
+        cursor: pointer;
+      }
 
-  .gantt-canvas {
-    inline-size: 100%;
-    block-size: 215px;
-    cursor: ew-resize;
-  }
+      /* Single-row scrollable chapter tablist with scroll-driven edge fades */
+      .tablist-shell {
+        border-block-end: 1px solid var(--line);
+      }
 
-  .cursor-callout {
-    margin-block-start: 0.65rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    border-inline-start: 3px solid var(--mint);
-    display: grid;
-    gap: 0.2rem;
+      .tablist {
+        display: flex;
+        align-items: stretch;
+        gap: 0.25rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+        scroll-snap-type: inline proximity;
+        --fade-size: 2.75rem;
+        scroll-padding-inline: var(--fade-size);
+        mask:
+          linear-gradient(black, black) no-clip subtract,
+          linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+          linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+        animation: reveal-fade-start linear both, hide-fade-end linear both;
+        animation-timeline: scroll(self inline);
+        animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+      }
 
-    &.fault { border-inline-start-color: var(--coral); }
+      .tablist::-webkit-scrollbar {
+        display: none;
+      }
 
-    & .phase-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.4rem;
-      font-weight: 700;
-      font-size: 0.82rem;
-    }
-    & p { font-size: 0.79rem; color: var(--muted); }
-  }
+      .tablist.no-sda {
+        animation: none;
+        transition: --fade-start 0.2s, --fade-end 0.2s;
+      }
 
-  .playback-bar {
-    margin-block-start: 0.6rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
+      .tablist.no-sda.more-start {
+        --fade-start: var(--fade-size);
+      }
 
-  .scrub {
-    flex: 1 1 180px;
-    accent-color: var(--mint);
-  }
+      .tablist.no-sda.more-end {
+        --fade-end: var(--fade-size);
+      }
 
-  /* Controls sidebar */
-  .control-group {
-    display: grid;
-    gap: 0.65rem;
-    padding: 0.85rem 1rem;
-    border-block-end: 1px solid var(--line);
-    &:last-child { border-block-end: 0; }
-  }
+      @keyframes reveal-fade-start {
+        to { --fade-start: var(--fade-size); }
+      }
 
-  .slider-row {
-    display: grid;
-    gap: 0.25rem;
-    & .slider-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.5rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-    }
-    & output {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      padding: 0.1rem 0.4rem;
-      border-radius: 0.3rem;
-      background: var(--surface-2);
-      color: var(--mint);
-    }
-    & input[type="range"] {
-      inline-size: 100%;
-      accent-color: var(--mint);
-    }
-    & .ticks {
-      display: flex;
-      justify-content: space-between;
-      font-family: var(--font-mono);
-      font-size: 0.67rem;
-      color: var(--muted);
-    }
-  }
+      @keyframes hide-fade-end {
+        from { --fade-end: var(--fade-size); }
+      }
 
-  .switch-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem;
-    padding-block: 0.35rem;
-    cursor: pointer;
+      .tab {
+        position: relative;
+        flex: none;
+        scroll-snap-align: start;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.36rem;
+        min-block-size: 2.6rem;
+        padding: 0.48rem 0.62rem 0.66rem;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: color 0.15s ease;
+      }
 
-    & .switch-copy {
-      display: grid;
-      gap: 0.08rem;
-      & strong { font-size: 0.8rem; font-weight: 600; }
-      & small { font-size: 0.71rem; color: var(--muted); line-height: 1.25; }
-    }
-    & input[type="checkbox"] {
-      inline-size: 1.15rem;
-      block-size: 1.15rem;
-      flex: none;
-      accent-color: var(--mint);
-      cursor: pointer;
-    }
-  }
+      .tab:hover {
+        color: var(--ink);
+      }
 
-  /* Modern accessible tabs */
-  .tablist {
-    display: flex;
-    overflow-x: auto;
-    gap: 0.25rem;
-    padding-inline: 0.75rem;
-    border-block-end: 1px solid var(--line);
-    scrollbar-gutter: stable;
-  }
+      .tab[aria-selected="true"] {
+        color: var(--ink);
+      }
 
-  [role="tab"] {
-    position: relative;
-    flex: none;
-    border: 0;
-    background: transparent;
-    padding: 0.7rem 0.85rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--muted);
-    white-space: nowrap;
-
-    &:hover { color: var(--ink); }
-    &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 0.3rem; }
-    &[aria-selected="true"] {
-      color: var(--ink);
-      &::after {
-        content: "";
+      .tab[aria-selected="true"]::after {
+        content: '';
         position: absolute;
         inset: auto 0 0;
         border-block-end: 3px solid var(--mint);
       }
-    }
-  }
 
-  .tab-panels {
-    display: grid;
-  }
+      .tab-num {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--muted);
+      }
 
-  /* No padding/border on hidden=until-found panel itself; style inner .tab-inner */
-  [role="tabpanel"] {
-    grid-area: 1 / 1;
-  }
+      .tab[aria-selected="true"] .tab-num {
+        color: var(--mint);
+      }
 
-  .tab-inner {
-    padding: 0.9rem 1rem;
-    display: grid;
-    gap: 0.85rem;
-  }
+      /* Orchestrated Stage Frame */
+      .stage-card {
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius);
+        background: var(--surface);
+        overflow: hidden;
+        position: relative;
+      }
 
-  /* Responsive semantic tables (Modern Web Guidance container-query pattern) */
-  .table-wrapper {
-    overflow: auto;
-    max-inline-size: 100%;
-    max-block-size: 420px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    container-type: inline-size;
-    scrollbar-gutter: stable;
-    overscroll-behavior: contain;
+      .tour-track {
+        block-size: 3px;
+        background: transparent;
+        overflow: hidden;
+      }
 
-    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  }
+      .tour-fill {
+        block-size: 100%;
+        inline-size: 100%;
+        background: var(--mint);
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
 
-  table.data-table {
-    inline-size: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    font-size: 0.78rem;
+      .stage-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        padding: 0.85rem 1.15rem;
+        border-block-end: 1px solid var(--line);
+        background: var(--surface-2);
+      }
 
-    & caption {
-      text-align: left;
-      padding: 0.55rem 0.75rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--muted);
-      background: var(--surface-2);
-      border-block-end: 1px solid var(--line);
-    }
-    & thead {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 2;
-    }
-    & th, & td {
-      padding: 0.5rem 0.7rem;
-      text-align: left;
-      border-block-end: 1px solid var(--line);
-      white-space: nowrap;
-    }
-    & thead th {
-      background: var(--surface-2);
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      color: var(--muted);
-    }
-    & tbody th {
-      position: sticky;
-      inset-inline-start: 0;
-      z-index: 1;
-      background: var(--surface);
-      font-weight: 700;
-    }
-    & tbody tr:last-child th, & tbody tr:last-child td { border-block-end: 0; }
-  }
+      .stage-title-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.7rem;
+        min-inline-size: 0;
+      }
 
-  @container (inline-size < 540px) {
-    table.data-table,
-    table.data-table thead,
-    table.data-table tbody,
-    table.data-table tr,
-    table.data-table th,
-    table.data-table td { display: block; }
-    table.data-table thead { display: none; }
-    table.data-table tr {
-      border-block-end: 2px solid var(--line);
-      padding-block-end: 0.35rem;
-    }
-    table.data-table tbody th {
-      position: sticky;
-      inset-block-start: 0;
-      background: var(--surface-2);
-      border-block-end: 1px solid var(--line);
-    }
-    table.data-table td {
-      display: flex;
-      justify-content: space-between;
-      gap: 0.75rem;
-      white-space: normal;
-      border-block-end: 1px dashed var(--line);
-      &::before {
-        content: attr(data-label);
+      .step-pill {
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 0.22rem 0.6rem;
+        border-radius: 999px;
+        background: var(--mint-soft);
+        color: var(--mint);
+        border: 1px solid color-mix(in oklab, var(--mint) 40%, var(--line));
+      }
+
+      .stage-title {
+        font-size: clamp(1.02rem, 0.94rem + 0.35vw, 1.25rem);
+        font-weight: 720;
+        letter-spacing: -0.02em;
+      }
+
+      .stage-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .control-slot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .seg-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+        padding: 0.2rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        gap: 0.15rem;
+      }
+
+      .seg-btn {
+        min-block-size: 2rem;
+        padding: 0.25rem 0.72rem;
+        border: 1px solid transparent;
+        border-radius: 0.36rem;
+        background: transparent;
+        color: var(--muted);
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+      }
+
+      .seg-btn:hover {
+        color: var(--ink);
+      }
+
+      .seg-btn[aria-pressed="true"] {
+        background: var(--mint-soft);
+        border-color: color-mix(in oklab, var(--mint) 55%, var(--line));
+        color: var(--mint);
+      }
+
+      .slider-control {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 0.36rem 0.9rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
+
+      .slider-val {
+        font-family: var(--font-mono);
+        color: var(--mint);
+        min-inline-size: 3.4ch;
+        text-align: end;
+      }
+
+      .range-input {
+        inline-size: clamp(7rem, 16vw, 11rem);
+        cursor: pointer;
+      }
+
+      .nav-pair {
+        display: inline-flex;
+        gap: 0.35rem;
+      }
+
+      .canvas-wrap {
+        position: relative;
+        background: var(--stage-bg);
+        padding: 0;
+        inline-size: 100%;
+      }
+
+      canvas.stage-canvas {
+        display: block;
+        inline-size: 100%;
+        block-size: 510px;
+      }
+
+      @media (max-width: 44rem) {
+        canvas.stage-canvas {
+          block-size: 430px;
+        }
+      }
+
+      .stage-caption {
+        padding: 0.7rem 1.15rem;
+        border-block-start: 1px solid var(--line);
+        background: var(--surface);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9rem;
+        align-items: center;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+
+      .swatch {
+        inline-size: 0.7rem;
+        block-size: 0.7rem;
+        border-radius: 0.2rem;
+      }
+
+      .swatch-mint { background: var(--mint); }
+      .swatch-blue { background: var(--blue); }
+      .swatch-amber { background: var(--amber); }
+      .swatch-violet { background: var(--violet); }
+      .swatch-rose { background: var(--rose); }
+
+      /* Tabpanel inner wrapper (no borders/padding on [role=tabpanel] itself) */
+      .panel-body {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--surface);
+        padding: clamp(1.15rem, 2.5vw, 1.65rem);
+        display: grid;
+        gap: 0.85rem;
+      }
+
+      .panel-kicker {
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--mint);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .panel-body h2 {
+        font-size: clamp(1.18rem, 1.05rem + 0.5vw, 1.48rem);
+        font-weight: 750;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+
+      .panel-lead {
+        font-size: 0.96rem;
+        color: var(--muted);
+        max-inline-size: 64ch;
+        text-wrap: pretty;
+      }
+
+      .panel-points {
+        padding-inline-start: 1.15rem;
+        display: grid;
+        gap: 0.45rem;
+        font-size: 0.92rem;
+        color: var(--ink);
+        max-inline-size: 66ch;
+      }
+
+      .panel-points li::marker {
+        color: var(--mint);
+      }
+
+      .stat-cell {
+        background: var(--surface);
+        padding: 1rem 1.25rem;
+        display: grid;
+        gap: 0.25rem;
+        align-content: start;
+        min-inline-size: 0;
+      }
+
+      .stat-label {
+        font-size: 0.8rem;
         font-weight: 600;
         color: var(--muted);
       }
+
+      .stat-value {
+        font-family: var(--font-mono);
+        font-size: clamp(1.22rem, 1.05rem + 0.55vw, 1.55rem);
+        font-weight: 750;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+        color: var(--ink);
+      }
+
+      .stat-value.is-mint { color: var(--mint); }
+      .stat-value.is-blue { color: var(--blue); }
+      .stat-value.is-amber { color: var(--amber); }
+      .stat-value.is-rose { color: var(--rose); }
+
+      .stat-note {
+        font-size: 0.82rem;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+
+      .foot-note {
+        font-size: 0.84rem;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding-block-start: 0.25rem;
+      }
+
+      .foot-note code {
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        color: var(--ink);
+        background: var(--surface-2);
+        padding: 0.1rem 0.35rem;
+        border-radius: 0.28rem;
+      }
     }
-  }
 
-  /* Mechanism visualizers */
-  .layer-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px;
-    padding: 0.6rem;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-  }
+    @media (forced-colors: active) {
+      .tab[aria-selected="true"]::after,
+      .seg-btn[aria-pressed="true"],
+      .btn-tour {
+        border-color: Highlight;
+      }
 
-  .layer-cell {
-    inline-size: 1.55rem;
-    block-size: 1.35rem;
-    border-radius: 3px;
-    display: grid;
-    place-items: center;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    border: 1px solid transparent;
-
-    &.w1 { background: color-mix(in oklab, var(--mint) 24%, var(--surface)); border-color: var(--mint); }
-    &.w2 { background: color-mix(in oklab, var(--blue) 24%, var(--surface)); border-color: var(--blue); }
-    &.w3 { background: color-mix(in oklab, var(--violet) 24%, var(--surface)); border-color: var(--violet); }
-    &.spill {
-      background: repeating-linear-gradient(
-        -45deg,
-        color-mix(in oklab, var(--amber) 24%, var(--surface)),
-        color-mix(in oklab, var(--amber) 24%, var(--surface)) 4px,
-        var(--surface) 4px,
-        var(--surface) 7px
-      );
-      border-color: var(--amber);
-      border-style: dashed;
+      .swatch {
+        forced-color-adjust: none;
+      }
     }
-  }
-
-  .token-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    padding: 0.7rem;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-  }
-
-  .tok {
-    display: inline-grid;
-    gap: 0.1rem;
-    padding: 0.35rem 0.55rem;
-    border-radius: 0.4rem;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-
-    & small { font-size: 0.63rem; font-family: var(--font-sans); font-weight: 600; }
-    &.ok { border-color: var(--mint); & small { color: var(--mint); } }
-    &.rej { border-color: var(--coral); border-style: dashed; & small { color: var(--coral); } }
-    &.fix { border-color: var(--violet); & small { color: var(--violet); } }
-    &.skip { opacity: 0.45; }
-  }
-
-  .kv-compare {
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  }
-
-  .kv-card {
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    padding: 0.75rem;
-    display: grid;
-    gap: 0.5rem;
-
-    & h3 { font-size: 0.84rem; font-weight: 700; display: flex; justify-content: space-between; gap: 0.5rem; }
-  }
-
-  .kv-blocks {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    gap: 3px;
-
-    & span {
-      block-size: 1.25rem;
-      border-radius: 3px;
-      font-family: var(--font-mono);
-      font-size: 0.6rem;
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      border: 1px solid var(--line);
-    }
-    & .reused { background: color-mix(in oklab, var(--mint) 25%, var(--surface)); border-color: var(--mint); }
-    & .recompute { background: color-mix(in oklab, var(--coral) 22%, var(--surface)); border-color: var(--coral); border-style: dashed; }
-    & .adapter { background: color-mix(in oklab, var(--violet) 26%, var(--surface)); border-color: var(--violet); }
-  }
-
-  details.math-box {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    padding: 0.55rem 0.75rem;
-
-    & summary { font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-    & pre {
-      margin: 0.55rem 0 0;
-      padding: 0.65rem;
-      border-radius: var(--radius-sm);
-      background: var(--bg);
-      border: 1px solid var(--line);
-      overflow-x: auto;
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      line-height: 1.5;
-    }
-  }
-
-  .badge-good { color: var(--mint); font-weight: 700; }
-  .badge-warn { color: var(--amber); font-weight: 700; }
-  .badge-bad { color: var(--coral); font-weight: 700; }
-
-  @media (forced-colors: active) {
-    .btn[aria-pressed="true"], [role="tab"][aria-selected="true"]::after,
-    .node-card[data-active="true"], .cursor-callout {
-      border-color: Highlight;
-    }
-    .mem-bar span, .layer-cell, .kv-blocks span {
-      forced-color-adjust: none;
-    }
-  }
-}
-</style>
+  </style>
 </head>
 <body>
-<main class="shell">
-  <header id="masthead" class="masthead">
-    <div class="intro">
-      <h1>FDC Distributed Inference Architecture Simulator</h1>
-      <p>Interactive first-principles systems simulation of FDC v0.4.0: heterogeneous layer partitioning, direct encrypted peer tensor flow, physical memory accounting, NVMe ring-buffer weight streaming, prefill/decode split, speculative verification, aLoRA prefix reuse, and epoch fencing.</p>
-    </div>
-    <label class="muted" style="display:flex;align-items:center;gap:0.45rem;font-weight:600">
-      Theme
-      <select id="theme" class="field-select theme-select">
-        <option value="light dark">System</option>
-        <option value="dark">Dark</option>
-        <option value="light">Light</option>
-      </select>
-    </label>
-  </header>
-
-  <section class="panel" aria-label="Architecture scenario presets and fault drills">
-    <div class="panel-body" style="display:grid;gap:0.7rem">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem">
-        <strong style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted)">1. Scenario Preset</strong>
-        <div class="pill-row" role="group" aria-label="Fault and fencing drills">
-          <span class="muted" style="align-self:center;font-weight:600">Fault drill:</span>
-          <button type="button" class="btn" data-fault="none" aria-pressed="true">Healthy Fleet</button>
-          <button type="button" class="btn danger" data-fault="worker2" aria-pressed="false">Kill Worker 2 (Fence)</button>
-          <button type="button" class="btn danger" data-fault="partition" aria-pressed="false">Partition Home Cluster</button>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="8.5" y="14" width="7" height="7" rx="1.5"></rect>
+            <path d="M10 6.5h4M6.5 10v2l3.5 2M17.5 10v2L14 14"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>FDC Feature Architecture</h1>
+          <p>How distributed inference splits models, routes tensors, reuses caches, and stays fault-safe.</p>
         </div>
       </div>
-      <div id="presets" class="pill-row" role="group" aria-label="Architecture presets"></div>
-      <p id="preset-story" class="muted"></p>
-    </div>
-  </section>
 
-  <section class="metrics-strip" aria-label="Live simulated telemetry">
-    <article class="metric-card">
-      <span class="label">TTFT (First Token)</span>
-      <span id="m-ttft" class="num">—</span>
-      <span id="m-ttft-sub" class="sub"></span>
-    </article>
-    <article class="metric-card">
-      <span class="label">ITL (Per-Token Step)</span>
-      <span id="m-itl" class="num">—</span>
-      <span id="m-itl-sub" class="sub"></span>
-    </article>
-    <article class="metric-card">
-      <span class="label">Decode Throughput</span>
-      <span id="m-tps" class="num">—</span>
-      <span id="m-tps-sub" class="sub"></span>
-    </article>
-    <article class="metric-card">
-      <span class="label">Hot-Path Control RPCs</span>
-      <span id="m-rpc" class="num mono" style="color:var(--mint)">0</span>
-      <span id="m-rpc-sub" class="sub">Control admits once; token loop stays peer-to-peer</span>
-    </article>
-    <article class="metric-card">
-      <span class="label">Physical Memory &amp; Spill</span>
-      <span id="m-mem" class="num">—</span>
-      <span id="m-mem-sub" class="sub"></span>
-    </article>
-  </section>
-
-  <div class="workspace">
-    <div class="main-stack">
-      <section class="panel" aria-labelledby="topo-heading">
-        <div class="panel-head">
-          <h2 id="topo-heading">Control Plane vs. Peer Data Plane Topology</h2>
-          <span id="topo-status" class="mono" style="font-size:0.75rem;font-weight:700" role="status"></span>
-        </div>
-        <div class="panel-body">
-          <div id="topo-stage" class="topo-stage" aria-label="Interactive node and link topology">
-            <canvas id="topo-canvas" class="topo-canvas" aria-hidden="true"></canvas>
-            <div id="topo-nodes" class="topo-nodes"></div>
-            <aside id="inspector" class="inspector" aria-labelledby="insp-title" hidden>
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem">
-                <div>
-                  <h3 id="insp-title" style="font-size:0.95rem;font-weight:700"></h3>
-                  <p id="insp-badge" class="mono muted"></p>
-                </div>
-                <button type="button" id="insp-close" class="btn" aria-label="Close inspector">Close</button>
-              </div>
-              <p id="insp-desc" class="muted" style="margin-block-start:0.45rem"></p>
-              <dl>
-                <div><dt>Assigned Stage &amp; Role</dt><dd id="insp-role" class="mono"></dd></div>
-                <div><dt>Memory Breakdown</dt><dd id="insp-mem" class="mono"></dd></div>
-                <div><dt>Bottleneck / Transport</dt><dd id="insp-bw"></dd></div>
-                <div><dt>Failure &amp; Fencing Behavior</dt><dd id="insp-fail"></dd></div>
-              </dl>
-            </aside>
-          </div>
-          <div class="legend" aria-label="Topology link and memory bar legend">
-            <span><i class="swatch dashed" style="color:var(--blue)"></i> Control plane (admission &amp; epoch fencing)</span>
-            <span><i class="swatch" style="color:var(--mint)"></i> Direct mTLS QUIC / TCP mux tensors &amp; KV</span>
-            <span><i class="swatch" style="color:var(--violet)"></i> LoRA / aLoRA or Draft verify</span>
-            <span><i class="swatch" style="color:var(--amber)"></i> Relay tunnel</span>
-            <span><i class="swatch dotted" style="color:var(--amber)"></i> Local NVMe ring read</span>
-            <span><i class="swatch" style="color:var(--coral)"></i> Fenced / severed path</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="timeline-heading">
-        <div class="panel-head">
-          <h2 id="timeline-heading">Request Execution Waterfall (Synchronized Timeline)</h2>
-          <span id="time-readout" class="mono muted" style="font-weight:700"></span>
-        </div>
-        <div class="panel-body">
-          <div class="gantt-wrap">
-            <canvas id="gantt-canvas" class="gantt-canvas" aria-label="Request execution Gantt waterfall. Click or drag to scrub time."></canvas>
-          </div>
-          <div id="cursor-callout" class="cursor-callout" aria-live="polite" aria-atomic="true">
-            <div class="phase-head">
-              <span id="phase-title"></span>
-              <span id="phase-wire" class="mono muted"></span>
-            </div>
-            <p id="phase-desc"></p>
-          </div>
-          <div class="playback-bar">
-            <button type="button" id="btn-prev" class="btn" aria-label="Previous phase">Prev</button>
-            <button type="button" id="btn-play" class="btn primary">Play</button>
-            <button type="button" id="btn-next" class="btn" aria-label="Next phase">Next</button>
-            <label for="scrub" class="muted" style="font-weight:600">Scrub</label>
-            <input id="scrub" class="scrub" type="range" min="0" max="1000" value="0">
-            <label class="muted" style="display:flex;align-items:center;gap:0.35rem;font-weight:600">
-              Speed
-              <select id="speed" class="field-select" style="inline-size:auto">
-                <option value="0.5">0.5x</option>
-                <option value="1" selected>1x</option>
-                <option value="2">2x</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="lab-heading">
-        <div class="panel-head">
-          <h2 id="lab-heading">Mechanism Explainer Lab</h2>
-          <span class="muted">Live calculations from your active model, hardware &amp; switches</span>
-        </div>
-        <div class="tablist" role="tablist" aria-label="Technical mechanism explainers">
-          <button type="button" role="tab" id="tab-mem" aria-selected="true" tabindex="0">Memory &amp; NVMe Ring</button>
-          <button type="button" role="tab" id="tab-spec" aria-selected="false" tabindex="-1">Speculative Draft/Verify</button>
-          <button type="button" role="tab" id="tab-alora" aria-selected="false" tabindex="-1">Prefix Cache &amp; aLoRA</button>
-          <button type="button" role="tab" id="tab-sens" aria-selected="false" tabindex="-1">Revert-One Sensitivity</button>
-        </div>
-        <div class="tab-panels">
-          <div role="tabpanel" id="panel-mem" aria-labelledby="tab-mem">
-            <div class="tab-inner">
-              <p class="muted">Each square represents one transformer layer (<span id="layer-count-lbl" class="mono"></span>). Solid blocks stay resident in GPU VRAM or RAM; dashed amber blocks rotate through a bounded NVMe prefetch ring buffer when weights exceed resident capacity.</p>
-              <div id="layer-grid" class="layer-grid" aria-label="Transformer layer placement map"></div>
-              <div tabindex="0" role="region" aria-labelledby="mem-table-cap" class="table-wrapper">
-                <table class="data-table">
-                  <caption id="mem-table-cap">Exact per-worker physical memory accounting (GiB) and bandwidth bounds</caption>
-                  <thead>
-                    <tr>
-                      <th>Worker</th>
-                      <th>Layers</th>
-                      <th>Weights</th>
-                      <th>KV Pages</th>
-                      <th>Scratch + Extra</th>
-                      <th>NVMe Spill</th>
-                      <th>Decode Ceiling</th>
-                    </tr>
-                  </thead>
-                  <tbody id="mem-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" id="panel-spec" aria-labelledby="tab-spec" hidden="until-found">
-            <div class="tab-inner">
-              <p class="muted">A small draft model proposes <span class="mono">k</span> candidate tokens cheaply. The target model scores all <span class="mono">k + 1</span> positions in <strong>one</strong> parallel forward pass, accepting matching tokens (<span class="badge-good">✓</span>) and resampling the first mismatch (<span class="badge-bad">✗</span>) directly from the target distribution—preserving exact target output quality.</p>
-              <div style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
-                <div class="slider-row">
-                  <div class="slider-head"><label for="spec-k">Draft depth (k tokens)</label><output id="spec-k-out">4</output></div>
-                  <input id="spec-k" type="range" min="2" max="6" step="1" value="4">
-                </div>
-                <div class="slider-row">
-                  <div class="slider-head"><label for="spec-alpha">Acceptance rate (α)</label><output id="spec-alpha-out">0.72</output></div>
-                  <input id="spec-alpha" type="range" min="40" max="90" step="2" value="72">
-                </div>
-              </div>
-              <div id="token-strip" class="token-strip" aria-label="Simulated speculative verification round"></div>
-              <p id="spec-summary" class="mono muted"></p>
-            </div>
-          </div>
-
-          <div role="tabpanel" id="panel-alora" aria-labelledby="tab-alora" hidden="until-found">
-            <div class="tab-inner">
-              <p class="muted">Suppose a coding session already processed a shared codebase prompt (<span id="alora-prompt-lbl" class="mono"></span>) and switches to a review adapter. Standard LoRA alters attention from token 0, invalidating cached KV blocks. <strong>aLoRA (Activated LoRA)</strong> attaches <span class="mono">ΔW = B·A</span> only after an invocation boundary so the base KV prefix stays resident and reusable.</p>
-              <div class="kv-compare">
-                <div class="kv-card">
-                  <h3><span>Standard LoRA switch</span><span id="kv-std-ms" class="mono badge-bad"></span></h3>
-                  <div id="kv-std-blocks" class="kv-blocks" aria-label="Standard LoRA KV cache blocks"></div>
-                  <p class="muted">All prefix KV blocks invalidated (dashed red) — worker must re-prefill the entire shared prompt before emitting token 1.</p>
-                </div>
-                <div class="kv-card">
-                  <h3><span>aLoRA (invocation boundary)</span><span id="kv-alora-ms" class="mono badge-good"></span></h3>
-                  <div id="kv-alora-blocks" class="kv-blocks" aria-label="aLoRA KV cache blocks"></div>
-                  <p class="muted">Base prefix KV blocks reused (solid mint); only post-invocation suffix tokens run through the adapter (violet).</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" id="panel-sens" aria-labelledby="tab-sens" hidden="until-found">
-            <div class="tab-inner">
-              <p class="muted">Marginal impact of reverting <strong>one</strong> active mechanism while holding your model, quantization, prompt length, concurrency, and link constant.</p>
-              <div tabindex="0" role="region" aria-labelledby="sens-cap" class="table-wrapper">
-                <table class="data-table">
-                  <caption id="sens-cap">Revert-one switch sensitivity against current configuration</caption>
-                  <thead>
-                    <tr>
-                      <th>Mechanism</th>
-                      <th>State</th>
-                      <th>If Reverted: ΔTTFT</th>
-                      <th>If Reverted: ΔITL</th>
-                      <th>If Reverted: ΔThroughput</th>
-                      <th>Physical Effect</th>
-                    </tr>
-                  </thead>
-                  <tbody id="sens-tbody"></tbody>
-                </table>
-              </div>
-              <details class="math-box">
-                <summary>Show first-principles equations used in this simulation</summary>
-                <pre id="math-dump"></pre>
-              </details>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <aside class="panel" aria-label="Hardware and workload controls">
-      <div class="panel-head">
-        <h2>Workload &amp; Cluster Controls</h2>
-      </div>
-      <div class="control-group">
-        <div class="slider-row">
-          <div class="slider-head"><label for="ctl-model">Transformer Model</label><output id="out-model"></output></div>
-          <input id="ctl-model" type="range" min="0" max="4" step="1" value="3">
-          <div class="ticks"><span>8B</span><span>14B</span><span>32B</span><span>70B</span><span>405B</span></div>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="ctl-quant">Weight Quantization</label><output id="out-quant"></output></div>
-          <select id="ctl-quant" class="field-select">
-            <option value="q4" selected>Q4_K_M (0.58 B/param)</option>
-            <option value="q8">Q8_0 (1.06 B/param)</option>
-            <option value="fp16">FP16 (2.00 B/param)</option>
+      <div class="topbar-controls">
+        <button type="button" id="tour-btn" class="btn btn-tour">Pause tour</button>
+        <label class="theme-wrap" for="theme-select">
+          <span>Theme</span>
+          <select id="theme-select" class="theme-select">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
           </select>
+        </label>
+      </div>
+    </header>
+
+    <div class="tablist-shell">
+      <div class="tablist" id="chapter-tabs" role="tablist" aria-label="FDC architecture features">
+        <button type="button" class="tab" role="tab" id="tab-pool" aria-selected="true" tabindex="0" data-index="0"><span class="tab-num">01</span><span>Layer Pooling</span></button>
+        <button type="button" class="tab" role="tab" id="tab-nvme" aria-selected="false" tabindex="-1" data-index="1"><span class="tab-num">02</span><span>NVMe Stream</span></button>
+        <button type="button" class="tab" role="tab" id="tab-peer" aria-selected="false" tabindex="-1" data-index="2"><span class="tab-num">03</span><span>Peer Mesh</span></button>
+        <button type="button" class="tab" role="tab" id="tab-pd" aria-selected="false" tabindex="-1" data-index="3"><span class="tab-num">04</span><span>P/D Split</span></button>
+        <button type="button" class="tab" role="tab" id="tab-lora" aria-selected="false" tabindex="-1" data-index="4"><span class="tab-num">05</span><span>MoLoRA &amp; aLoRA</span></button>
+        <button type="button" class="tab" role="tab" id="tab-spec" aria-selected="false" tabindex="-1" data-index="5"><span class="tab-num">06</span><span>Speculative</span></button>
+        <button type="button" class="tab" role="tab" id="tab-relay" aria-selected="false" tabindex="-1" data-index="6"><span class="tab-num">07</span><span>Relay &amp; GW</span></button>
+        <button type="button" class="tab" role="tab" id="tab-fence" aria-selected="false" tabindex="-1" data-index="7"><span class="tab-num">08</span><span>Epoch Fence</span></button>
+      </div>
+    </div>
+
+    <section class="stage-card" aria-label="Interactive architecture diagram">
+      <div class="tour-track" aria-hidden="true">
+        <div class="tour-fill" id="tour-fill"></div>
+      </div>
+
+      <div class="stage-header">
+        <div class="stage-title-group">
+          <span class="step-pill" id="step-pill">01 / 08</span>
+          <span class="stage-title" id="stage-title">Heterogeneous Pooling</span>
         </div>
 
-        <div class="slider-row">
-          <div class="slider-head"><label for="ctl-prompt">Prompt Context</label><output id="out-prompt"></output></div>
-          <input id="ctl-prompt" type="range" min="0" max="4" step="1" value="2">
-          <div class="ticks"><span>512</span><span>4K</span><span>16K</span><span>32K</span><span>64K</span></div>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="ctl-conc">Concurrent Requests</label><output id="out-conc"></output></div>
-          <input id="ctl-conc" type="range" min="1" max="8" step="1" value="1">
-          <div class="ticks"><span>1</span><span>2</span><span>4</span><span>6</span><span>8</span></div>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head"><label for="ctl-link">Peer Interconnect</label><output id="out-link"></output></div>
-          <select id="ctl-link" class="field-select">
-            <option value="lan10">Direct LAN 10 Gbps (0.4 ms RTT)</option>
-            <option value="lan1" selected>Direct LAN 1 Gbps (1.2 ms RTT)</option>
-            <option value="wan">Direct WAN mTLS (18 ms RTT)</option>
-            <option value="relay">Self-Hosted Relay Tunnel (36 ms RTT)</option>
-          </select>
+        <div class="stage-actions">
+          <div class="control-slot" id="control-slot"></div>
+          <div class="nav-pair">
+            <button type="button" class="btn btn-icon" id="prev-btn" aria-label="Previous feature">&larr;</button>
+            <button type="button" class="btn btn-icon" id="next-btn" aria-label="Next feature">&rarr;</button>
+          </div>
         </div>
       </div>
 
-      <div class="control-group">
-        <strong style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted)">Execution Mechanisms</strong>
-        <label class="switch-row">
-          <span class="switch-copy"><strong>Multi-Node Pipeline</strong><small>Partition layers across CUDA, Metal &amp; CPU workers</small></span>
-          <input id="sw-pool" type="checkbox">
-        </label>
-        <label class="switch-row">
-          <span class="switch-copy"><strong>NVMe Ring Streaming</strong><small>Stream overflow layers off local NVMe SSDs</small></span>
-          <input id="sw-ssd" type="checkbox">
-        </label>
-        <label class="switch-row">
-          <span class="switch-copy"><strong>Prefill / Decode Split</strong><small>Isolate long prompt prefill from decode streams</small></span>
-          <input id="sw-pd" type="checkbox">
-        </label>
-        <label class="switch-row">
-          <span class="switch-copy"><strong>Prefix &amp; aLoRA Cache</strong><small>Reuse shared base KV blocks across requests/adapters</small></span>
-          <input id="sw-cache" type="checkbox">
-        </label>
-        <label class="switch-row">
-          <span class="switch-copy"><strong>Speculative Verify</strong><small>Draft k tokens &amp; verify in parallel on target</small></span>
-          <input id="sw-spec" type="checkbox">
-        </label>
-        <p class="muted" style="margin-block-start:0.25rem">GPU VRAM accelerates bandwidth and compute, never gates eligibility—FDC pools CUDA, Metal unified memory, CPU RAM, and bounded NVMe streaming together.</p>
+      <div class="canvas-wrap">
+        <canvas id="stage-canvas" class="stage-canvas" role="img" aria-label="Interactive diagram showing FDC heterogeneous layer pooling across CUDA GPU, Apple Metal, and CPU memory."></canvas>
       </div>
-    </aside>
-  </div>
-</main>
 
-<script>
-'use strict';
+      <div class="stage-caption">
+        <div class="legend" id="stage-legend"></div>
+        <span id="stage-hint">Use &larr; / &rarr; keys on the tabs or press any control to pause the tour and explore.</span>
+      </div>
+    </section>
 
-const MODELS = [
-  { id: '8b', name: 'Qwen-8B', paramsB: 8, layers: 32, dModel: 4096, kvHeads: 8, dHead: 128 },
-  { id: '14b', name: 'Qwen-14B', paramsB: 14, layers: 40, dModel: 5120, kvHeads: 8, dHead: 128 },
-  { id: '32b', name: 'Qwen-32B', paramsB: 32, layers: 64, dModel: 5120, kvHeads: 8, dHead: 128 },
-  { id: '70b', name: 'Llama-70B', paramsB: 70, layers: 80, dModel: 8192, kvHeads: 8, dHead: 128 },
-  { id: '405b', name: 'Llama-405B', paramsB: 405, layers: 126, dModel: 16384, kvHeads: 8, dHead: 128 },
-];
+    <dl class="stats-grid" id="stats-grid"></dl>
 
-const QUANTS = {
-  q4: { label: 'Q4_K_M', bpp: 0.58 },
-  q8: { label: 'Q8_0', bpp: 1.06 },
-  fp16: { label: 'FP16', bpp: 2.00 },
-};
+    <div class="explainer">
+      <div class="panels" id="chapter-panels">
+        <div role="tabpanel" id="panel-pool" aria-labelledby="tab-pool" tabindex="0">
+          <div class="panel-body">
+            <span class="panel-kicker">Feature 01 &middot; Placement</span>
+            <h2>Pool CUDA GPUs, Apple Silicon, and CPUs into one model</h2>
+            <p class="panel-lead">FDC treats every device as measured capacity rather than requiring matching GPUs or fixed VRAM. Control assigns contiguous transformer layer ranges based on each worker’s free memory and link speed.</p>
+            <ul class="panel-points">
+              <li>Pick <strong>14B</strong> through <strong>405B</strong> above to watch layers fill fast accelerators first, then spill cleanly onto unified memory, system RAM, or NVMe.</li>
+              <li>Only the tiny hidden-state activation vector crosses the wire between layer boundaries &mdash; never the model weights.</li>
+              <li>GPUs accelerate compute, while CPUs and RAM keep the cluster running when dedicated video memory is scarce or absent.</li>
+            </ul>
+          </div>
+        </div>
 
-const PROMPTS = [512, 4096, 16384, 32768, 65536];
+        <div role="tabpanel" id="panel-nvme" aria-labelledby="tab-nvme" hidden="until-found">
+          <div class="panel-body">
+            <span class="panel-kicker">Feature 02 &middot; Storage Offload</span>
+            <h2>Run oversized models through a bounded NVMe prefetch ring</h2>
+            <p class="panel-lead">When weights exceed combined GPU and system memory, a memory-only runtime fails outright. FDC streams inactive layer slices from local NVMe through a strictly capped ring buffer.</p>
+            <ul class="panel-points">
+              <li>While the worker computes layer <code>L(i)</code>, it prefetches <code>L(i+1)</code> into the next reserved slot and releases <code>L(i-1)</code> immediately.</li>
+              <li>Memory stays flat beneath the configured cap instead of growing with model size or crashing mid-request.</li>
+              <li>Throughput trades down to SSD read bandwidth, turning an impossible load into a predictable, slower local run.</li>
+            </ul>
+          </div>
+        </div>
 
-const LINKS = {
-  lan10: { label: '10 Gbps QUIC', gbps: 9.2, rttMs: 0.4, relayed: false },
-  lan1:  { label: '1 Gbps QUIC',  gbps: 0.92, rttMs: 1.2, relayed: false },
-  wan:   { label: 'WAN mTLS',     gbps: 0.35, rttMs: 18.0, relayed: false },
-  relay: { label: 'Relay Tunnel', gbps: 0.22, rttMs: 36.0, relayed: true },
-};
+        <div role="tabpanel" id="panel-peer" aria-labelledby="tab-peer" hidden="until-found">
+          <div class="panel-body">
+            <span class="panel-kicker">Feature 03 &middot; Data Plane</span>
+            <h2>Control admits once; workers stream tensors directly peer-to-peer</h2>
+            <p class="panel-lead">Routing activation tensors through a central coordinator doubles network hops and creates a hard bottleneck. FDC separates coordination from tensor movement completely.</p>
+            <ul class="panel-points">
+              <li>At request start, control checks policy, mints short-lived authorization, and hands workers the peer route &mdash; then steps off the hot path.</li>
+              <li>During generation, workers exchange activations directly over encrypted mTLS QUIC streams with zero control RPCs per token.</li>
+              <li>Adding more workers scales cluster throughput linearly without overloading control or etcd.</li>
+            </ul>
+          </div>
+        </div>
 
-const HARDWARE = {
-  w1: { id: 'w1', name: 'W1 · Workstation', badge: 'CUDA 24G + 32G RAM', kind: 'CUDA', vramGB: 24, ramGB: 32, memGB: 44, bwGBs: 620, prefillTps: 1850, nvmeGBs: 5.5, diskGB: 240 },
-  w2: { id: 'w2', name: 'W2 · Apple Silicon', badge: 'Metal 32G Unified', kind: 'Metal', vramGB: 32, ramGB: 0, memGB: 32, bwGBs: 400, prefillTps: 1050, nvmeGBs: 5.0, diskGB: 220 },
-  w3: { id: 'w3', name: 'W3 · CPU Server', badge: 'AVX-512 · 64G RAM', kind: 'CPU', vramGB: 0, ramGB: 64, memGB: 64, bwGBs: 95, prefillTps: 310, nvmeGBs: 4.0, diskGB: 320 },
-  pf: { id: 'pf', name: 'W4 · Prefill Node', badge: 'GPU 48G Prefill', kind: 'Prefill', vramGB: 48, ramGB: 32, memGB: 64, bwGBs: 880, prefillTps: 2900, nvmeGBs: 6.2, diskGB: 300 },
-};
+        <div role="tabpanel" id="panel-pd" aria-labelledby="tab-pd" hidden="until-found">
+          <div class="panel-body">
+            <span class="panel-kicker">Feature 04 &middot; Scheduling</span>
+            <h2>Isolate heavy prompt prefill from active token-by-token decode</h2>
+            <p class="panel-lead">A single 32K-token prompt takes compute bursts that freeze every chat stream sharing the same worker. Prefill/Decode (P/D) split puts the two phases on separate roles.</p>
+            <ul class="panel-points">
+              <li>The dedicated prefill worker saturates matrix math to process the long prompt and write its KV cache once.</li>
+              <li>A single handoff moves those KV pages to a decode worker, where four active user streams keep emitting tokens at steady latency.</li>
+              <li>Toggle <strong>Shared Worker</strong> vs <strong>P/D Split</strong> to see head-of-line stalling disappear.</li>
+            </ul>
+          </div>
+        </div>
 
-const PRESETS = [
-  {
-    name: 'Local + NVMe Spill',
-    model: 3, quant: 'q4', prompt: 1, conc: 1, link: 'lan1',
-    flags: { pool: false, ssd: true, pd: false, cache: true, spec: false },
-    story: 'Single Apple Silicon / Workstation host running a 70B Q4 model (~40.6 GiB) that overflows resident RAM into a bounded NVMe prefetch ring buffer—demonstrating why GPU VRAM is a speed boost, not a hard gate.',
-  },
-  {
-    name: '3-Node Heterogeneous Pipeline',
-    model: 3, quant: 'q4', prompt: 2, conc: 2, link: 'lan10',
-    flags: { pool: true, ssd: true, pd: false, cache: true, spec: false },
-    story: '70B Q4 partitioned across CUDA desktop (W1), Metal laptop (W2), and CPU server (W3). Control admits once and steps off the hot path; workers stream FP16 activations directly stage-to-stage over mTLS QUIC.',
-  },
-  {
-    name: 'Long-Context P/D Split',
-    model: 2, quant: 'q4', prompt: 3, conc: 4, link: 'lan10',
-    flags: { pool: true, ssd: false, pd: true, cache: true, spec: false },
-    story: '32K codebase prompt under 4 concurrent sessions. Dedicated Prefill worker absorbs prompt compute and transfers KV pages directly to Decode workers so active token streams never stall behind new prompts.',
-  },
-  {
-    name: 'Mixture-of-LoRAs & aLoRA',
-    model: 1, quant: 'q4', prompt: 2, conc: 2, link: 'lan1',
-    flags: { pool: false, ssd: false, pd: false, cache: true, spec: false },
-    story: 'Gateway routes requests to Hot/Warm/aLoRA specialists on one base model. Open the Prefix Cache & aLoRA tab below to see why aLoRA preserves pre-invocation KV blocks instead of invalidating the prompt cache.',
-  },
-  {
-    name: 'Speculative Draft/Verify',
-    model: 2, quant: 'q4', prompt: 1, conc: 1, link: 'lan1',
-    flags: { pool: false, ssd: false, pd: false, cache: true, spec: true },
-    story: 'Small drafter proposes k=4 candidate tokens while the 32B target verifies all 5 positions in one memory-bandwidth read, cutting ITL while preserving the exact target sampling distribution.',
-  },
-  {
-    name: 'NAT Relay & Home Fencing',
-    model: 3, quant: 'q4', prompt: 1, conc: 1, link: 'relay',
-    flags: { pool: true, ssd: true, pd: false, cache: true, spec: false },
-    story: 'Peers behind home/office NATs connect through an explicit self-hosted relay (mTLS end-to-end). Try clicking "Partition Home Cluster" above to watch remote gateways fail closed rather than split-brain.',
-  },
-];
+        <div role="tabpanel" id="panel-lora" aria-labelledby="tab-lora" hidden="until-found">
+          <div class="panel-body">
+            <span class="panel-kicker">Feature 05 &middot; Adapters</span>
+            <h2>Route across a LoRA library without throwing away shared prompt KV</h2>
+            <p class="panel-lead">Standard LoRA switching invalidates every cached token computed under the previous adapter, forcing a full prompt re-prefill on every turn. aLoRA preserves the shared base prefix.</p>
+            <ul class="panel-points">
+              <li>A local or remote decision model picks the best specialized adapter (code, SQL, security) for each incoming request.</li>
+              <li>Under <strong>Standard LoRA</strong>, switching clears all 12 shared system prompt KV blocks and stalls the first token.</li>
+              <li>Under opt-in <strong>aLoRA</strong>, all 12 base blocks remain reusable and only the adapter delta runs for the new turn.</li>
+            </ul>
+          </div>
+        </div>
 
-const state = {
-  preset: 1,
-  fault: 'none', // 'none' | 'worker2' | 'partition'
-  model: 3,
-  quant: 'q4',
-  prompt: 2,
-  conc: 2,
-  link: 'lan10',
-  flags: { pool: true, ssd: true, pd: false, cache: true, spec: false },
-  specK: 4,
-  specAlpha: 0.72,
-  cursor: 0, // 0..1
-  playing: false,
-  speed: 1,
-  selectedNode: null,
-};
+        <div role="tabpanel" id="panel-spec" aria-labelledby="tab-spec" hidden="until-found">
+          <div class="panel-body">
+            <span class="panel-kicker">Feature 06 &middot; Latency</span>
+            <h2>Verify multiple drafted tokens in one parallel target forward pass</h2>
+            <p class="panel-lead">Autoregressive decode is memory-bandwidth bound: reading model weights for one token costs nearly the same as verifying five. Speculative decoding amortizes each expensive target pass.</p>
+            <ul class="panel-points">
+              <li>A small fast drafter guesses <code>k = 4</code> continuation tokens; the target model checks all <code>k + 1</code> positions together in a single pass.</li>
+              <li>Drag the acceptance slider <strong>&alpha;</strong> to evaluate the exact geometric gain: <code>E[tokens/pass] = (1 &minus; &alpha;<sup>k+1</sup>) / (1 &minus; &alpha;)</code>.</li>
+              <li>Output stays mathematically identical to running the target model alone &mdash; rejected tails are cleanly replaced on the spot.</li>
+            </ul>
+          </div>
+        </div>
 
-const $ = id => document.getElementById(id);
-const fmt1 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const fmt0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const fmt2 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+        <div role="tabpanel" id="panel-relay" aria-labelledby="tab-relay" hidden="until-found">
+          <div class="panel-body">
+            <span class="panel-kicker">Feature 07 &middot; Connectivity</span>
+            <h2>Scale from localhost to LAN to NAT-blocked networks you own</h2>
+            <p class="panel-lead">FDC defaults to direct local and LAN connections with no external cloud required. When firewalls separate home, office, and cloud machines, add a self-hosted relay and gateway.</p>
+            <ul class="panel-points">
+              <li><strong>Localhost</strong> runs control and worker on loopback for single-machine development.</li>
+              <li><strong>Direct LAN</strong> connects local laptops, Macs, and GPU boxes straight over mTLS without a relay.</li>
+              <li><strong>NAT Relay + Gateway</strong> lets both sides dial outbound into your relay &mdash; traffic stays end-to-end encrypted ciphertext while the gateway issues short-lived per-request tokens.</li>
+            </ul>
+          </div>
+        </div>
 
-function kvBytesPerLayer(model, seqLen, conc) {
-  // 2 (K + V) * n_kv_heads * d_head * seq_len * 2 bytes (FP16) * conc
-  return 2 * model.kvHeads * model.dHead * seqLen * 2 * conc;
-}
+        <div role="tabpanel" id="panel-fence" aria-labelledby="tab-fence" hidden="until-found">
+          <div class="panel-body">
+            <span class="panel-kicker">Feature 08 &middot; Reliability</span>
+            <h2>Bump epochs to fence stale workers and fail closed on partitions</h2>
+            <p class="panel-lead">Distributed inference can never silently return half-updated answers or mix outputs from zombie nodes. Control tracks authority through monotonically increasing epochs backed by etcd quorum.</p>
+            <ul class="panel-points">
+              <li>Drop <strong>Worker 2</strong> to watch control atomically bump <code>Epoch 41 &rarr; 42</code>, raise a fencing barrier that drops stale traffic, and rebalance layers onto healthy nodes.</li>
+              <li>Trigger a <strong>Network Partition</strong> to see the isolated cluster refuse writes and fail closed with <code>503 + Retry-After</code> instead of risking split-brain state.</li>
+              <li>Clients always receive a consistent result or a clear, retryable status code.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
 
-function computeModel(cfg) {
-  const model = MODELS[cfg.model];
-  const quant = QUANTS[cfg.quant];
-  const seqLen = PROMPTS[cfg.prompt];
-  const conc = cfg.conc;
-  const link = LINKS[cfg.link];
-  const f = cfg.flags;
-  const fault = cfg.fault;
+    <footer class="foot-note">
+      <span>Memory figures use Q4_K_M weight sizing and FP16 KV pages; latency and speedup figures are first-principles illustrations.</span>
+      <span>Built for <code>fdc</code> &middot; zero external dependencies &middot; full keyboard &amp; reduced-motion support.</span>
+    </footer>
 
-  const totalWeightsGB = (model.paramsB * 1e9 * quant.bpp) / (1024 ** 3);
-  const weightPerLayerGB = totalWeightsGB / model.layers;
-  const totalKvGB = (kvBytesPerLayer(model, seqLen, conc) * model.layers) / (1024 ** 3);
-  const kvPerLayerGB = totalKvGB / model.layers;
-  const scratchBaseGB = 0.8 + (model.dModel / 4096) * 0.45 * Math.sqrt(conc);
-  const adapterGB = 0.28;
-  const draftGB = f.spec ? 1.4 : 0;
+    <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  </main>
 
-  // Candidate decode workers (respecting Worker 2 kill fault)
-  let decodeIds = f.pool ? ['w1', 'w2', 'w3'] : ['w2'];
-  if (fault === 'worker2') {
-    decodeIds = f.pool ? ['w1', 'w3'] : ['w1']; // failover from dead W2 to surviving W1
-  }
-  const decodeRaw = decodeIds.map(id => ({ ...HARDWARE[id] }));
+  <script>
+    (() => {
+      'use strict';
 
-  // Partition layers proportionally to effective memory + bandwidth score
-  const scores = decodeRaw.map(w => {
-    const avail = Math.max(2, w.memGB - scratchBaseGB);
-    const cap = f.ssd ? avail + w.diskGB * 0.18 : avail;
-    return cap * Math.pow(w.bwGBs / 100, 0.22);
-  });
-  const scoreSum = scores.reduce((a, b) => a + b, 0);
-  let assigned = 0;
-  const decodeStages = decodeRaw.map((w, i) => {
-    const layers = i === decodeRaw.length - 1
-      ? model.layers - assigned
-      : Math.max(1, Math.round((model.layers * scores[i]) / scoreSum));
-    const startLayer = assigned;
-    assigned += layers;
-    const endLayer = assigned - 1;
-    const weightsGB = layers * weightPerLayerGB;
-    const kvGB = layers * kvPerLayerGB;
-    const extraGB = scratchBaseGB + adapterGB + (i === decodeRaw.length - 1 ? draftGB : 0);
-    const availForWeights = Math.max(0, w.memGB - kvGB - extraGB);
-    const residentWeightsGB = Math.min(weightsGB, availForWeights);
-    const spillGB = Math.max(0, weightsGB - residentWeightsGB);
-    const fitsMemory = spillGB <= 0.001 && (kvGB + extraGB <= w.memGB);
-    const fitsDisk = f.ssd && spillGB <= w.diskGB && (kvGB + extraGB + 0.8 <= w.memGB);
-    const fits = fitsMemory || fitsDisk;
-    // Per-token time on this stage: resident weights + KV read over RAM/VRAM BW + NVMe spill read
-    const memReadMs = ((residentWeightsGB + kvGB) / w.bwGBs) * 1000;
-    const nvmeReadMs = spillGB > 0 ? (spillGB / w.nvmeGBs) * 1000 : 0;
-    // Prefetch ring overlaps ~35% of NVMe read behind compute/RAM reads
-    const effectiveStepMs = Math.max(memReadMs, nvmeReadMs * 0.85) + Math.min(memReadMs, nvmeReadMs * 0.25);
-    const residentLayers = Math.floor(residentWeightsGB / weightPerLayerGB);
-    return {
-      ...w, stageIdx: i, startLayer, endLayer, layers,
-      weightsGB, residentWeightsGB, spillGB, kvGB, extraGB,
-      usedMemGB: residentWeightsGB + kvGB + extraGB,
-      fits, residentLayers,
-      memReadMs, nvmeReadMs, effectiveStepMs,
-      decodeCeilingTps: effectiveStepMs > 0 ? 1000 / effectiveStepMs : 0,
-    };
-  });
+      /* ---------------------------------------------------------------
+         Theme handling (meta color-scheme + localStorage + cross-tab sync)
+         --------------------------------------------------------------- */
+      const metaScheme = document.querySelector('meta[name="color-scheme"]');
+      const themeSelect = document.getElementById('theme-select');
+      const systemOption = themeSelect.querySelector('option[value="system"]');
+      const mqlDark = window.matchMedia('(prefers-color-scheme: dark)');
+      const mqlReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const STORAGE_KEY = 'fdc-sim-scheme';
 
-  // Optional Prefill worker (P/D split)
-  let prefillNode = null;
-  if (f.pd) {
-    const pf = { ...HARDWARE.pf };
-    const extraGB = scratchBaseGB + adapterGB;
-    const avail = Math.max(0, pf.memGB - totalKvGB - extraGB);
-    const resW = Math.min(totalWeightsGB, avail);
-    const spill = Math.max(0, totalWeightsGB - resW);
-    const fits = (spill <= 0.001 && totalKvGB + extraGB <= pf.memGB) || (f.ssd && spill <= pf.diskGB && totalKvGB + extraGB + 1.0 <= pf.memGB);
-    prefillNode = {
-      ...pf, stageIdx: -1, startLayer: 0, endLayer: model.layers - 1, layers: model.layers,
-      weightsGB: totalWeightsGB, residentWeightsGB: resW, spillGB: spill,
-      kvGB: totalKvGB, extraGB, usedMemGB: resW + totalKvGB + extraGB, fits,
-      residentLayers: Math.floor(resW / weightPerLayerGB),
-      effectiveStepMs: 0, decodeCeilingTps: 0,
-    };
-  }
+      let reducedMotion = mqlReduce.matches;
 
-  const allWorkers = prefillNode ? [prefillNode, ...decodeStages] : decodeStages;
-  const blockedPartition = fault === 'partition';
-  const fits = !blockedPartition && allWorkers.every(w => w.fits);
+      function readStoredScheme() {
+        try {
+          const val = localStorage.getItem(STORAGE_KEY);
+          return val === 'light' || val === 'dark' ? val : 'system';
+        } catch {
+          return 'system';
+        }
+      }
 
-  // Prefix cache hit factor
-  const cacheHit = f.cache ? 0.65 : 0;
-  const effectivePromptTok = Math.max(64, Math.round(seqLen * (1 - cacheHit)));
+      function updateSystemOptionLabel() {
+        systemOption.textContent = mqlDark.matches ? 'System (Dark)' : 'System (Light)';
+      }
 
-  // Activation & KV transfer sizes
-  const prefillActMB = (effectivePromptTok * model.dModel * 2) / (1024 ** 2);
-  const decodeActKB = (conc * model.dModel * 2) / 1024;
-  const kvHandoffMB = f.pd ? totalKvGB * 1024 : 0;
-  const linkMBps = (link.gbps * 1000) / 8;
+      function applyScheme(value, persist) {
+        const next = value === 'light' || value === 'dark' ? value : 'system';
+        metaScheme.content = next === 'system' ? 'light dark' : next;
+        themeSelect.value = next;
+        if (persist) {
+          try {
+            if (next === 'system') localStorage.removeItem(STORAGE_KEY);
+            else localStorage.setItem(STORAGE_KEY, next);
+          } catch {}
+        }
+        updateSystemOptionLabel();
+        palette = readPalette();
+        drawFrame();
+      }
 
-  // Timing breakdown
-  const admitMs = 4.5 + (fault === 'worker2' ? 28 : 0) + (link.relayed ? 14 : 0);
-  const queueMs = (!f.pd && conc > 1) ? (conc - 1) * (seqLen / 64) : (f.pd ? 12 : 0);
-  const hops = Math.max(0, decodeStages.length - 1);
-
-  let prefillComputeMs = 0;
-  let prefillWireMs = 0;
-  if (prefillNode) {
-    const scale = (model.paramsB / 14) * (quant.bpp / 0.58) ** 0.35;
-    prefillComputeMs = (effectivePromptTok / (prefillNode.prefillTps / Math.max(0.5, scale))) * 1000
-      + (prefillNode.spillGB / prefillNode.nvmeGBs) * 1000;
-    prefillWireMs = (kvHandoffMB / linkMBps) * 1000 + link.rttMs * decodeStages.length;
-  } else {
-    for (const st of decodeStages) {
-      const share = st.layers / model.layers;
-      const scale = (model.paramsB / 14) * (quant.bpp / 0.58) ** 0.35;
-      prefillComputeMs += ((effectivePromptTok * share) / (st.prefillTps / Math.max(0.5, scale))) * 1000
-        + (st.spillGB / st.nvmeGBs) * 1000;
-    }
-    prefillWireMs = hops * ((prefillActMB / linkMBps) * 1000 + link.rttMs);
-  }
-
-  // Decode ITL across stages
-  const stageSumMs = decodeStages.reduce((s, st) => s + st.effectiveStepMs, 0);
-  const decodeWireMs = hops * (link.rttMs + (decodeActKB / 1024 / linkMBps) * 1000);
-  const baseItlMs = stageSumMs + decodeWireMs + (link.relayed ? link.rttMs * 0.5 : 0);
-
-  // Speculative decoding speedup (exact math: E[accepted] = (1 - a^(k+1)) / (1 - a))
-  const k = cfg.specK;
-  const alpha = cfg.specAlpha;
-  const expectedAccepted = (1 - Math.pow(alpha, k + 1)) / (1 - alpha);
-  const draftStepMs = k * (2.6 + (link.relayed ? 1.8 : 0));
-  const verifyCostFactor = 1.0 + 0.045 * k;
-  const specItlMs = (baseItlMs * verifyCostFactor + draftStepMs) / expectedAccepted;
-  const itlMs = f.spec ? specItlMs : baseItlMs;
-  const specSpeedup = baseItlMs / specItlMs;
-
-  const ttftMs = admitMs + queueMs + prefillComputeMs + prefillWireMs + itlMs;
-  const concEff = f.pd ? Math.pow(conc, 0.84) : Math.pow(conc, 0.72);
-  const aggTps = fits ? (1000 / itlMs) * concEff : 0;
-  const perUserTps = fits ? aggTps / conc : 0;
-
-  const totalResidentGB = allWorkers.reduce((s, w) => s + w.residentWeightsGB, 0);
-  const totalSpillGB = allWorkers.reduce((s, w) => s + w.spillGB, 0);
-  const totalPoolGB = allWorkers.reduce((s, w) => s + w.memGB, 0);
-  const maxFitGB = decodeStages.reduce((s, w) => s + Math.max(0, w.memGB - w.kvGB - w.extraGB) + (f.ssd ? w.diskGB : 0), 0);
-
-  // Build Gantt spans for replay waterfall
-  const spans = [];
-  let t = 0;
-  if (blockedPartition) {
-    spans.push({
-      lane: 'Control / Fence', start: 0, dur: 45, tone: 'coral',
-      title: 'Home-cluster partition detected — fail closed',
-      wire: 'Home authority unreachable · HTTP 503',
-      desc: 'Remote gateway cannot validate fresh lease from deployment home cluster. Refuses admission rather than allowing split-brain serving.',
-      activeNodes: ['client', 'control'],
-      edges: [['client', 'control', 'fault']],
-    });
-  } else {
-    spans.push({
-      lane: 'Control / Fence', start: t, dur: admitMs, tone: 'blue',
-      title: fault === 'worker2' ? 'Worker 2 lost -> Epoch 41 -> 42 fence & rebalance' : 'Control admission, placement & epoch grant',
-      wire: `Epoch ${fault === 'worker2' ? 42 : 41} · 0 hot-path RPCs after grant`,
-      desc: fault === 'worker2'
-        ? 'Heartbeat loss detected on W2. Control bumps fencing epoch to 42, rejects stale W2 frames, and re-partitions layers across surviving workers.'
-        : `Control verifies capacity across ${allWorkers.length} worker(s), issues short-lived peer link grants, and steps off the token loop.`,
-      activeNodes: ['client', 'control', ...allWorkers.map(w => w.id)],
-      edges: [['client', 'control', 'control'], ...allWorkers.map(w => ['control', w.id, 'control'])],
-    });
-    t += admitMs;
-
-    if (!fits) {
-      spans.push({
-        lane: 'Control / Fence', start: t, dur: 40, tone: 'coral',
-        title: 'Admission rejected: insufficient memory / storage budget',
-        wire: `Need ${fmt1.format(totalWeightsGB + totalKvGB)} GiB total`,
-        desc: 'Model weights + FP16 KV pages exceed available memory (and NVMe streaming is disabled or insufficient). Enable Multi-Node Pipeline or NVMe Ring Streaming.',
-        activeNodes: ['control'],
-        edges: [],
+      themeSelect.addEventListener('change', () => applyScheme(themeSelect.value, true));
+      mqlDark.addEventListener('change', () => {
+        updateSystemOptionLabel();
+        palette = readPalette();
+        drawFrame();
       });
-    } else {
-      if (queueMs > 1) {
-        spans.push({
-          lane: prefillNode ? 'W4 Prefill' : decodeStages[0].name.split(' · ')[0],
-          start: t, dur: queueMs, tone: 'amber',
-          title: 'Head-of-line queue wait',
-          wire: `${conc} concurrent requests`,
-          desc: f.pd ? 'Minimal scheduling jitter on dedicated prefill queue.' : 'Waiting behind in-flight prompts on shared decode worker. Enable P/D Split to isolate.',
-          activeNodes: [prefillNode ? 'pf' : decodeStages[0].id],
-          edges: [],
-        });
-        t += queueMs;
-      }
-
-      if (prefillNode) {
-        if (prefillNode.spillGB > 0) {
-          spans.push({
-            lane: 'NVMe Prefetch', start: t, dur: (prefillNode.spillGB / prefillNode.nvmeGBs) * 1000, tone: 'amber',
-            title: 'NVMe ring buffer streaming on Prefill node',
-            wire: `${fmt1.format(prefillNode.spillGB)} GiB @ ${prefillNode.nvmeGBs} GB/s`,
-            desc: 'Overflow layers rotate through bounded ring buffer ahead of prefill matmuls.',
-            activeNodes: ['pf', 'nvme'],
-            edges: [['nvme', 'pf', 'nvme']],
-          });
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === STORAGE_KEY || ev.key === null) {
+          applyScheme(readStoredScheme(), false);
         }
-        spans.push({
-          lane: 'W4 Prefill', start: t, dur: prefillComputeMs, tone: 'mint',
-          title: `Prefill ${fmt0.format(effectivePromptTok)} tok (${f.cache ? '65% prefix reused' : 'cold prompt'})`,
-          wire: `${fmt1.format(totalKvGB)} GiB KV populated`,
-          desc: `Dedicated prefill node processes all ${model.layers} layers and builds FP16 KV cache pages without interrupting active decode streams.`,
-          activeNodes: ['pf'],
-          edges: [['client', 'pf', 'data']],
-        });
-        t += prefillComputeMs;
+      });
 
-        spans.push({
-          lane: 'Peer Wire', start: t, dur: prefillWireMs, tone: link.relayed ? 'amber' : 'mint',
-          title: 'Direct KV page handoff (Prefill -> Decode stages)',
-          wire: `${fmt0.format(kvHandoffMB)} MB over ${link.label}`,
-          desc: `Each decode stage receives ONLY the KV pages for its assigned layer slice over encrypted peer links (never through Control).`,
-          activeNodes: ['pf', ...decodeStages.map(d => d.id), ...(link.relayed ? ['relay'] : [])],
-          edges: decodeStages.map(d => ['pf', d.id, link.relayed ? 'relay' : 'data']),
-        });
-        t += prefillWireMs;
-      } else {
-        decodeStages.forEach((st, idx) => {
-          const share = st.layers / model.layers;
-          const scale = (model.paramsB / 14) * (quant.bpp / 0.58) ** 0.35;
-          const dur = ((effectivePromptTok * share) / (st.prefillTps / Math.max(0.5, scale))) * 1000
-            + (st.spillGB / st.nvmeGBs) * 1000;
-          if (st.spillGB > 0) {
-            spans.push({
-              lane: 'NVMe Prefetch', start: t, dur: (st.spillGB / st.nvmeGBs) * 1000, tone: 'amber',
-              title: `${st.name.split(' · ')[0]} NVMe layer ring read`,
-              wire: `${fmt1.format(st.spillGB)} GiB @ ${st.nvmeGBs} GB/s`,
-              desc: `Weights for overflow layers stream sequentially from local NVMe into bounded memory slots.`,
-              activeNodes: [st.id, 'nvme'],
-              edges: [['nvme', st.id, 'nvme']],
-            });
+      /* ---------------------------------------------------------------
+         Scroll-driven fade edges fallback (IntersectionObserver)
+         --------------------------------------------------------------- */
+      const tablist = document.getElementById('chapter-tabs');
+      if (!CSS.supports('animation-timeline', 'scroll()')) {
+        tablist.classList.add('no-sda');
+        const first = tablist.firstElementChild;
+        const last = tablist.lastElementChild;
+        const obs = new IntersectionObserver((entries) => {
+          for (const { target, intersectionRatio } of entries) {
+            tablist.classList.toggle(target === first ? 'more-start' : 'more-end', intersectionRatio < 1);
           }
-          spans.push({
-            lane: st.name.split(' · ')[0], start: t, dur, tone: 'mint',
-            title: `${st.name.split(' · ')[0]} prefill L${st.startLayer}–L${st.endLayer}`,
-            wire: `${fmt0.format(effectivePromptTok)} tok · ${fmt1.format(st.kvGB)} GiB KV`,
-            desc: `Processes layers L${st.startLayer}–L${st.endLayer} (${st.layers} layers). ${f.cache ? 'Matching base prefix blocks skipped via radix KV cache.' : 'Cold prompt prefill.'}`,
-            activeNodes: [st.id],
-            edges: idx === 0 ? [['client', st.id, 'data']] : [],
-          });
-          t += dur;
-          if (idx < decodeStages.length - 1) {
-            const next = decodeStages[idx + 1];
-            const wireDur = (prefillActMB / linkMBps) * 1000 + link.rttMs;
-            spans.push({
-              lane: 'Peer Wire', start: t, dur: wireDur, tone: link.relayed ? 'amber' : 'mint',
-              title: `Activation handoff ${st.name.split(' · ')[0]} -> ${next.name.split(' · ')[0]}`,
-              wire: `${fmt1.format(prefillActMB)} MB FP16 · ${link.label}`,
-              desc: `Hidden states H ∈ R^(S×${model.dModel}) stream directly peer-to-peer over ${link.relayed ? 'mTLS relay tunnel' : 'direct mTLS QUIC'}.`,
-              activeNodes: [st.id, next.id, ...(link.relayed ? ['relay'] : [])],
-              edges: [[st.id, next.id, link.relayed ? 'relay' : 'data']],
-            });
-            t += wireDur;
-          }
-        });
+        }, { root: tablist, threshold: 1, rootMargin: '1px' });
+        obs.observe(first);
+        obs.observe(last);
       }
 
-      // 4 decode rounds (showing token loop with 0 control RPCs)
-      for (let tok = 1; tok <= 4; tok++) {
-        const tokDur = itlMs;
-        if (f.spec) {
-          spans.push({
-            lane: 'Draft / Verify', start: t, dur: tokDur, tone: 'violet',
-            title: `Speculative round ${tok}: draft k=${k} -> parallel target verify`,
-            wire: `~${fmt2.format(expectedAccepted)} tok/round · ${fmt1.format(itlMs)} ms/tok`,
-            desc: `Draft proposes ${k} tokens; target verifies all ${k + 1} positions in one pass, preserving exact target distribution with 0 control RPCs.`,
-            activeNodes: [...decodeStages.map(d => d.id), 'spec'],
-            edges: [['spec', decodeStages.at(-1).id, 'violet'], [decodeStages.at(-1).id, 'client', 'data']],
+      /* ---------------------------------------------------------------
+         Model specs & state
+         --------------------------------------------------------------- */
+      const POOL_MODELS = {
+        '14B': { layers: 48, weightGB: 8.4, hidden: 5120, actKB: 10, alloc: [48, 0, 0], spill: 0 },
+        '32B': { layers: 64, weightGB: 19.2, hidden: 5120, actKB: 10, alloc: [44, 20, 0], spill: 0 },
+        '70B': { layers: 80, weightGB: 39.6, hidden: 8192, actKB: 16, alloc: [34, 30, 16], spill: 0 },
+        '405B': { layers: 126, weightGB: 229.0, hidden: 16384, actKB: 32, alloc: [10, 14, 48], spill: 54 },
+      };
+
+      const state = {
+        chapter: 0,
+        poolModel: '70B',
+        nvmeMode: 'ring',      // 'oom' | 'ring'
+        peerMode: 'direct',    // 'proxy' | 'direct'
+        pdMode: 'split',       // 'shared' | 'split'
+        loraMode: 'alora',     // 'std' | 'alora'
+        specAlpha: 0.72,
+        relayMode: 'relay',    // 'local' | 'lan' | 'relay'
+        fenceMode: 'drop',     // 'healthy' | 'drop' | 'partition'
+        tourActive: !reducedMotion,
+      };
+
+      const CHAPTERS = [
+        {
+          id: 'pool',
+          num: '01',
+          title: 'Heterogeneous Pooling',
+          aria: 'Interactive diagram showing FDC heterogeneous layer pooling across CUDA GPU, Apple Metal, and CPU memory.',
+          legend: [
+            ['mint', 'Assigned layers / tensor flow'],
+            ['blue', 'Control plane admission'],
+            ['amber', 'NVMe overflow when RAM fills'],
+          ],
+          buildControl(slot) {
+            return makeSegmented(slot, 'Model size', [
+              ['14B', '14B'], ['32B', '32B'], ['70B', '70B'], ['405B', '405B'],
+            ], state.poolModel, (v) => { state.poolModel = v; refreshUI(); });
+          },
+          stats() {
+            const m = POOL_MODELS[state.poolModel];
+            const used = m.alloc.filter((n) => n > 0).length + (m.spill > 0 ? 1 : 0);
+            const where = m.spill > 0 ? '3 nodes + NVMe' : `${used} ${used === 1 ? 'node' : 'nodes'}`;
+            return [
+              { label: 'Total Weights (Q4)', value: `${m.weightGB.toFixed(1)} GB`, tone: 'is-mint', note: `${m.layers} transformer layers` },
+              { label: 'Placed Across', value: where, tone: m.spill > 0 ? 'is-amber' : 'is-blue', note: m.spill > 0 ? `${m.spill} layers stream from SSD` : 'Fully resident in memory' },
+              { label: 'Activation / Hop', value: `${m.actKB} KB`, tone: '', note: `FP16 hidden dim ${m.hidden}` },
+            ];
+          },
+        },
+        {
+          id: 'nvme',
+          num: '02',
+          title: 'Bounded NVMe Streaming',
+          aria: 'Diagram comparing out-of-memory failure with bounded double-buffered NVMe layer streaming.',
+          legend: [
+            ['mint', 'Active compute slot'],
+            ['blue', 'Prefetch next layer'],
+            ['rose', 'OOM overflow'],
+          ],
+          buildControl(slot) {
+            return makeSegmented(slot, 'Memory mode', [
+              ['oom', 'Memory Only'], ['ring', 'Bounded NVMe Ring'],
+            ], state.nvmeMode, (v) => { state.nvmeMode = v; refreshUI(); });
+          },
+          stats() {
+            const isRing = state.nvmeMode === 'ring';
+            return [
+              { label: 'Model vs Host RAM', value: '39.6 / 24 GB', tone: 'is-blue', note: '70B Q4 on one workstation' },
+              { label: 'Peak Resident Cap', value: isRing ? '20.0 GB' : 'Overflow', tone: isRing ? 'is-mint' : 'is-rose', note: isRing ? 'Strictly bounded 4-slot ring' : 'Needs +15.6 GB free memory' },
+              { label: 'Execution Result', value: isRing ? 'Streaming' : 'Blocked (OOM)', tone: isRing ? 'is-mint' : 'is-rose', note: isRing ? 'Runs at SSD read pace' : 'Stops before first token' },
+            ];
+          },
+        },
+        {
+          id: 'peer',
+          num: '03',
+          title: 'Direct Peer Data Plane',
+          aria: 'Diagram comparing central proxy bottleneck against direct encrypted peer-to-peer mTLS QUIC tensor streams.',
+          legend: [
+            ['mint', 'Direct mTLS QUIC tensors'],
+            ['blue', 'One-time control admission'],
+            ['amber', 'Congested proxy hop'],
+          ],
+          buildControl(slot) {
+            return makeSegmented(slot, 'Tensor route', [
+              ['proxy', 'Central Proxy'], ['direct', 'Direct Peer Mesh'],
+            ], state.peerMode, (v) => { state.peerMode = v; refreshUI(); });
+          },
+          stats() {
+            const direct = state.peerMode === 'direct';
+            return [
+              { label: 'Control Calls / Token', value: direct ? '0 RPCs' : '2\u20134 RPCs', tone: direct ? 'is-mint' : 'is-amber', note: direct ? 'Admitted once at start' : 'Coordinator in hot path' },
+              { label: 'Extra Network Hops', value: direct ? '0 hops' : '2\u00d7 hops', tone: direct ? 'is-mint' : 'is-rose', note: direct ? 'Worker-to-worker straight' : 'Hairpins through control' },
+              { label: 'Data Transport', value: 'mTLS QUIC', tone: 'is-blue', note: 'Encrypted end-to-end' },
+            ];
+          },
+        },
+        {
+          id: 'pd',
+          num: '04',
+          title: 'Prefill / Decode Split',
+          aria: 'Diagram comparing head-of-line stalling on a shared worker against separate prefill and decode workers with KV handoff.',
+          legend: [
+            ['amber', '32K prompt prefill burst'],
+            ['blue', 'KV cache handoff'],
+            ['mint', 'Smooth decode streams'],
+          ],
+          buildControl(slot) {
+            return makeSegmented(slot, 'Scheduling mode', [
+              ['shared', 'Shared Worker'], ['split', 'P/D Split'],
+            ], state.pdMode, (v) => { state.pdMode = v; refreshUI(); });
+          },
+          stats() {
+            const split = state.pdMode === 'split';
+            return [
+              { label: 'Decode Stream Stall', value: split ? 'Isolated' : 'Frozen', tone: split ? 'is-mint' : 'is-rose', note: split ? '32K burst stays on prefill' : 'Blocked behind prefill' },
+              { label: 'Active Streams', value: '4 concurrent', tone: 'is-blue', note: 'Steady inter-token pace' },
+              { label: 'Cross-Node Bridge', value: split ? 'KV Handoff' : 'N/A', tone: split ? 'is-mint' : '', note: split ? 'One transfer after prefill' : 'Everything shares 1 queue' },
+            ];
+          },
+        },
+        {
+          id: 'lora',
+          num: '05',
+          title: 'Mixture-of-LoRAs & aLoRA',
+          aria: 'Diagram showing gateway adapter routing and whether 12 shared prompt KV blocks are flushed or reused across adapter switches.',
+          legend: [
+            ['mint', 'Reused shared KV blocks'],
+            ['violet', 'Active adapter delta'],
+            ['rose', 'Flushed / invalidated KV'],
+          ],
+          buildControl(slot) {
+            return makeSegmented(slot, 'Adapter mode', [
+              ['std', 'Standard LoRA'], ['alora', 'aLoRA (opt-in)'],
+            ], state.loraMode, (v) => { state.loraMode = v; refreshUI(); });
+          },
+          stats() {
+            const alora = state.loraMode === 'alora';
+            return [
+              { label: 'Shared KV Reused', value: alora ? '12 / 12' : '0 / 12', tone: alora ? 'is-mint' : 'is-rose', note: alora ? 'Base system prompt kept' : 'Flushed on every switch' },
+              { label: 'Switch Overhead', value: alora ? 'Delta only' : 'Full re-prefill', tone: alora ? 'is-mint' : 'is-amber', note: alora ? 'Near-instant turn swap' : 'Recomputes prompt tokens' },
+              { label: 'Router Model', value: 'Local / Remote', tone: 'is-blue', note: 'Selects adapter per turn' },
+            ];
+          },
+        },
+        {
+          id: 'spec',
+          num: '06',
+          title: 'Speculative Draft & Verify',
+          aria: 'Interactive diagram showing a small drafter proposing 4 tokens and the target model verifying all 5 positions in one parallel pass.',
+          legend: [
+            ['mint', 'Accepted token'],
+            ['rose', 'Rejected draft'],
+            ['blue', 'Target bonus / correction'],
+          ],
+          buildControl(slot) {
+            const wrap = document.createElement('label');
+            wrap.className = 'slider-control';
+            const text = document.createElement('span');
+            text.textContent = 'Acceptance \u03b1';
+            const input = document.createElement('input');
+            input.type = 'range';
+            input.className = 'range-input';
+            input.min = '0.45';
+            input.max = '0.90';
+            input.step = '0.01';
+            input.value = String(state.specAlpha);
+            input.setAttribute('aria-label', 'Draft token acceptance probability alpha');
+            const val = document.createElement('span');
+            val.className = 'slider-val';
+            val.textContent = state.specAlpha.toFixed(2);
+            input.addEventListener('input', () => {
+              state.specAlpha = parseFloat(input.value);
+              val.textContent = state.specAlpha.toFixed(2);
+              pauseTourForInteraction();
+              updateStats();
+              drawFrame();
+            });
+            wrap.append(text, input, val);
+            slot.append(wrap);
+          },
+          stats() {
+            const a = state.specAlpha;
+            const k = 4;
+            const expected = (1 - Math.pow(a, k + 1)) / (1 - a);
+            const speedup = expected / 1.28; // realistic drafter overhead factor
+            return [
+              { label: 'E[tokens / pass]', value: expected.toFixed(2), tone: 'is-mint', note: '(1 \u2212 \u03b1\u2075) / (1 \u2212 \u03b1), k = 4' },
+              { label: 'Target Verify Cost', value: '1 pass', tone: 'is-blue', note: 'Checks all k+1 together' },
+              { label: 'Est. Speedup', value: `${speedup.toFixed(2)}\u00d7`, tone: speedup >= 2.1 ? 'is-mint' : 'is-amber', note: 'Illustrative w/ draft cost' },
+            ];
+          },
+        },
+        {
+          id: 'relay',
+          num: '07',
+          title: 'Self-Hosted Relay & Gateway',
+          aria: 'Diagram showing localhost, direct LAN, and NAT-blocked outbound relay plus federated HTTPS gateway topologies.',
+          legend: [
+            ['mint', 'End-to-end encrypted traffic'],
+            ['blue', 'Gateway auth / token'],
+            ['amber', 'Firewall / NAT boundary'],
+          ],
+          buildControl(slot) {
+            return makeSegmented(slot, 'Topology', [
+              ['local', 'Localhost'], ['lan', 'Direct LAN'], ['relay', 'NAT Relay + GW'],
+            ], state.relayMode, (v) => { state.relayMode = v; refreshUI(); });
+          },
+          stats() {
+            const m = state.relayMode;
+            return [
+              {
+                label: 'NAT Traversal',
+                value: m === 'relay' ? 'Outbound dial' : m === 'lan' ? 'Direct LAN' : 'Loopback',
+                tone: m === 'relay' ? 'is-blue' : 'is-mint',
+                note: m === 'relay' ? 'No inbound port opens' : 'Zero relay hop needed',
+              },
+              {
+                label: 'Relay Visibility',
+                value: m === 'relay' ? 'Ciphertext' : 'Not used',
+                tone: 'is-mint',
+                note: m === 'relay' ? 'Cannot read prompts' : 'Direct local path',
+              },
+              {
+                label: 'Client Auth',
+                value: m === 'relay' ? 'Scoped token' : 'mTLS / local',
+                tone: 'is-blue',
+                note: m === 'relay' ? 'Short-lived per request' : 'Private local trust',
+              },
+            ];
+          },
+        },
+        {
+          id: 'fence',
+          num: '08',
+          title: 'Epoch Fencing & Failover',
+          aria: 'Diagram showing cluster epoch fencing barrier when Worker 2 drops and fail-closed 503 behavior during a network partition.',
+          legend: [
+            ['mint', 'Healthy quorum / serving'],
+            ['rose', 'Fencing barrier / failed node'],
+            ['amber', 'Rebalanced / fail-closed'],
+          ],
+          buildControl(slot) {
+            return makeSegmented(slot, 'Fault state', [
+              ['healthy', 'Healthy'], ['drop', 'Drop Worker 2'], ['partition', 'Partition Home'],
+            ], state.fenceMode, (v) => { state.fenceMode = v; refreshUI(); });
+          },
+          stats() {
+            const m = state.fenceMode;
+            return [
+              {
+                label: 'Active Epoch',
+                value: m === 'healthy' ? 'Epoch 41' : 'Epoch 42',
+                tone: m === 'healthy' ? 'is-mint' : 'is-amber',
+                note: m === 'healthy' ? 'All 3 workers current' : 'Stale Epoch 41 fenced',
+              },
+              {
+                label: 'Stale Writes',
+                value: '0 accepted',
+                tone: 'is-mint',
+                note: 'Hard epoch barrier enforced',
+              },
+              {
+                label: 'Cluster Status',
+                value: m === 'healthy' ? 'Serving' : m === 'drop' ? 'Rebalanced' : '503 Fail-Closed',
+                tone: m === 'healthy' ? 'is-mint' : m === 'drop' ? 'is-blue' : 'is-rose',
+                note: m === 'partition' ? 'Retry-After header sent' : m === 'drop' ? 'W1 + W3 absorb layers' : 'Quorum healthy',
+              },
+            ];
+          },
+        },
+      ];
+
+      /* ---------------------------------------------------------------
+         DOM refs & UI helpers
+         --------------------------------------------------------------- */
+      const tabs = Array.from(document.querySelectorAll('.tab'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+      const stepPill = document.getElementById('step-pill');
+      const stageTitle = document.getElementById('stage-title');
+      const controlSlot = document.getElementById('control-slot');
+      const legendEl = document.getElementById('stage-legend');
+      const statsGrid = document.getElementById('stats-grid');
+      const canvas = document.getElementById('stage-canvas');
+      const ctx = canvas.getContext('2d');
+      const tourBtn = document.getElementById('tour-btn');
+      const tourFill = document.getElementById('tour-fill');
+      const prevBtn = document.getElementById('prev-btn');
+      const nextBtn = document.getElementById('next-btn');
+      const liveStatus = document.getElementById('live-status');
+
+      function makeSegmented(slot, label, options, current, onChange) {
+        const group = document.createElement('div');
+        group.className = 'seg-group';
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', label);
+        for (const [val, text] of options) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'seg-btn';
+          btn.textContent = text;
+          btn.setAttribute('aria-pressed', String(val === current));
+          btn.addEventListener('click', () => {
+            pauseTourForInteraction();
+            onChange(val);
+            for (const other of group.querySelectorAll('.seg-btn')) {
+              other.setAttribute('aria-pressed', String(other === btn));
+            }
+            drawFrame();
           });
+          group.append(btn);
+        }
+        slot.append(group);
+      }
+
+      function announce(msg) {
+        liveStatus.textContent = '';
+        requestAnimationFrame(() => { liveStatus.textContent = msg; });
+      }
+
+      function updateStats() {
+        const ch = CHAPTERS[state.chapter];
+        statsGrid.replaceChildren();
+        for (const s of ch.stats()) {
+          const cell = document.createElement('div');
+          cell.className = 'stat-cell';
+          const dt = document.createElement('dt');
+          dt.className = 'stat-label';
+          dt.textContent = s.label;
+          const dd = document.createElement('dd');
+          dd.className = `stat-value ${s.tone || ''}`.trim();
+          dd.textContent = s.value;
+          const note = document.createElement('dd');
+          note.className = 'stat-note';
+          note.textContent = s.note;
+          cell.append(dt, dd, note);
+          statsGrid.append(cell);
+        }
+      }
+
+      function refreshUI() {
+        const ch = CHAPTERS[state.chapter];
+        stepPill.textContent = `${ch.num} / 08`;
+        stageTitle.textContent = ch.title;
+        canvas.setAttribute('aria-label', ch.aria);
+        controlSlot.replaceChildren();
+        ch.buildControl(controlSlot);
+
+        legendEl.replaceChildren();
+        for (const [tone, text] of ch.legend) {
+          const item = document.createElement('span');
+          item.className = 'legend-item';
+          const sw = document.createElement('span');
+          sw.className = `swatch swatch-${tone}`;
+          sw.setAttribute('aria-hidden', 'true');
+          const lbl = document.createElement('span');
+          lbl.textContent = text;
+          item.append(sw, lbl);
+          legendEl.append(item);
+        }
+
+        updateStats();
+        drawFrame();
+      }
+
+      let tourElapsed = 0;
+      const TOUR_MS = 7500;
+
+      function setTourButtonLabel() {
+        tourBtn.textContent = state.tourActive ? 'Pause tour' : 'Play tour';
+      }
+
+      function pauseTourForInteraction() {
+        if (state.tourActive) {
+          state.tourActive = false;
+          tourElapsed = 0;
+          tourFill.style.transform = 'scaleX(0)';
+          setTourButtonLabel();
+        }
+      }
+
+      function selectChapter(idx, { focusTab = false, userAction = false } = {}) {
+        const nextIdx = (idx + CHAPTERS.length) % CHAPTERS.length;
+        state.chapter = nextIdx;
+        tourElapsed = 0;
+        if (userAction) pauseTourForInteraction();
+
+        tabs.forEach((tab, i) => {
+          const selected = i === nextIdx;
+          tab.setAttribute('aria-selected', String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+          if (selected) {
+            tab.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+            if (focusTab) tab.focus();
+          }
+        });
+
+        panels.forEach((panel, i) => {
+          if (i === nextIdx) {
+            panel.hidden = false;
+            panel.setAttribute('tabindex', '0');
+          } else {
+            panel.hidden = 'until-found';
+            panel.removeAttribute('tabindex');
+          }
+        });
+
+        refreshUI();
+        if (userAction) {
+          announce(`Feature ${CHAPTERS[nextIdx].num}: ${CHAPTERS[nextIdx].title}`);
+        }
+      }
+
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => selectChapter(i, { userAction: true }));
+        tab.addEventListener('keydown', (ev) => {
+          let target = -1;
+          if (ev.key === 'ArrowRight') target = (i + 1) % tabs.length;
+          else if (ev.key === 'ArrowLeft') target = (i - 1 + tabs.length) % tabs.length;
+          else if (ev.key === 'Home') target = 0;
+          else if (ev.key === 'End') target = tabs.length - 1;
+          if (target >= 0) {
+            ev.preventDefault();
+            selectChapter(target, { focusTab: true, userAction: true });
+          }
+        });
+      });
+
+      panels.forEach((panel, i) => {
+        panel.addEventListener('beforematch', () => selectChapter(i, { userAction: true }));
+      });
+
+      prevBtn.addEventListener('click', () => selectChapter(state.chapter - 1, { userAction: true }));
+      nextBtn.addEventListener('click', () => selectChapter(state.chapter + 1, { userAction: true }));
+
+      tourBtn.addEventListener('click', () => {
+        state.tourActive = !state.tourActive;
+        tourElapsed = 0;
+        tourFill.style.transform = 'scaleX(0)';
+        setTourButtonLabel();
+        announce(state.tourActive ? 'Auto-tour started' : 'Auto-tour paused');
+      });
+
+      mqlReduce.addEventListener('change', (ev) => {
+        reducedMotion = ev.matches;
+        if (reducedMotion && state.tourActive) {
+          state.tourActive = false;
+          tourFill.style.transform = 'scaleX(0)';
+          setTourButtonLabel();
+        }
+        drawFrame();
+      });
+
+      /* ---------------------------------------------------------------
+         Canvas Palette & Crisp DPI Drawing Primitives
+         --------------------------------------------------------------- */
+      function isDarkTheme() {
+        const content = metaScheme.content;
+        if (content === 'dark') return true;
+        if (content === 'light') return false;
+        return mqlDark.matches;
+      }
+
+      function readPalette() {
+        const dark = isDarkTheme();
+        const fontSans = getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif';
+        const fontMono = getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() || 'ui-monospace, monospace';
+        if (dark) {
+          return {
+            bg: '#0c131c',
+            surface: '#111923',
+            surface2: '#172230',
+            line: '#243241',
+            lineStrong: '#374b60',
+            ink: '#eef4f8',
+            muted: '#9eb2c2',
+            mint: '#6ee7b7',
+            mintSoft: '#102a27',
+            blue: '#7cb3ff',
+            blueSoft: '#13253a',
+            amber: '#f2b974',
+            amberSoft: '#2d2112',
+            violet: '#c4a4ff',
+            violetSoft: '#231934',
+            rose: '#fb7185',
+            roseSoft: '#31141c',
+            sans: fontSans,
+            mono: fontMono,
+          };
+        }
+        return {
+          bg: '#fafcfe',
+          surface: '#ffffff',
+          surface2: '#e8eef3',
+          line: '#c4d2dc',
+          lineStrong: '#8fa5b6',
+          ink: '#0f202d',
+          muted: '#455c6d',
+          mint: '#0d704a',
+          mintSoft: '#ddf4eb',
+          blue: '#1e56a0',
+          blueSoft: '#e3eefc',
+          amber: '#964e05',
+          amberSoft: '#fcf0dc',
+          violet: '#6538a3',
+          violetSoft: '#f1eaff',
+          rose: '#b4233b',
+          roseSoft: '#fde7eb',
+          sans: fontSans,
+          mono: fontMono,
+        };
+      }
+
+      let palette = readPalette();
+      let cw = 960;
+      let ch = 510;
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = Math.max(300, Math.round(rect.width));
+        ch = Math.max(320, Math.round(rect.height));
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawFrame();
+      }
+
+      new ResizeObserver(resizeCanvas).observe(canvas);
+
+      function rrect(x, y, w, h, r = 12) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, rad);
+      }
+
+      function drawGrid() {
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.fillStyle = palette.line;
+        const step = 28;
+        for (let x = step / 2; x < cw; x += step) {
+          for (let y = step / 2; y < ch; y += step) {
+            ctx.beginPath();
+            ctx.arc(x, y, 1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      function box(x, y, w, h, { fill, stroke, lineWidth = 1.6, dash = null, radius = 14 } = {}) {
+        ctx.save();
+        if (dash) ctx.setLineDash(dash);
+        rrect(x, y, w, h, radius);
+        ctx.fillStyle = fill || palette.surface;
+        ctx.fill();
+        ctx.lineWidth = lineWidth;
+        ctx.strokeStyle = stroke || palette.lineStrong;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function pill(cx, cy, text, bg, fg, stroke) {
+        const fs = cw < 560 ? 10.5 : 12;
+        ctx.save();
+        ctx.font = `700 ${fs}px ${palette.mono}`;
+        const tw = ctx.measureText(text).width;
+        const pw = tw + 18;
+        const ph = fs + 12;
+        rrect(cx - pw / 2, cy - ph / 2, pw, ph, ph / 2);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        ctx.fillStyle = fg;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, cx, cy + 0.5);
+        ctx.restore();
+      }
+
+      function drawText(text, x, y, { size = 14, weight = 600, color, font = 'sans', align = 'left', baseline = 'middle' } = {}) {
+        ctx.save();
+        ctx.font = `${weight} ${size}px ${font === 'mono' ? palette.mono : palette.sans}`;
+        ctx.fillStyle = color || palette.ink;
+        ctx.textAlign = align;
+        ctx.textBaseline = baseline;
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      }
+
+      function drawFlow(x1, y1, x2, y2, { color, width = 3, dashed = false, count = 2, speed = 0.28, phase = 0, curve = 0 } = {}) {
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2 + curve;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        if (curve !== 0) ctx.quadraticCurveTo(mx, my, x2, y2);
+        else ctx.lineTo(x2, y2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.globalAlpha = 0.45;
+        if (dashed) ctx.setLineDash([7, 7]);
+        ctx.stroke();
+        ctx.restore();
+
+        // Arrowhead at target
+        const angle = curve !== 0
+          ? Math.atan2(y2 - my, x2 - mx)
+          : Math.atan2(y2 - y1, x2 - x1);
+        const head = 8 + width * 0.4;
+        ctx.save();
+        ctx.translate(x2, y2);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-head, -head * 0.55);
+        ctx.lineTo(-head, head * 0.55);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.restore();
+
+        if (!reducedMotion && count > 0) {
+          for (let i = 0; i < count; i++) {
+            const u = (simTime * speed + phase + i / count) % 1;
+            const px = curve !== 0
+              ? (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * mx + u * u * x2
+              : x1 + (x2 - x1) * u;
+            const py = curve !== 0
+              ? (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * my + u * u * y2
+              : y1 + (y2 - y1) * u;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(px, py, width + 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         8 Orchestrated Feature Scenes
+         --------------------------------------------------------------- */
+      function drawPool() {
+        const m = POOL_MODELS[state.poolModel];
+        const compact = cw < 640;
+        const pad = compact ? 18 : 42;
+        const ctrlW = Math.min(360, cw - pad * 2);
+        const ctrlX = (cw - ctrlW) / 2;
+        const ctrlY = 34;
+
+        // Top: Control Plane admission box
+        box(ctrlX, ctrlY, ctrlW, 74, { fill: palette.blueSoft, stroke: palette.blue });
+        drawText('CONTROL PLANE', ctrlX + ctrlW / 2, ctrlY + 24, { size: 11, weight: 700, color: palette.blue, font: 'mono', align: 'center' });
+        drawText(`Shard plan: ${m.layers} layers \u00b7 ${m.weightGB.toFixed(1)} GB (${state.poolModel} Q4)`, ctrlX + ctrlW / 2, ctrlY + 49, { size: compact ? 12.5 : 14, weight: 700, align: 'center' });
+
+        // Nodes row
+        const hasSpill = m.spill > 0;
+        const cols = hasSpill ? 4 : 3;
+        const gap = compact ? 12 : 24;
+        const nw = (cw - pad * 2 - gap * (cols - 1)) / cols;
+        const nh = compact ? 190 : 210;
+        const ny = compact ? 168 : 178;
+
+        const nodes = [
+          { tag: 'CUDA GPU', name: 'RTX 4090', cap: '24 GB VRAM', count: m.alloc[0], tone: palette.mint, soft: palette.mintSoft },
+          { tag: 'APPLE METAL', name: 'M3 Max', cap: '36 GB Unified', count: m.alloc[1], tone: palette.blue, soft: palette.blueSoft },
+          { tag: 'CPU SERVER', name: 'EPYC Host', cap: '128 GB RAM', count: m.alloc[2], tone: palette.violet, soft: palette.violetSoft },
+        ];
+        if (hasSpill) {
+          nodes.push({ tag: 'NVME TIER', name: 'PCIe 5 SSD', cap: 'Bounded Ring', count: m.spill, tone: palette.amber, soft: palette.amberSoft });
+        }
+
+        let startL = 0;
+        const centers = [];
+
+        nodes.forEach((n, idx) => {
+          const x = pad + idx * (nw + gap);
+          const active = n.count > 0;
+          const endL = startL + n.count - 1;
+          centers.push({ x, cx: x + nw / 2, y: ny, active });
+
+          // Dashed plan line from control
+          drawFlow(ctrlX + ctrlW / 2, ctrlY + 74, x + nw / 2, ny - 6, {
+            color: active ? palette.blue : palette.lineStrong,
+            width: 1.5,
+            dashed: true,
+            count: 0,
+          });
+
+          box(x, ny, nw, nh, {
+            fill: active ? palette.surface : palette.surface2,
+            stroke: active ? n.tone : palette.line,
+            lineWidth: active ? 2 : 1.2,
+          });
+
+          drawText(n.tag, x + nw / 2, ny + 26, { size: compact ? 10 : 11, weight: 700, color: active ? n.tone : palette.muted, font: 'mono', align: 'center' });
+          drawText(n.name, x + nw / 2, ny + 52, { size: compact ? 13 : 16, weight: 750, color: active ? palette.ink : palette.muted, align: 'center' });
+          drawText(n.cap, x + nw / 2, ny + 76, { size: compact ? 10.5 : 12, weight: 550, color: palette.muted, font: 'mono', align: 'center' });
+
+          // Layer badge
+          const label = active ? `L${startL}\u2013L${endL}` : 'Idle';
+          pill(x + nw / 2, ny + 114, label, active ? n.soft : palette.surface2, active ? n.tone : palette.muted, active ? n.tone : palette.line);
+
+          // Memory fill bar
+          const bx = x + 16;
+          const bw = nw - 32;
+          const by = ny + nh - 46;
+          const frac = active ? Math.min(1, n.count / Math.max(12, m.layers * 0.6)) : 0;
+          rrect(bx, by, bw, 12, 6);
+          ctx.fillStyle = palette.surface2;
+          ctx.fill();
+          if (frac > 0) {
+            rrect(bx, by, Math.max(14, bw * frac), 12, 6);
+            ctx.fillStyle = n.tone;
+            ctx.fill();
+          }
+          drawText(active ? `${n.count} layers` : '0 layers', x + nw / 2, by + 26, { size: compact ? 10.5 : 12, weight: 600, color: active ? palette.ink : palette.muted, font: 'mono', align: 'center' });
+
+          if (active) startL += n.count;
+        });
+
+        // Direct activation handoff arrows between active nodes
+        for (let i = 0; i < centers.length - 1; i++) {
+          if (centers[i].active && centers[i + 1].active) {
+            const x1 = centers[i].x + nw + 2;
+            const x2 = centers[i + 1].x - 2;
+            const ay = ny + nh / 2;
+            drawFlow(x1, ay, x2, ay, { color: palette.mint, width: 3.5, count: 1, speed: 0.55, phase: i * 0.3 });
+          }
+        }
+
+        // Bottom clear summary ribbon
+        const ry = ch - 70;
+        box(pad, ry, cw - pad * 2, 46, { fill: palette.surface2, stroke: palette.line, radius: 10 });
+        drawText(
+          hasSpill
+            ? `Overflow ${m.spill} layers stream via bounded NVMe ring \u2014 only ${m.actKB} KB activations move between nodes.`
+            : `Every layer stays resident. Only ${m.actKB} KB hidden-state activations cross each node boundary per token.`,
+          cw / 2,
+          ry + 23,
+          { size: compact ? 11.5 : 13.5, weight: 600, color: palette.ink, align: 'center' }
+        );
+      }
+
+      function drawNvme() {
+        const isRing = state.nvmeMode === 'ring';
+        const compact = cw < 640;
+        const pad = compact ? 18 : 48;
+        const innerW = cw - pad * 2;
+
+        // Top tier: RAM / VRAM (24 GB Host)
+        const topY = 44;
+        const topH = 188;
+        box(pad, topY, innerW, topH, {
+          fill: palette.surface,
+          stroke: isRing ? palette.mint : palette.rose,
+          lineWidth: 2,
+        });
+        drawText('WORKSTATION MEMORY  \u00b7  24 GB AVAILABLE', pad + 20, topY + 28, { size: 11.5, weight: 700, color: isRing ? palette.mint : palette.rose, font: 'mono' });
+
+        if (!isRing) {
+          // OOM view: 48 layers fit, 32 layers crash out red
+          const barX = pad + 24;
+          const barW = innerW - 48;
+          const fitW = barW * 0.58;
+          const barY = topY + 62;
+          const barH = 68;
+
+          rrect(barX, barY, fitW - 4, barH, 10);
+          ctx.fillStyle = palette.mintSoft;
+          ctx.fill();
+          ctx.strokeStyle = palette.mint;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          drawText('L0 \u2013 L47 fit (22.8 GB)', barX + fitW / 2, barY + barH / 2, { size: compact ? 12 : 15, weight: 700, color: palette.mint, align: 'center' });
+
+          rrect(barX + fitW + 6, barY, barW - fitW - 6, barH, 10);
+          ctx.fillStyle = palette.roseSoft;
+          ctx.fill();
+          ctx.strokeStyle = palette.rose;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          drawText('L48 \u2013 L79 OVERFLOW (+16.8 GB)', barX + fitW + (barW - fitW) / 2, barY + barH / 2, { size: compact ? 11.5 : 14, weight: 750, color: palette.rose, align: 'center' });
+
+          pill(cw / 2, topY + topH - 28, 'BLOCKED: OUT OF MEMORY', palette.roseSoft, palette.rose, palette.rose);
         } else {
-          spans.push({
-            lane: decodeStages.at(-1).name.split(' · ')[0], start: t, dur: tokDur, tone: 'mint',
-            title: `Decode token #${tok} (0 control RPCs)`,
-            wire: `${fmt1.format(itlMs)} ms ITL · ${fmt1.format(decodeActKB)} KB/hop`,
-            desc: `Autoregressive token step across ${decodeStages.length} stage(s). ${totalSpillGB > 0 ? 'NVMe bandwidth caps step rate for spilled layers.' : 'Memory-bandwidth bound across resident weights + KV pages.'}`,
-            activeNodes: [...decodeStages.map(d => d.id), 'client'],
-            edges: [
-              ...decodeStages.slice(0, -1).map((st, idx) => [st.id, decodeStages[idx + 1].id, link.relayed ? 'relay' : 'data']),
-              [decodeStages.at(-1).id, 'client', 'data'],
-            ],
+          // Bounded 4-slot ring buffer
+          const slotGap = compact ? 10 : 18;
+          const sw = (innerW - 48 - slotGap * 3) / 4;
+          const sy = topY + 56;
+          const sh = 104;
+          const activeStep = reducedMotion ? 1 : Math.floor(simTime * 0.75) % 80;
+          const roles = [
+            { label: 'COMPUTING', layer: `L${activeStep}`, tone: palette.mint, soft: palette.mintSoft },
+            { label: 'PREFETCHING', layer: `L${(activeStep + 1) % 80}`, tone: palette.blue, soft: palette.blueSoft },
+            { label: 'READY', layer: `L${(activeStep + 2) % 80}`, tone: palette.violet, soft: palette.violetSoft },
+            { label: 'EVICTING', layer: `L${(activeStep + 79) % 80}`, tone: palette.muted, soft: palette.surface2 },
+          ];
+          roles.forEach((r, i) => {
+            const sx = pad + 24 + i * (sw + slotGap);
+            box(sx, sy, sw, sh, { fill: r.soft, stroke: r.tone, lineWidth: i < 2 ? 2.2 : 1.4, radius: 12 });
+            drawText(`SLOT ${i}`, sx + sw / 2, sy + 22, { size: 10.5, weight: 700, color: r.tone, font: 'mono', align: 'center' });
+            drawText(r.layer, sx + sw / 2, sy + 54, { size: compact ? 17 : 22, weight: 800, color: palette.ink, font: 'mono', align: 'center' });
+            drawText(r.label, sx + sw / 2, sy + 82, { size: compact ? 9.5 : 10.5, weight: 700, color: r.tone, font: 'mono', align: 'center' });
           });
+          drawText('Cap stays strictly flat at 20.0 GB \u2014 4 GB headroom reserved for OS & KV cache.', cw / 2, topY + topH - 14, { size: compact ? 10.5 : 12, weight: 600, color: palette.muted, align: 'center' });
         }
-        t += tokDur;
+
+        // Bottom tier: NVMe SSD (39.6 GB model)
+        const ssdY = topY + topH + 84;
+        const ssdH = 112;
+        box(pad, ssdY, innerW, ssdH, { fill: palette.surface2, stroke: palette.lineStrong });
+        drawText('LOCAL NVME SSD  \u00b7  70B Q4 MODEL (39.6 GB, 80 LAYERS)', pad + 20, ssdY + 26, { size: 11.5, weight: 700, color: palette.muted, font: 'mono' });
+
+        // Draw crisp layer block strip
+        const stripX = pad + 20;
+        const stripW = innerW - 40;
+        const count = 40;
+        const bw = stripW / count - 2;
+        const hl = reducedMotion ? 8 : Math.floor((simTime * 0.75) % 80 / 2);
+        for (let i = 0; i < count; i++) {
+          let fill = palette.line;
+          if (isRing && i === hl) fill = palette.mint;
+          else if (isRing && i === (hl + 1) % count) fill = palette.blue;
+          rrect(stripX + i * (stripW / count), ssdY + 48, Math.max(2, bw), 36, 3);
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+
+        // Prefetch & Evict pipes
+        if (isRing) {
+          const px = pad + 24 + (innerW - 48) * 0.375;
+          const ex = pad + 24 + (innerW - 48) * 0.875;
+          drawFlow(px, ssdY - 4, px, topY + topH + 6, { color: palette.blue, width: 3.5, count: 2, speed: 0.65 });
+          pill(px, topY + topH + 42, 'Prefetch L(i+1)', palette.blueSoft, palette.blue, palette.blue);
+
+          drawFlow(ex, topY + topH + 4, ex, ssdY - 4, { color: palette.muted, width: 2.5, dashed: true, count: 0 });
+          pill(ex, topY + topH + 42, 'Drop L(i-1)', palette.surface2, palette.muted, palette.lineStrong);
+        } else {
+          pill(cw / 2, topY + topH + 42, 'No streaming tier active', palette.surface, palette.muted, palette.lineStrong);
+        }
       }
-    }
-  }
 
-  return {
-    model, quant, seqLen, conc, link, flags: f, fault,
-    totalWeightsGB, weightPerLayerGB, totalKvGB, kvPerLayerGB,
-    prefillActMB, decodeActKB, kvHandoffMB,
-    decodeStages, prefillNode, allWorkers,
-    fits, blockedPartition,
-    admitMs, queueMs, prefillComputeMs, prefillWireMs,
-    baseItlMs, itlMs, ttftMs, aggTps, perUserTps,
-    expectedAccepted, specSpeedup,
-    totalResidentGB, totalSpillGB, totalPoolGB, maxFitGB,
-    spans, totalTimeMs: Math.max(1, t),
-  };
-}
+      function drawPeer() {
+        const direct = state.peerMode === 'direct';
+        const compact = cw < 640;
+        const pad = compact ? 18 : 44;
 
-let sim = null;
-let topoGeom = null;
-let animFrame = 0;
-let lastTs = 0;
+        // Top: Control Plane
+        const ctrlW = Math.min(340, cw - pad * 2);
+        const ctrlX = (cw - ctrlW) / 2;
+        const ctrlY = 38;
+        box(ctrlX, ctrlY, ctrlW, 92, {
+          fill: direct ? palette.blueSoft : palette.amberSoft,
+          stroke: direct ? palette.blue : palette.amber,
+          lineWidth: 2,
+        });
+        drawText('CONTROL PLANE', ctrlX + ctrlW / 2, ctrlY + 26, { size: 11, weight: 700, color: direct ? palette.blue : palette.amber, font: 'mono', align: 'center' });
+        drawText(direct ? 'Admits once, then idle' : 'BOTTLENECK: Proxying tensors', ctrlX + ctrlW / 2, ctrlY + 52, { size: compact ? 13 : 15, weight: 750, align: 'center' });
+        drawText(direct ? '0 hot-path RPCs per token' : '+2 extra network hops per layer', ctrlX + ctrlW / 2, ctrlY + 74, { size: 12, weight: 600, color: direct ? palette.blue : palette.amber, font: 'mono', align: 'center' });
 
-function readColors() {
-  const cs = getComputedStyle(document.documentElement);
-  const g = k => cs.getPropertyValue(k).trim();
-  return {
-    bg: g('--bg'), line: g('--line'), muted: g('--muted'),
-    mint: g('--mint'), blue: g('--blue'), violet: g('--violet'),
-    amber: g('--amber'), coral: g('--coral'), ink: g('--ink'),
-  };
-}
+        // Bottom: 3 Workers
+        const gap = compact ? 18 : 48;
+        const nw = (cw - pad * 2 - gap * 2) / 3;
+        const nh = 132;
+        const ny = 290;
+        const labels = [
+          ['WORKER 1', 'Layers 0\u201326'],
+          ['WORKER 2', 'Layers 27\u201353'],
+          ['WORKER 3', 'Layers 54\u201379'],
+        ];
 
-function activeSpanAt(cursor01) {
-  if (!sim || !sim.spans.length) return null;
-  const ms = cursor01 * sim.totalTimeMs;
-  for (let i = sim.spans.length - 1; i >= 0; i--) {
-    const sp = sim.spans[i];
-    if (ms >= sp.start && ms <= sp.start + sp.dur + 0.01) return sp;
-  }
-  return sim.spans[sim.spans.length - 1];
-}
+        const wCenters = [];
+        labels.forEach(([name, range], i) => {
+          const x = pad + i * (nw + gap);
+          const cx = x + nw / 2;
+          wCenters.push({ x, cx });
+          box(x, ny, nw, nh, {
+            fill: palette.surface,
+            stroke: direct ? palette.mint : palette.lineStrong,
+            lineWidth: 2,
+          });
+          drawText(name, cx, ny + 38, { size: compact ? 11.5 : 13, weight: 700, color: direct ? palette.mint : palette.muted, font: 'mono', align: 'center' });
+          drawText(range, cx, ny + 70, { size: compact ? 13.5 : 16, weight: 750, align: 'center' });
+          drawText('mTLS peer cert', cx, ny + 100, { size: 11, weight: 550, color: palette.muted, font: 'mono', align: 'center' });
+        });
 
-function buildTopoNodes() {
-  const nodes = [];
-  const f = sim.flags;
-  nodes.push({
-    id: 'client', row: 0, name: 'Client / Harness', tag: 'Codex · Claude', tone: 'blue',
-    sub: `${sim.conc} concurrent · ${fmt0.format(sim.seqLen)} tok`,
-    desc: 'Your coding harness or SDK sends OpenAI/Anthropic requests to FDC and receives streamed tokens.',
-    role: 'Ingress caller (session-scoped loopback bridge or HTTPS gateway)',
-    mem: '0 GiB model weights',
-    bw: `Receives ~${sim.fits ? fmt1.format(sim.perUserTps) : '0'} tok/s per stream`,
-    fail: 'Disconnecting cancels the active request so workers reclaim KV cache pages immediately.',
-  });
-  nodes.push({
-    id: 'control', row: 0, name: sim.blockedPartition ? 'Remote Gateway' : 'FDC Control + etcd',
-    tag: sim.blockedPartition ? '503 Fenced' : `Epoch ${sim.fault === 'worker2' ? 42 : 41}`,
-    tone: sim.blockedPartition ? 'coral' : 'blue',
-    dead: sim.blockedPartition,
-    sub: sim.blockedPartition ? 'Home cluster unreachable' : '0 RPCs on token hot path',
-    desc: 'Authoritative placement, admission control, and fencing store. Coordinates stages and issues scoped peer grants, but NEVER forwards model tensors.',
-    role: 'Admission, placement, fencing authority (etcd-backed)',
-    mem: 'Metadata & soft-state telemetry only (0 GiB weights)',
-    bw: `Admit overhead: ${fmt1.format(sim.admitMs)} ms once per request`,
-    fail: 'If authority history is lost, Control fails closed so its supervisor restarts cleanly; remote gateways never split-brain.',
-  });
-  if (sim.link.relayed) {
-    nodes.push({
-      id: 'relay', row: 1, name: 'Self-Hosted Relay', tag: 'mTLS Tunnel', tone: 'amber',
-      sub: `${sim.link.rttMs} ms RTT · ${sim.link.gbps} Gbps`,
-      desc: 'Explicitly configured relay bridging peers behind home/corporate NATs. Forwards end-to-end encrypted mTLS frames without reading prompts or tensors.',
-      role: 'NAT traversal & encrypted frame forwarding',
-      mem: 'Bounded stream buffers only',
-      bw: `Adds ~${sim.link.rttMs} ms RTT per stage hop`,
-      fail: 'Closing the relay terminates relayed peer streams until a direct path or healthy relay is available.',
-    });
-  }
-  if (sim.totalSpillGB > 0) {
-    nodes.push({
-      id: 'nvme', row: 1, name: 'Local Worker NVMe', tag: 'Ring Buffer', tone: 'amber',
-      sub: `${fmt1.format(sim.totalSpillGB)} GiB spilled`,
-      desc: 'Each worker streams overflow weight layers sequentially from its own local NVMe SSD through a bounded memory ring buffer.',
-      role: 'Bounded SSD weight streaming',
-      mem: `${fmt1.format(sim.totalSpillGB)} GiB on local SSDs`,
-      bw: 'Overlaps ~35% of prefetch reads behind compute; NVMe GB/s caps spilled ITL',
-      fail: 'Missing local GGUF shards fail worker readiness before admission.',
-    });
-  }
-  if (f.spec && sim.fits) {
-    nodes.push({
-      id: 'spec', row: 1, name: 'Draft / Verify Unit', tag: `k=${state.specK} · α=${state.specAlpha}`, tone: 'violet',
-      sub: `${fmt2.format(sim.expectedAccepted)} tok/verify`,
-      desc: 'Co-located small drafter proposes candidate tokens; the target stage verifies all k+1 positions in one pass, keeping the exact target output distribution.',
-      role: 'Parallel speculative verification',
-      mem: '1.4 GiB draft weights accounted on final stage',
-      bw: `${fmt2.format(sim.specSpeedup)}x ITL speedup at α=${state.specAlpha}`,
-      fail: 'Falls back seamlessly to standard 1-token autoregressive decode.',
-    });
-  }
+        if (direct) {
+          // Light dashed admission lines from control once
+          wCenters.forEach((wc) => {
+            drawFlow(ctrlX + ctrlW / 2, ctrlY + 92, wc.cx, ny - 6, { color: palette.blue, width: 1.5, dashed: true, count: 0 });
+          });
+          pill(cw / 2, 206, '1\u00d7 Admission Ticket at request start', palette.blueSoft, palette.blue, palette.blue);
 
-  if (sim.prefillNode) {
-    const pf = sim.prefillNode;
-    nodes.push({
-      id: 'pf', row: 2, name: pf.name, tag: `Prefill L0–L${pf.endLayer}`, tone: 'mint',
-      sub: `${fmt1.format(pf.usedMemGB)}/${pf.memGB} GiB${pf.spillGB > 0 ? ` +${fmt1.format(pf.spillGB)}G SSD` : ''}`,
-      worker: pf,
-      desc: 'Dedicated prefill node reads long prompts and hands off populated FP16 KV pages directly to decode stages.',
-      role: `Prefill all ${pf.layers} layers -> KV handoff (${fmt0.format(sim.kvHandoffMB)} MB)`,
-      mem: `Weights ${fmt1.format(pf.residentWeightsGB)}G · KV ${fmt1.format(pf.kvGB)}G · Scratch ${fmt1.format(pf.extraGB)}G · Spill ${fmt1.format(pf.spillGB)}G`,
-      bw: `${pf.prefillTps} tok/s base prefill · ${pf.bwGBs} GB/s memory`,
-      fail: 'Control routes new prompts directly to decode workers if prefill pool empties.',
-    });
-  }
-
-  for (const st of sim.decodeStages) {
-    nodes.push({
-      id: st.id, row: 2, name: st.name, tag: `L${st.startLayer}–L${st.endLayer} (${st.kind})`, tone: 'mint',
-      sub: `${fmt1.format(st.usedMemGB)}/${st.memGB} GiB${st.spillGB > 0 ? ` +${fmt1.format(st.spillGB)}G SSD` : ''}`,
-      worker: st,
-      desc: `Runs stage ${st.stageIdx + 1} of ${sim.decodeStages.length} (${st.layers} transformer layers) and passes FP16 activations directly to the next worker.`,
-      role: `Decode Stage ${st.stageIdx + 1}: L${st.startLayer}–L${st.endLayer} (${st.layers}/${sim.model.layers} layers)`,
-      mem: `Weights ${fmt1.format(st.residentWeightsGB)}G · KV ${fmt1.format(st.kvGB)}G · Extra ${fmt1.format(st.extraGB)}G · Spill ${fmt1.format(st.spillGB)}G`,
-      bw: `${st.bwGBs} GB/s mem · ${st.nvmeGBs} GB/s NVMe · Stage step ${fmt1.format(st.effectiveStepMs)} ms`,
-      fail: 'Control fences the old epoch on heartbeat timeout and re-partitions layers onto surviving workers.',
-    });
-  }
-
-  if (sim.fault === 'worker2') {
-    nodes.push({
-      id: 'w2_dead', row: 2, name: 'W2 · Apple Silicon', tag: 'KILLED · FENCED', tone: 'coral', dead: true,
-      sub: 'Epoch 41 revoked · 0 traffic',
-      desc: 'Simulated node failure. Control incremented epoch 41 -> 42 so any late packets from W2 are rejected.',
-      role: 'Evicted from active placement',
-      mem: 'Offline (layers reassigned to surviving workers)',
-      bw: '0 B/s (peer grant revoked)',
-      fail: 'Must re-authenticate and pass fresh readiness probe before re-entering placement.',
-    });
-  }
-
-  return nodes;
-}
-
-function renderTopology() {
-  const stage = $('topo-stage');
-  const container = $('topo-nodes');
-  const canvas = $('topo-canvas');
-  const nodes = buildTopoNodes();
-  const rows = [0, 1, 2].map(r => nodes.filter(n => n.row === r)).filter(r => r.length > 0);
-
-  const width = stage.clientWidth || 760;
-  const rowH = width < 520 ? 106 : 112;
-  const height = Math.max(270, rows.length * rowH + 28);
-  stage.style.blockSize = `${height}px`;
-
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
-
-  container.replaceChildren();
-  const pos = new Map();
-  const span = activeSpanAt(state.cursor);
-  const liveIds = new Set(span?.activeNodes ?? []);
-
-  rows.forEach((row, rIdx) => {
-    const cardW = Math.min(198, Math.max(118, Math.floor((width - 24) / row.length) - 12));
-    const y = (rIdx + 0.5) * (height / rows.length);
-    row.forEach((node, cIdx) => {
-      const x = ((cIdx + 0.5) * width) / row.length;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'node-card';
-      btn.dataset.id = node.id;
-      btn.dataset.active = String(liveIds.has(node.id));
-      if (node.dead) btn.dataset.dead = 'true';
-      btn.setAttribute('aria-pressed', String(state.selectedNode === node.id));
-      btn.style.setProperty('--tone', `var(--${node.tone})`);
-      btn.style.left = `${x}px`;
-      btn.style.top = `${y}px`;
-      btn.style.inlineSize = `${cardW}px`;
-
-      let barHtml = '';
-      if (node.worker) {
-        const w = node.worker;
-        const pct = v => `${Math.min(100, (100 * v) / w.memGB).toFixed(1)}%`;
-        barHtml = `<span class="mem-bar" aria-hidden="true">`
-          + `<span class="seg-w" style="inline-size:${pct(w.residentWeightsGB)}"></span>`
-          + `<span class="seg-kv" style="inline-size:${pct(w.kvGB)}"></span>`
-          + `<span class="seg-sc" style="inline-size:${pct(w.extraGB)}"></span>`
-          + `</span>`;
+          // Thick blazing direct horizontal tensor streams
+          drawFlow(wCenters[0].x + nw + 4, ny + nh / 2, wCenters[1].x - 4, ny + nh / 2, { color: palette.mint, width: 5, count: 2, speed: 0.7 });
+          drawFlow(wCenters[1].x + nw + 4, ny + nh / 2, wCenters[2].x - 4, ny + nh / 2, { color: palette.mint, width: 5, count: 2, speed: 0.7, phase: 0.45 });
+          pill(cw / 2, ny + nh + 36, 'DIRECT mTLS QUIC TENSOR STREAMS (0 proxy hops)', palette.mintSoft, palette.mint, palette.mint);
+        } else {
+          // Hairpin traffic up through control proxy
+          drawFlow(wCenters[0].cx - 12, ny - 4, ctrlX + ctrlW * 0.25, ctrlY + 94, { color: palette.amber, width: 4, count: 2, speed: 0.4, curve: -36 });
+          drawFlow(ctrlX + ctrlW * 0.42, ctrlY + 94, wCenters[1].cx - 14, ny - 4, { color: palette.rose, width: 4, count: 2, speed: 0.4, phase: 0.3 });
+          drawFlow(wCenters[1].cx + 14, ny - 4, ctrlX + ctrlW * 0.58, ctrlY + 94, { color: palette.amber, width: 4, count: 2, speed: 0.4, phase: 0.2 });
+          drawFlow(ctrlX + ctrlW * 0.75, ctrlY + 94, wCenters[2].cx + 12, ny - 4, { color: palette.rose, width: 4, count: 2, speed: 0.4, phase: 0.5, curve: 36 });
+          pill(cw / 2, ny + nh + 36, 'Every activation detours through central coordinator', palette.roseSoft, palette.rose, palette.rose);
+        }
       }
-      btn.innerHTML = `<span class="node-top"><span>${node.name}</span><span class="node-tag">${node.tag}</span></span>`
-        + `<span class="node-sub">${node.sub}</span>${barHtml}`;
-      btn.addEventListener('click', () => openInspector(state.selectedNode === node.id ? null : node.id));
-      container.append(btn);
-      pos.set(node.id, { x, y, w: cardW / 2, h: (btn.offsetHeight || 66) / 2, node });
-    });
-  });
 
-  const edges = [];
-  const addEdge = (a, b, kind) => {
-    if (pos.has(a) && pos.has(b)) edges.push({ a, b, kind });
-  };
-  addEdge('client', 'control', sim.blockedPartition ? 'fault' : 'control');
-  for (const w of sim.allWorkers) addEdge('control', w.id, 'control');
-  if (sim.fault === 'worker2') addEdge('control', 'w2_dead', 'fault');
+      function drawPd() {
+        const split = state.pdMode === 'split';
+        const compact = cw < 640;
+        const pad = compact ? 18 : 42;
+        const innerW = cw - pad * 2;
 
-  const peerKind = sim.link.relayed ? 'relay' : 'data';
-  if (sim.fits) {
-    if (sim.prefillNode) {
-      addEdge('client', 'pf', 'data');
-      for (const st of sim.decodeStages) {
-        if (sim.link.relayed) { addEdge('pf', 'relay', 'relay'); addEdge('relay', st.id, 'relay'); }
-        else addEdge('pf', st.id, 'data');
+        if (!split) {
+          // Single crowded worker stalling all 4 decode streams
+          const y = 76;
+          const h = 340;
+          box(pad, y, innerW, h, { fill: palette.surface, stroke: palette.rose, lineWidth: 2 });
+          drawText('SHARED WORKER  \u00b7  PREFILL + DECODE COLLIDE', pad + 24, y + 32, { size: compact ? 11 : 12.5, weight: 700, color: palette.rose, font: 'mono' });
+
+          // Giant amber 32K prefill burst blocking timeline
+          const gx = pad + 24;
+          const gw = innerW - 48;
+          const stallProgress = reducedMotion ? 0.48 : (simTime * 0.22) % 1;
+          box(gx, y + 60, gw, 58, { fill: palette.amberSoft, stroke: palette.amber, lineWidth: 2, radius: 10 });
+          drawText('32K-TOKEN PROMPT PREFILL BURST  (blocks GPU queues)', gx + gw / 2, y + 89, { size: compact ? 11.5 : 14, weight: 750, color: palette.amber, align: 'center' });
+
+          // 4 stalled decode rows
+          for (let i = 0; i < 4; i++) {
+            const ry = y + 140 + i * 44;
+            drawText(`Stream ${i + 1}`, gx, ry + 14, { size: 12, weight: 650, color: palette.muted, font: 'mono' });
+            const trackX = gx + 82;
+            const trackW = gw - 82;
+            rrect(trackX, ry + 4, trackW, 20, 6);
+            ctx.fillStyle = palette.surface2;
+            ctx.fill();
+            // Small token segment then giant red STALL gap
+            const headW = trackW * 0.16;
+            rrect(trackX, ry + 4, headW, 20, 6);
+            ctx.fillStyle = palette.mint;
+            ctx.fill();
+            rrect(trackX + headW + 4, ry + 4, trackW * 0.56, 20, 6);
+            ctx.fillStyle = palette.roseSoft;
+            ctx.fill();
+            ctx.strokeStyle = palette.rose;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            drawText('STALLED', trackX + headW + trackW * 0.28, ry + 14, { size: 10.5, weight: 700, color: palette.rose, font: 'mono', align: 'center' });
+          }
+
+          if (!reducedMotion) {
+            const cx = gx + 82 + (gw - 82) * stallProgress;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx, y + 58);
+            ctx.lineTo(cx, y + 318);
+            ctx.strokeStyle = palette.rose;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.stroke();
+            ctx.restore();
+          }
+          return;
+        }
+
+        // Split mode: Left Prefill Node -> KV Handoff -> Right Decode Node
+        const bridgeGap = compact ? 54 : 116;
+        const bw = (innerW - bridgeGap) / 2;
+        const by = 82;
+        const bh = 316;
+        const lx = pad;
+        const rx = pad + bw + bridgeGap;
+
+        // Prefill node
+        box(lx, by, bw, bh, { fill: palette.surface, stroke: palette.amber, lineWidth: 2 });
+        drawText('DEDICATED PREFILL NODE', lx + bw / 2, by + 30, { size: compact ? 10 : 11.5, weight: 700, color: palette.amber, font: 'mono', align: 'center' });
+        drawText('32K Prompt Burst', lx + bw / 2, by + 64, { size: compact ? 15 : 19, weight: 750, align: 'center' });
+
+        // Chunked prefill progress blocks
+        const bx0 = lx + 24;
+        const bwi = bw - 48;
+        const blocks = 6;
+        const pActive = reducedMotion ? 4 : Math.floor((simTime * 0.9) % (blocks + 1));
+        for (let i = 0; i < blocks; i++) {
+          const sy = by + 98 + i * 32;
+          rrect(bx0, sy, bwi, 22, 6);
+          ctx.fillStyle = i < pActive ? palette.amberSoft : palette.surface2;
+          ctx.fill();
+          ctx.strokeStyle = i < pActive ? palette.amber : palette.line;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          drawText(`Prompt chunk ${i + 1} / 6`, bx0 + bwi / 2, sy + 11, { size: 11, weight: 650, color: i < pActive ? palette.amber : palette.muted, font: 'mono', align: 'center' });
+        }
+
+        // KV Handoff Bridge
+        drawFlow(lx + bw + 4, by + bh / 2, rx - 4, by + bh / 2, { color: palette.blue, width: 5, count: 2, speed: 0.65 });
+        pill(lx + bw + bridgeGap / 2, by + bh / 2 - 32, 'KV Handoff', palette.blueSoft, palette.blue, palette.blue);
+
+        // Decode node
+        box(rx, by, bw, bh, { fill: palette.surface, stroke: palette.mint, lineWidth: 2 });
+        drawText('DEDICATED DECODE NODE', rx + bw / 2, by + 30, { size: compact ? 10 : 11.5, weight: 700, color: palette.mint, font: 'mono', align: 'center' });
+        drawText('4 Smooth Chat Streams', rx + bw / 2, by + 64, { size: compact ? 15 : 19, weight: 750, align: 'center' });
+
+        for (let i = 0; i < 4; i++) {
+          const sy = by + 106 + i * 48;
+          drawText(`User ${i + 1}`, rx + 24, sy + 14, { size: 12, weight: 650, color: palette.muted, font: 'mono' });
+          const tx = rx + 82;
+          const tw = bw - 106;
+          const ticks = 8;
+          const tk = reducedMotion ? 6 : (Math.floor(simTime * 2.5 + i * 2) % ticks) + 1;
+          const sw = tw / ticks - 4;
+          for (let j = 0; j < ticks; j++) {
+            rrect(tx + j * (tw / ticks), sy + 2, Math.max(4, sw), 24, 5);
+            ctx.fillStyle = j < tk ? palette.mint : palette.surface2;
+            ctx.fill();
+          }
+        }
+
+        pill(cw / 2, by + bh + 44, 'Zero head-of-line stalling between long prompts and interactive chat', palette.mintSoft, palette.mint, palette.mint);
       }
-    } else if (sim.decodeStages.length) {
-      addEdge('client', sim.decodeStages[0].id, 'data');
-    }
-    for (let i = 0; i < sim.decodeStages.length - 1; i++) {
-      const u = sim.decodeStages[i].id, v = sim.decodeStages[i + 1].id;
-      if (sim.link.relayed) { addEdge(u, 'relay', 'relay'); addEdge('relay', v, 'relay'); }
-      else addEdge(u, v, peerKind);
-    }
-    if (sim.decodeStages.length) addEdge(sim.decodeStages.at(-1).id, 'client', 'data');
-    if (sim.totalSpillGB > 0) {
-      for (const w of sim.allWorkers) if (w.spillGB > 0) addEdge('nvme', w.id, 'nvme');
-    }
-    if (sim.flags.spec) addEdge('spec', sim.decodeStages.at(-1).id, 'violet');
-  }
 
-  topoGeom = { width, height, dpr, pos, edges, nodes };
-  drawTopology(0);
-  if (state.selectedNode && !pos.has(state.selectedNode)) openInspector(null);
-  else if (state.selectedNode) updateInspector();
-}
+      function drawLora() {
+        const alora = state.loraMode === 'alora';
+        const compact = cw < 640;
+        const pad = compact ? 18 : 42;
+        const innerW = cw - pad * 2;
 
-function drawTopology(pulse) {
-  if (!topoGeom) return;
-  const ctx = $('topo-canvas').getContext('2d');
-  const { width, height, dpr, pos, edges } = topoGeom;
-  const c = readColors();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+        // Top: Gateway + Router -> 3 Adapters
+        const gwW = Math.min(340, innerW);
+        const gwX = (cw - gwW) / 2;
+        box(gwX, 34, gwW, 74, { fill: palette.blueSoft, stroke: palette.blue, lineWidth: 2 });
+        drawText('DECISION ROUTER / GATEWAY', gwX + gwW / 2, 58, { size: 11, weight: 700, color: palette.blue, font: 'mono', align: 'center' });
+        drawText('Picks best adapter per turn', gwX + gwW / 2, 84, { size: 14.5, weight: 750, align: 'center' });
 
-  ctx.fillStyle = c.line;
-  ctx.globalAlpha = 0.45;
-  for (let x = 14; x < width; x += 22) {
-    for (let y = 14; y < height; y += 22) ctx.fillRect(x, y, 1, 1);
-  }
-  ctx.globalAlpha = 1;
+        const adapters = ['rust-coder', 'sql-expert', 'sec-audit'];
+        const activeIdx = reducedMotion ? 1 : Math.floor(simTime * 0.4) % 3;
+        const agap = compact ? 12 : 28;
+        const aw = (innerW - agap * 2) / 3;
+        const ay = 152;
+        adapters.forEach((name, i) => {
+          const x = pad + i * (aw + agap);
+          const on = i === activeIdx;
+          drawFlow(gwX + gwW / 2, 108, x + aw / 2, ay - 6, {
+            color: on ? palette.violet : palette.lineStrong,
+            width: on ? 3 : 1.5,
+            dashed: !on,
+            count: on ? 1 : 0,
+            speed: 0.7,
+          });
+          box(x, ay, aw, 64, {
+            fill: on ? palette.violetSoft : palette.surface,
+            stroke: on ? palette.violet : palette.line,
+            lineWidth: on ? 2.2 : 1.2,
+          });
+          drawText(on ? 'ACTIVE ADAPTER' : 'STANDBY', x + aw / 2, ay + 21, { size: 10, weight: 700, color: on ? palette.violet : palette.muted, font: 'mono', align: 'center' });
+          drawText(name, x + aw / 2, ay + 44, { size: compact ? 12.5 : 15, weight: 750, font: 'mono', align: 'center' });
+        });
 
-  const span = activeSpanAt(state.cursor);
-  const activePairs = new Set((span?.edges ?? []).map(([u, v]) => `${u}>${v}`));
+        // Bottom: 12 Shared System Prompt KV Blocks
+        const kvY = 278;
+        const kvH = 166;
+        box(pad, kvY, innerW, kvH, {
+          fill: palette.surface,
+          stroke: alora ? palette.mint : palette.rose,
+          lineWidth: 2,
+        });
+        drawText(
+          alora ? '12 SHARED SYSTEM PROMPT KV BLOCKS  \u2014  REUSED ACROSS SWITCHES' : '12 SHARED SYSTEM PROMPT KV BLOCKS  \u2014  FLUSHED ON ADAPTER SWITCH',
+          pad + 22,
+          kvY + 30,
+          { size: compact ? 10 : 11.5, weight: 700, color: alora ? palette.mint : palette.rose, font: 'mono' }
+        );
 
-  const toneMap = { control: c.blue, data: c.mint, relay: c.amber, nvme: c.amber, violet: c.violet, fault: c.coral };
-  for (const e of edges) {
-    const p1 = pos.get(e.a), p2 = pos.get(e.b);
-    const active = activePairs.has(`${e.a}>${e.b}`) || (e.kind === 'relay' && span?.edges?.some(([, , k]) => k === 'relay'));
-    const color = toneMap[e.kind] || c.mint;
+        const stripX = pad + 22;
+        const stripW = innerW - 44;
+        const deltaW = alora ? Math.max(66, stripW * 0.14) : 0;
+        const blocksAreaW = stripW - deltaW - (alora ? 12 : 0);
+        const gap = 6;
+        const bw = (blocksAreaW - gap * 11) / 12;
 
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = active ? 2.5 : 1.3;
-    ctx.globalAlpha = active ? 0.95 : 0.35;
-    if (e.kind === 'control' || e.kind === 'fault') ctx.setLineDash([5, 5]);
-    else if (e.kind === 'nvme') ctx.setLineDash([2, 4]);
+        for (let i = 0; i < 12; i++) {
+          const bx = stripX + i * (bw + gap);
+          rrect(bx, kvY + 56, bw, 58, 7);
+          ctx.fillStyle = alora ? palette.mintSoft : palette.roseSoft;
+          ctx.fill();
+          ctx.strokeStyle = alora ? palette.mint : palette.rose;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          drawText(`KV${i}`, bx + bw / 2, kvY + 85, { size: compact ? 9.5 : 11, weight: 700, color: alora ? palette.mint : palette.rose, font: 'mono', align: 'center' });
+        }
 
-    const midX = (p1.x + p2.x) / 2;
-    const midY = (p1.y + p2.y) / 2 + (Math.abs(p1.y - p2.y) < 10 ? -24 : 0);
-    ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.quadraticCurveTo(midX, midY, p2.x, p2.y);
-    ctx.stroke();
+        if (alora) {
+          const dx = stripX + blocksAreaW + 12;
+          box(dx, kvY + 56, deltaW, 58, { fill: palette.violetSoft, stroke: palette.violet, lineWidth: 2, radius: 7 });
+          drawText('aLoRA', dx + deltaW / 2, kvY + 76, { size: 11, weight: 750, color: palette.violet, font: 'mono', align: 'center' });
+          drawText('delta', dx + deltaW / 2, kvY + 96, { size: 10.5, weight: 600, color: palette.violet, font: 'mono', align: 'center' });
+        }
 
-    if (active && e.kind !== 'fault') {
-      const t = (pulse % 1 + 1) % 1;
-      const u = 1 - t;
-      const px = u * u * p1.x + 2 * u * t * midX + t * t * p2.x;
-      const py = u * u * p1.y + 2 * u * t * midY + t * t * p2.y;
-      ctx.setLineDash([]);
-      ctx.fillStyle = color;
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.arc(px, py, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-}
+        pill(
+          cw / 2,
+          kvY + 138,
+          alora ? '0 re-prefill tokens \u2014 only new turn runs through adapter' : 'Full prompt re-prefill required after every switch',
+          alora ? palette.mintSoft : palette.roseSoft,
+          alora ? palette.mint : palette.rose,
+          alora ? palette.mint : palette.rose
+        );
+      }
 
-function drawGantt() {
-  const canvas = $('gantt-canvas');
-  const dpr = window.devicePixelRatio || 1;
-  const width = Math.max(520, canvas.parentElement.clientWidth - 10);
-  const lanes = [...new Set(sim.spans.map(s => s.lane))];
-  const rowH = 30;
-  const padL = 114, padR = 16, padT = 24, padB = 22;
-  const height = Math.max(175, padT + lanes.length * rowH + padB);
-  canvas.style.inlineSize = `${width}px`;
-  canvas.style.blockSize = `${height}px`;
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
+      function drawSpec() {
+        const a = state.specAlpha;
+        const k = 4;
+        const expected = (1 - Math.pow(a, k + 1)) / (1 - a);
+        const compact = cw < 640;
+        const pad = compact ? 18 : 44;
+        const innerW = cw - pad * 2;
 
-  const ctx = canvas.getContext('2d');
-  const c = readColors();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+        // Lane 1: Small Fast Drafter
+        const dY = 46;
+        const dH = 128;
+        box(pad, dY, innerW, dH, { fill: palette.surface, stroke: palette.blue, lineWidth: 1.8 });
+        drawText('STEP 1  \u00b7  FAST SMALL DRAFTER PROPOSES k = 4 CANDIDATE TOKENS', pad + 22, dY + 28, { size: compact ? 10 : 11.5, weight: 700, color: palette.blue, font: 'mono' });
 
-  const plotW = width - padL - padR;
-  const xOf = ms => padL + (ms / sim.totalTimeMs) * plotW;
+        const drafts = ['fn', 'parse', '_header', '(buf'];
+        const slotW = (innerW - 44 - 14 * 4) / 5;
+        drafts.forEach((tok, i) => {
+          const sx = pad + 22 + i * (slotW + 14);
+          box(sx, dY + 50, slotW, 56, { fill: palette.blueSoft, stroke: palette.blue, lineWidth: 1.6, radius: 10 });
+          drawText(tok, sx + slotW / 2, dY + 72, { size: compact ? 12 : 15, weight: 750, font: 'mono', align: 'center' });
+          drawText(`draft t${i + 1}`, sx + slotW / 2, dY + 93, { size: 10, weight: 600, color: palette.blue, font: 'mono', align: 'center' });
+        });
+        const bonusX = pad + 22 + 4 * (slotW + 14);
+        box(bonusX, dY + 50, slotW, 56, { fill: palette.surface2, stroke: palette.lineStrong, dash: [5, 5], radius: 10 });
+        drawText('target', bonusX + slotW / 2, dY + 78, { size: 11, weight: 650, color: palette.muted, font: 'mono', align: 'center' });
 
-  ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = c.muted;
-  ctx.strokeStyle = c.line;
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= 5; i++) {
-    const ms = (sim.totalTimeMs * i) / 5;
-    const x = xOf(ms);
-    ctx.beginPath();
-    ctx.moveTo(x, padT - 4);
-    ctx.lineTo(x, height - padB);
-    ctx.stroke();
-    ctx.fillText(`${fmt0.format(ms)} ms`, Math.min(width - 48, Math.max(padL, x - 14)), 14);
-  }
+        // Arrow down
+        drawFlow(cw / 2, dY + dH + 4, cw / 2, dY + dH + 48, { color: palette.mint, width: 3.5, count: 1, speed: 0.7 });
+        pill(cw / 2 + (compact ? 70 : 130), dY + dH + 26, '1 parallel verify pass', palette.mintSoft, palette.mint, palette.mint);
 
-  const toneMap = { blue: c.blue, mint: c.mint, violet: c.violet, amber: c.amber, coral: c.coral };
-  lanes.forEach((lane, idx) => {
-    const y = padT + idx * rowH;
-    ctx.fillStyle = c.muted;
-    ctx.fillText(lane, 8, y + 18);
-    ctx.strokeStyle = c.line;
-    ctx.globalAlpha = 0.45;
-    ctx.beginPath();
-    ctx.moveTo(padL, y + rowH - 2);
-    ctx.lineTo(width - padR, y + rowH - 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  });
+        // Lane 2: Target Model Verify all k+1 positions
+        const vY = dY + dH + 54;
+        const vH = 148;
+        box(pad, vY, innerW, vH, { fill: palette.surface, stroke: palette.mint, lineWidth: 2 });
+        drawText(`STEP 2  \u00b7  TARGET VERIFIES ALL ${k + 1} POSITIONS IN ONE PASS (\u03b1 = ${a.toFixed(2)})`, pad + 22, vY + 28, { size: compact ? 10 : 11.5, weight: 700, color: palette.mint, font: 'mono' });
 
-  for (const sp of sim.spans) {
-    const idx = lanes.indexOf(sp.lane);
-    const y = padT + idx * rowH + 5;
-    const x1 = xOf(sp.start);
-    const w = Math.max(4, xOf(sp.start + sp.dur) - x1);
-    const color = toneMap[sp.tone] || c.mint;
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath();
-    ctx.roundRect(x1, y, w, rowH - 12, 4);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    if (w > 54) {
-      ctx.fillStyle = '#071016';
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillText(`${fmt0.format(sp.dur)}ms`, x1 + 5, y + 13);
-      ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    }
-  }
+        // Deterministic acceptance illustration mapped to alpha
+        const acceptedCount = Math.min(k, Math.max(0, Math.round(expected - 1)));
+        for (let i = 0; i < 5; i++) {
+          const sx = pad + 22 + i * (slotW + 14);
+          let badge = '\u2713';
+          let sub = 'accepted';
+          let tone = palette.mint;
+          let soft = palette.mintSoft;
+          let tok = drafts[i] || ': &str)';
 
-  const cx = xOf(state.cursor * sim.totalTimeMs);
-  ctx.strokeStyle = c.ink;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cx, padT - 6);
-  ctx.lineTo(cx, height - padB + 4);
-  ctx.stroke();
-}
+          if (i < acceptedCount) {
+            badge = '\u2713';
+            sub = 'accepted';
+          } else if (i === acceptedCount) {
+            badge = '\u21bb';
+            sub = i === 4 ? 'bonus tok' : 'corrected';
+            tone = palette.blue;
+            soft = palette.blueSoft;
+            tok = i === 4 ? ': &str)' : '(_raw';
+          } else {
+            badge = '\u2717';
+            sub = 'discarded';
+            tone = palette.rose;
+            soft = palette.roseSoft;
+          }
 
-function updateCursorUI() {
-  const sp = activeSpanAt(state.cursor);
-  const ms = state.cursor * sim.totalTimeMs;
-  $('time-readout').textContent = `t = ${fmt1.format(ms)} / ${fmt1.format(sim.totalTimeMs)} ms`;
-  $('scrub').value = Math.round(state.cursor * 1000);
-  const box = $('cursor-callout');
-  box.classList.toggle('fault', sp?.tone === 'coral');
-  $('phase-title').textContent = sp ? sp.title : 'Idle';
-  $('phase-wire').textContent = sp ? sp.wire : '';
-  $('phase-desc').textContent = sp ? sp.desc : '';
+          box(sx, vY + 52, slotW, 74, { fill: soft, stroke: tone, lineWidth: 2, radius: 10 });
+          drawText(`${badge}  ${tok}`, sx + slotW / 2, vY + 80, { size: compact ? 11.5 : 14, weight: 750, color: tone, font: 'mono', align: 'center' });
+          drawText(sub, sx + slotW / 2, vY + 106, { size: 10.5, weight: 650, color: palette.muted, font: 'mono', align: 'center' });
+        }
 
-  const liveIds = new Set(sp?.activeNodes ?? []);
-  for (const el of $('topo-nodes').children) {
-    el.dataset.active = String(liveIds.has(el.dataset.id));
-  }
-  drawGantt();
-  drawTopology(state.cursor * 8);
-}
+        // Exact expected tokens bar at bottom
+        const barY = vY + vH + 34;
+        box(pad, barY, innerW, 56, { fill: palette.surface2, stroke: palette.lineStrong, radius: 10 });
+        const fillW = Math.min(1, expected / 5) * (innerW - 220);
+        drawText('E[tokens / pass]', pad + 20, barY + 28, { size: 12.5, weight: 700, font: 'mono' });
+        rrect(pad + 170, barY + 18, Math.max(40, innerW - 260), 20, 10);
+        ctx.fillStyle = palette.surface;
+        ctx.fill();
+        rrect(pad + 170, barY + 18, Math.max(24, fillW), 20, 10);
+        ctx.fillStyle = palette.mint;
+        ctx.fill();
+        drawText(`${expected.toFixed(2)}`, pad + innerW - 24, barY + 28, { size: 15, weight: 800, color: palette.mint, font: 'mono', align: 'right' });
+      }
 
-function openInspector(id) {
-  state.selectedNode = id;
-  const insp = $('inspector');
-  for (const el of $('topo-nodes').children) {
-    el.setAttribute('aria-pressed', String(el.dataset.id === id));
-  }
-  if (!id) { insp.hidden = true; return; }
-  insp.hidden = false;
-  updateInspector();
-  $('insp-close').focus({ preventScroll: true });
-}
+      function drawRelay() {
+        const m = state.relayMode;
+        const compact = cw < 640;
+        const pad = compact ? 18 : 44;
 
-function updateInspector() {
-  const entry = topoGeom?.pos.get(state.selectedNode);
-  if (!entry) return;
-  const n = entry.node;
-  $('insp-title').textContent = n.name;
-  $('insp-badge').textContent = n.tag;
-  $('insp-desc').textContent = n.desc;
-  $('insp-role').textContent = n.role;
-  $('insp-mem').textContent = n.mem;
-  $('insp-bw').textContent = n.bw;
-  $('insp-fail').textContent = n.fail;
-}
+        if (m === 'local') {
+          const bw = Math.min(540, cw - pad * 2);
+          const bx = (cw - bw) / 2;
+          box(bx, 118, bw, 250, { fill: palette.surface, stroke: palette.mint, lineWidth: 2.2 });
+          drawText('SINGLE MACHINE  \u00b7  127.0.0.1 LOOPBACK', bx + bw / 2, 150, { size: 11.5, weight: 700, color: palette.mint, font: 'mono', align: 'center' });
+          box(bx + 36, 184, bw / 2 - 58, 120, { fill: palette.blueSoft, stroke: palette.blue });
+          drawText('CLI / Editor', bx + 36 + (bw / 2 - 58) / 2, 232, { size: 15, weight: 750, align: 'center' });
+          drawText('fdc run', bx + 36 + (bw / 2 - 58) / 2, 260, { size: 12, color: palette.blue, font: 'mono', align: 'center' });
+          box(bx + bw / 2 + 22, 184, bw / 2 - 58, 120, { fill: palette.mintSoft, stroke: palette.mint });
+          drawText('Control + Worker', bx + bw / 2 + 22 + (bw / 2 - 58) / 2, 232, { size: 15, weight: 750, align: 'center' });
+          drawText('zero net hops', bx + bw / 2 + 22 + (bw / 2 - 58) / 2, 260, { size: 12, color: palette.mint, font: 'mono', align: 'center' });
+          drawFlow(bx + bw / 2 - 20, 244, bx + bw / 2 + 20, 244, { color: palette.mint, width: 4, count: 1, speed: 0.8 });
+          pill(cw / 2, 412, 'No relay, no gateway, no exposed ports', palette.mintSoft, palette.mint, palette.mint);
+          return;
+        }
 
-function renderMemoryLab() {
-  $('layer-count-lbl').textContent = `${sim.model.layers} layers (${fmt2.format(sim.weightPerLayerGB)} GiB/layer)`;
-  const grid = $('layer-grid');
-  grid.replaceChildren();
-  const classFor = id => (id === 'w1' ? 'w1' : id === 'w2' ? 'w2' : 'w3');
-  for (const st of sim.decodeStages) {
-    for (let l = st.startLayer; l <= st.endLayer; l++) {
-      const idxInStage = l - st.startLayer;
-      const spilled = idxInStage >= st.residentLayers && st.spillGB > 0;
-      const cell = document.createElement('span');
-      cell.className = `layer-cell ${spilled ? 'spill' : classFor(st.id)}`;
-      cell.textContent = l;
-      cell.title = `Layer L${l} on ${st.name} (${spilled ? 'streamed from NVMe ring' : 'resident in memory'})`;
-      grid.append(cell);
-    }
-  }
+        if (m === 'lan') {
+          box(pad, 74, cw - pad * 2, 336, { fill: palette.surface2, stroke: palette.lineStrong, dash: [8, 6], radius: 18 });
+          drawText('PRIVATE HOME / OFFICE LAN  \u00b7  DIRECT mTLS', cw / 2, 106, { size: 11.5, weight: 700, color: palette.mint, font: 'mono', align: 'center' });
 
-  const tbody = $('mem-tbody');
-  tbody.replaceChildren();
-  for (const w of sim.allWorkers) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<th scope="row">${w.name}</th>`
-      + `<td data-label="Layers" class="mono">L${w.startLayer}–L${w.endLayer} (${w.layers})</td>`
-      + `<td data-label="Weights" class="mono">${fmt1.format(w.residentWeightsGB)} GiB</td>`
-      + `<td data-label="KV Pages" class="mono">${fmt1.format(w.kvGB)} GiB</td>`
-      + `<td data-label="Scratch + Extra" class="mono">${fmt1.format(w.extraGB)} GiB</td>`
-      + `<td data-label="NVMe Spill" class="mono ${w.spillGB > 0 ? 'badge-warn' : ''}">${w.spillGB > 0 ? `${fmt1.format(w.spillGB)} GiB` : '0 GiB'}</td>`
-      + `<td data-label="Decode Ceiling" class="mono">${w.stageIdx < 0 ? 'Prefill only' : (w.fits ? `${fmt1.format(w.decodeCeilingTps)} tok/s` : 'OOM')}</td>`;
-    tbody.append(tr);
-  }
-}
+          const gap = compact ? 14 : 38;
+          const nw = (cw - pad * 2 - 64 - gap * 2) / 3;
+          const ny = 158;
+          const nh = 160;
+          const devs = [
+            ['Laptop', 'Client + CLI', palette.blue, palette.blueSoft],
+            ['GPU Desktop', 'Control + Worker', palette.mint, palette.mintSoft],
+            ['Mac Mini', 'Metal Worker', palette.violet, palette.violetSoft],
+          ];
+          devs.forEach(([title, sub, tone, soft], i) => {
+            const x = pad + 32 + i * (nw + gap);
+            box(x, ny, nw, nh, { fill: palette.surface, stroke: tone, lineWidth: 2 });
+            drawText(title, x + nw / 2, ny + 56, { size: compact ? 13 : 16, weight: 750, align: 'center' });
+            pill(x + nw / 2, ny + 104, sub, soft, tone, tone);
+            if (i < 2) {
+              drawFlow(x + nw + 4, ny + nh / 2, x + nw + gap - 4, ny + nh / 2, { color: palette.mint, width: 4, count: 1, speed: 0.65 });
+            }
+          });
+          pill(cw / 2, 366, 'Direct peer discovery inside the same network', palette.mintSoft, palette.mint, palette.mint);
+          return;
+        }
 
-function renderSpecLab() {
-  const k = state.specK;
-  const alpha = state.specAlpha;
-  $('spec-k-out').textContent = String(k);
-  $('spec-alpha-out').textContent = alpha.toFixed(2);
-  const sampleTokens = ['fn', ' parse', '_frame', '(buf:', ' &[u8])', ' ->', ' Result'];
-  const acceptedCount = Math.min(k, Math.max(0, Math.round(alpha * k)));
-  const strip = $('token-strip');
-  strip.replaceChildren();
-  for (let i = 0; i < k; i++) {
-    const el = document.createElement('span');
-    if (i < acceptedCount) {
-      el.className = 'tok ok';
-      el.innerHTML = `<span>${sampleTokens[i]}</span><small>✓ Target match</small>`;
-    } else if (i === acceptedCount) {
-      el.className = 'tok rej';
-      el.innerHTML = `<span>${sampleTokens[i]}</span><small>✗ Rejected</small>`;
-    } else {
-      el.className = 'tok skip';
-      el.innerHTML = `<span>${sampleTokens[i]}</span><small>Discarded</small>`;
-    }
-    strip.append(el);
-  }
-  const bonus = document.createElement('span');
-  bonus.className = 'tok fix';
-  bonus.innerHTML = `<span>${acceptedCount === k ? sampleTokens[k] : '_packet'}</span><small>${acceptedCount === k ? '+ Bonus target token' : '↻ Target resampled'}</small>`;
-  strip.append(bonus);
+        // NAT Relay + Gateway
+        if (compact) {
+          const bw = cw - pad * 2;
+          box(pad, 26, bw, 76, { fill: palette.blueSoft, stroke: palette.blue, lineWidth: 2 });
+          drawText('CLIENT  \u2192  FEDERATED GATEWAY', cw / 2, 52, { size: 10.5, weight: 700, color: palette.blue, font: 'mono', align: 'center' });
+          drawText('HTTPS + Short-lived Token', cw / 2, 78, { size: 13.5, weight: 750, align: 'center' });
 
-  const exp = (1 - Math.pow(alpha, k + 1)) / (1 - alpha);
-  $('spec-summary').textContent = `E[committed tokens / verify pass] = (1 - ${alpha.toFixed(2)}^${k + 1}) / (1 - ${alpha.toFixed(2)}) = ${fmt2.format(exp)} tokens · Estimated ITL speedup on active model: ${fmt2.format(sim.specSpeedup)}x (${fmt1.format(sim.baseItlMs)} ms -> ${fmt1.format(sim.baseItlMs / sim.specSpeedup)} ms).`;
-}
+          drawFlow(cw / 2, 106, cw / 2, 146, { color: palette.blue, width: 3, dashed: true, count: 1, speed: 0.6 });
 
-function renderAloraLab() {
-  $('alora-prompt-lbl').textContent = `${fmt0.format(sim.seqLen)} tokens`;
-  const coldMs = sim.prefillComputeMs / (sim.flags.cache ? 0.35 : 1);
-  const aloraMs = coldMs * 0.08 + 14;
-  $('kv-std-ms').textContent = `~${fmt0.format(coldMs)} ms re-prefill`;
-  $('kv-alora-ms').textContent = `~${fmt0.format(aloraMs)} ms (92% KV reused)`;
+          box(pad, 152, bw, 104, { fill: palette.mintSoft, stroke: palette.mint, lineWidth: 2.2 });
+          drawText('SELF-HOSTED RELAY', cw / 2, 180, { size: 10.5, weight: 700, color: palette.mint, font: 'mono', align: 'center' });
+          drawText('mTLS Ciphertext Pipe', cw / 2, 208, { size: 15, weight: 750, align: 'center' });
+          drawText('Cannot read prompts or outputs', cw / 2, 234, { size: 11.5, color: palette.mint, font: 'mono', align: 'center' });
 
-  const stdBox = $('kv-std-blocks');
-  const alBox = $('kv-alora-blocks');
-  stdBox.replaceChildren();
-  alBox.replaceChildren();
-  for (let i = 1; i <= 12; i++) {
-    const a = document.createElement('span');
-    a.className = i <= 10 ? 'recompute' : 'adapter';
-    a.textContent = i <= 10 ? `P${i}` : `S${i - 10}`;
-    stdBox.append(a);
+          const ngap = 12;
+          const nw = (bw - ngap) / 2;
+          const ny = 310;
+          box(pad, ny, nw, 94, { fill: palette.surface, stroke: palette.amber, dash: [6, 5], lineWidth: 1.8 });
+          drawText('HOME NAT', pad + nw / 2, ny + 26, { size: 10, weight: 700, color: palette.amber, font: 'mono', align: 'center' });
+          drawText('Mac / GPU', pad + nw / 2, ny + 52, { size: 13, weight: 750, align: 'center' });
+          drawText('Outbound dial', pad + nw / 2, ny + 74, { size: 10.5, color: palette.muted, font: 'mono', align: 'center' });
 
-    const b = document.createElement('span');
-    b.className = i <= 10 ? 'reused' : 'adapter';
-    b.textContent = i <= 10 ? `P${i}` : `A${i - 10}`;
-    alBox.append(b);
-  }
-}
+          box(pad + nw + ngap, ny, nw, 94, { fill: palette.surface, stroke: palette.amber, dash: [6, 5], lineWidth: 1.8 });
+          drawText('CLOUD VPC', pad + nw + ngap + nw / 2, ny + 26, { size: 10, weight: 700, color: palette.amber, font: 'mono', align: 'center' });
+          drawText('Linux Worker', pad + nw + ngap + nw / 2, ny + 52, { size: 13, weight: 750, align: 'center' });
+          drawText('Outbound dial', pad + nw + ngap + nw / 2, ny + 74, { size: 10.5, color: palette.muted, font: 'mono', align: 'center' });
 
-function renderSensitivityLab() {
-  const tbody = $('sens-tbody');
-  tbody.replaceChildren();
-  const switches = [
-    ['pool', 'Multi-Node Pipeline', 'Collapses all layers onto 1 host'],
-    ['ssd', 'NVMe Ring Streaming', 'Requires 100% resident weights in RAM/VRAM'],
-    ['pd', 'Prefill / Decode Split', 'Shares worker between long prompts & decode'],
-    ['cache', 'Prefix & aLoRA Cache', 'Re-prefills full prompt on every turn'],
-    ['spec', 'Speculative Verify', 'Reverts to 1 token per full-weight read'],
-  ];
-  for (const [key, label, effect] of switches) {
-    const active = Boolean(state.flags[key]);
-    const altCfg = { ...state, flags: { ...state.flags, [key]: !active } };
-    const alt = computeModel(altCfg);
-    const tr = document.createElement('tr');
-    let dTtft = '—', dItl = '—', dTps = '—';
-    if (sim.fits && alt.fits) {
-      const dt = alt.ttftMs - sim.ttftMs;
-      const di = alt.itlMs - sim.itlMs;
-      const dp = alt.aggTps - sim.aggTps;
-      dTtft = `${dt >= 0 ? '+' : ''}${fmt0.format(dt)} ms`;
-      dItl = `${di >= 0 ? '+' : ''}${fmt1.format(di)} ms`;
-      dTps = `${dp >= 0 ? '+' : ''}${fmt1.format(dp)} tok/s`;
-    } else if (sim.fits && !alt.fits) {
-      dTtft = 'OOM'; dItl = 'OOM'; dTps = '0 tok/s';
-    } else if (!sim.fits && alt.fits) {
-      dTtft = `${fmt0.format(alt.ttftMs)} ms`; dItl = `${fmt0.format(alt.itlMs)} ms`; dTps = `${fmt0.format(alt.aggTps)} tok/s`;
-    }
-    tr.innerHTML = `<th scope="row">${label}</th>`
-      + `<td data-label="State" class="mono ${active ? 'badge-good' : 'muted'}">${active ? 'ON' : 'OFF'}</td>`
-      + `<td data-label="ΔTTFT" class="mono">${active ? dTtft : `Enable -> ${dTtft}`}</td>`
-      + `<td data-label="ΔITL" class="mono">${active ? dItl : `Enable -> ${dItl}`}</td>`
-      + `<td data-label="ΔThroughput" class="mono">${active ? dTps : `Enable -> ${dTps}`}</td>`
-      + `<td data-label="Physical Effect">${effect}</td>`;
-    tbody.append(tr);
-  }
+          drawFlow(pad + nw / 2, ny - 4, pad + bw * 0.34, 260, { color: palette.mint, width: 3, count: 1, speed: 0.55 });
+          drawFlow(pad + nw + ngap + nw / 2, ny - 4, pad + bw * 0.66, 260, { color: palette.mint, width: 3, count: 1, speed: 0.55 });
+          return;
+        }
 
-  $('math-dump').textContent = [
-    `Model: ${sim.model.name} (${sim.model.layers} layers, d_model=${sim.model.dModel}, n_kv=${sim.model.kvHeads}, d_head=${sim.model.dHead})`,
-    `Weights = ${sim.model.paramsB}e9 * ${sim.quant.bpp} B/param / 2^30 = ${fmt2.format(sim.totalWeightsGB)} GiB (${fmt2.format(sim.weightPerLayerGB)} GiB/layer)`,
-    `KV Cache (FP16) = 2 * ${sim.model.layers} * ${sim.model.kvHeads} * ${sim.model.dHead} * ${sim.seqLen} * 2B * ${sim.conc} / 2^30 = ${fmt2.format(sim.totalKvGB)} GiB`,
-    `Prefill Activation Handoff = ${fmt0.format(sim.seqLen * (sim.flags.cache ? 0.35 : 1))} tok * ${sim.model.dModel} * 2B = ${fmt2.format(sim.prefillActMB)} MB`,
-    `Decode Activation Handoff  = ${sim.conc} * ${sim.model.dModel} * 2B = ${fmt2.format(sim.decodeActKB)} KB/hop (${sim.link.rttMs} ms RTT)`,
-    `Speculative E[tokens/pass] = (1 - ${state.specAlpha}^${state.specK + 1}) / (1 - ${state.specAlpha}) = ${fmt2.format(sim.expectedAccepted)}`,
-    `Hot-path Control RPCs = 0 (control admits once at t=0..${fmt1.format(sim.admitMs)} ms; stage transfers stay direct peer-to-peer)`,
-  ].join('\n');
-}
+        const gwW = Math.min(280, (cw - pad * 2) * 0.32);
+        const relW = Math.min(300, (cw - pad * 2) * 0.34);
+        const clientW = Math.min(210, (cw - pad * 2) * 0.23);
 
-function updateAll() {
-  sim = computeModel(state);
+        const clientX = pad;
+        const gwX = clientX + clientW + 46;
+        const relX = cw - pad - relW;
 
-  $('out-model').textContent = `${sim.model.name} · ${fmt1.format(sim.totalWeightsGB)} GiB`;
-  $('out-quant').textContent = sim.quant.label;
-  $('out-prompt').textContent = `${fmt0.format(sim.seqLen)} tok (${fmt1.format(sim.totalKvGB)} GiB KV)`;
-  $('out-conc').textContent = `${sim.conc} ${sim.conc === 1 ? 'stream' : 'streams'}`;
-  $('out-link').textContent = sim.link.label;
+        // Top Client -> Gateway
+        box(clientX, 66, clientW, 96, { fill: palette.surface, stroke: palette.blue, lineWidth: 2 });
+        drawText('EXTERNAL CLIENT', clientX + clientW / 2, 96, { size: 10.5, weight: 700, color: palette.blue, font: 'mono', align: 'center' });
+        drawText('CLI / IDE / App', clientX + clientW / 2, 126, { size: 15, weight: 750, align: 'center' });
 
-  if (sim.blockedPartition) {
-    $('m-ttft').textContent = '503';
-    $('m-ttft-sub').textContent = 'Fail-closed: home cluster unreachable';
-    $('m-itl').textContent = '—';
-    $('m-itl-sub').textContent = 'No unverified decode admitted';
-    $('m-tps').textContent = '0 tok/s';
-    $('m-tps-sub').textContent = 'Split-brain prevented';
-  } else if (!sim.fits) {
-    $('m-ttft').textContent = 'OOM';
-    $('m-ttft-sub').textContent = 'Enable Pipeline or NVMe Ring Streaming';
-    $('m-itl').textContent = '—';
-    $('m-itl-sub').textContent = 'Exceeds resident memory budget';
-    $('m-tps').textContent = '0 tok/s';
-    $('m-tps-sub').textContent = `Max fit here: ${fmt1.format(sim.maxFitGB)} GiB`;
-  } else {
-    $('m-ttft').textContent = `${fmt0.format(sim.ttftMs)} ms`;
-    $('m-ttft-sub').textContent = `Admit ${fmt0.format(sim.admitMs)} + Prefill ${fmt0.format(sim.prefillComputeMs)} + Wire ${fmt0.format(sim.prefillWireMs)} ms`;
-    $('m-itl').textContent = `${fmt1.format(sim.itlMs)} ms/tok`;
-    $('m-itl-sub').textContent = `${fmt1.format(sim.perUserTps)} tok/s per user`;
-    $('m-tps').textContent = `${fmt1.format(sim.aggTps)} tok/s`;
-    $('m-tps-sub').textContent = `Aggregate across ${sim.conc} concurrent stream(s)`;
-  }
+        box(gwX, 66, gwW, 96, { fill: palette.blueSoft, stroke: palette.blue, lineWidth: 2 });
+        drawText('FEDERATED GATEWAY', gwX + gwW / 2, 96, { size: 10.5, weight: 700, color: palette.blue, font: 'mono', align: 'center' });
+        drawText('HTTPS + Scoped Token', gwX + gwW / 2, 126, { size: 14.5, weight: 750, align: 'center' });
 
-  $('m-mem').textContent = `${fmt1.format(sim.totalResidentGB)} / ${fmt0.format(sim.totalPoolGB)} GiB`;
-  $('m-mem-sub').textContent = sim.totalSpillGB > 0
-    ? `+${fmt1.format(sim.totalSpillGB)} GiB streamed via NVMe ring · ${fmt1.format(sim.totalKvGB)} GiB KV`
-    : `100% resident weights · ${fmt1.format(sim.totalKvGB)} GiB KV`;
+        drawFlow(clientX + clientW + 4, 114, gwX - 4, 114, { color: palette.blue, width: 3.5, count: 1, speed: 0.6 });
 
-  const st = $('topo-status');
-  if (sim.blockedPartition) { st.textContent = 'PARTITIONED · FAIL-CLOSED (503)'; st.className = 'mono badge-bad'; }
-  else if (!sim.fits) { st.textContent = 'ADMISSION REJECTED · EXCEEDS MEMORY'; st.className = 'mono badge-bad'; }
-  else if (sim.fault === 'worker2') { st.textContent = 'FAILOVER ACTIVE · EPOCH 42 REBALANCED'; st.className = 'mono badge-warn'; }
-  else if (sim.totalSpillGB > 0) { st.textContent = 'ACTIVE · BOUNDED NVME STREAMING'; st.className = 'mono badge-warn'; }
-  else { st.textContent = 'ACTIVE · 100% RESIDENT PIPELINE'; st.className = 'mono badge-good'; }
+        // Self-hosted Relay
+        box(relX, 178, relW, 138, { fill: palette.mintSoft, stroke: palette.mint, lineWidth: 2.2 });
+        drawText('SELF-HOSTED RELAY', relX + relW / 2, 212, { size: 11, weight: 700, color: palette.mint, font: 'mono', align: 'center' });
+        drawText('mTLS Ciphertext Pipe', relX + relW / 2, 244, { size: 15.5, weight: 750, align: 'center' });
+        drawText('Cannot read prompts', relX + relW / 2, 276, { size: 12, color: palette.mint, font: 'mono', align: 'center' });
 
-  renderTopology();
-  renderMemoryLab();
-  renderSpecLab();
-  renderAloraLab();
-  renderSensitivityLab();
-  updateCursorUI();
-}
+        drawFlow(gwX + gwW + 4, 114, relX + relW * 0.45, 174, { color: palette.blue, width: 2.5, dashed: true, count: 1, speed: 0.55 });
 
-function applyPreset(idx) {
-  const p = PRESETS[idx];
-  state.preset = idx;
-  state.model = p.model;
-  state.quant = p.quant;
-  state.prompt = p.prompt;
-  state.conc = p.conc;
-  state.link = p.link;
-  state.flags = { ...p.flags };
-  state.fault = 'none';
-  state.cursor = 0;
-  setPlaying(false);
+        // NAT-blocked Home & Cloud nodes dialing OUTBOUND
+        const nW = Math.min(260, (cw - pad * 2 - relW - 80) / 2);
+        const homeX = pad;
+        const cloudX = homeX + nW + 28;
+        const ny = 336;
 
-  $('ctl-model').value = p.model;
-  $('ctl-quant').value = p.quant;
-  $('ctl-prompt').value = p.prompt;
-  $('ctl-conc').value = p.conc;
-  $('ctl-link').value = p.link;
-  for (const k of ['pool', 'ssd', 'pd', 'cache', 'spec']) $('sw-' + k).checked = p.flags[k];
-  for (const b of document.querySelectorAll('[data-fault]')) b.setAttribute('aria-pressed', String(b.dataset.fault === 'none'));
-  for (const b of $('presets').children) b.setAttribute('aria-pressed', String(Number(b.dataset.preset) === idx));
-  $('preset-story').textContent = p.story;
-  updateAll();
-}
+        box(homeX, ny, nW, 110, { fill: palette.surface, stroke: palette.amber, dash: [6, 5], lineWidth: 1.8 });
+        drawText('HOME NAT / FIREWALL', homeX + nW / 2, ny + 30, { size: 10, weight: 700, color: palette.amber, font: 'mono', align: 'center' });
+        drawText('Mac / GPU Worker', homeX + nW / 2, ny + 60, { size: 14.5, weight: 750, align: 'center' });
+        drawText('Outbound dial only', homeX + nW / 2, ny + 86, { size: 11, color: palette.muted, font: 'mono', align: 'center' });
 
-function setPlaying(on) {
-  state.playing = on;
-  cancelAnimationFrame(animFrame);
-  lastTs = 0;
-  $('btn-play').textContent = on ? 'Pause' : (state.cursor >= 0.999 ? 'Replay' : 'Play');
-  if (on && !document.hidden) animFrame = requestAnimationFrame(tick);
-}
+        box(cloudX, ny, nW, 110, { fill: palette.surface, stroke: palette.amber, dash: [6, 5], lineWidth: 1.8 });
+        drawText('CLOUD VPC / FIREWALL', cloudX + nW / 2, ny + 30, { size: 10, weight: 700, color: palette.amber, font: 'mono', align: 'center' });
+        drawText('Linux Worker', cloudX + nW / 2, ny + 60, { size: 14.5, weight: 750, align: 'center' });
+        drawText('Outbound dial only', cloudX + nW / 2, ny + 86, { size: 11, color: palette.muted, font: 'mono', align: 'center' });
 
-function tick(ts) {
-  if (lastTs) {
-    const dt = Math.min(80, ts - lastTs);
-    state.cursor += (dt * state.speed) / 9000;
-    if (state.cursor >= 1) {
-      state.cursor = 1;
-      updateCursorUI();
-      setPlaying(false);
-      return;
-    }
-    updateCursorUI();
-  }
-  lastTs = ts;
-  animFrame = requestAnimationFrame(tick);
-}
+        drawFlow(homeX + nW * 0.72, ny - 4, relX - 4, 232, { color: palette.mint, width: 3.5, count: 2, speed: 0.45, curve: -28 });
+        drawFlow(cloudX + nW, ny + 48, relX + relW * 0.28, 320, { color: palette.mint, width: 3.5, count: 1, speed: 0.52 });
+      }
 
-const presetWrap = $('presets');
-PRESETS.forEach((p, idx) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'btn';
-  b.dataset.preset = String(idx);
-  b.textContent = p.name;
-  b.addEventListener('click', () => applyPreset(idx));
-  presetWrap.append(b);
-});
+      function drawFence() {
+        const m = state.fenceMode;
+        const compact = cw < 640;
+        const pad = compact ? 18 : 42;
+        const epoch = m === 'healthy' ? '41' : '42';
 
-for (const b of document.querySelectorAll('[data-fault]')) {
-  b.addEventListener('click', () => {
-    state.fault = b.dataset.fault;
-    for (const x of document.querySelectorAll('[data-fault]')) x.setAttribute('aria-pressed', String(x === b));
-    state.cursor = 0;
-    updateAll();
-  });
-}
+        // Top: etcd Quorum + Control Plane
+        const ctrlW = Math.min(430, cw - pad * 2);
+        const ctrlX = (cw - ctrlW) / 2;
+        box(ctrlX, 38, ctrlW, 92, {
+          fill: m === 'partition' ? palette.roseSoft : palette.blueSoft,
+          stroke: m === 'partition' ? palette.rose : palette.blue,
+          lineWidth: 2,
+        });
+        drawText('ETCD QUORUM  +  CONTROL PLANE', ctrlX + ctrlW / 2, 64, { size: 11, weight: 700, color: m === 'partition' ? palette.rose : palette.blue, font: 'mono', align: 'center' });
+        drawText(`Authority Epoch ${epoch}`, ctrlX + ctrlW / 2, 96, { size: compact ? 18 : 22, weight: 800, font: 'mono', align: 'center' });
 
-$('ctl-model').addEventListener('input', e => { state.model = Number(e.target.value); updateAll(); });
-$('ctl-quant').addEventListener('change', e => { state.quant = e.target.value; updateAll(); });
-$('ctl-prompt').addEventListener('input', e => { state.prompt = Number(e.target.value); updateAll(); });
-$('ctl-conc').addEventListener('input', e => { state.conc = Number(e.target.value); updateAll(); });
-$('ctl-link').addEventListener('change', e => { state.link = e.target.value; updateAll(); });
-for (const k of ['pool', 'ssd', 'pd', 'cache', 'spec']) {
-  $('sw-' + k).addEventListener('change', e => { state.flags[k] = e.target.checked; updateAll(); });
-}
-$('spec-k').addEventListener('input', e => { state.specK = Number(e.target.value); updateAll(); });
-$('spec-alpha').addEventListener('input', e => { state.specAlpha = Number(e.target.value) / 100; updateAll(); });
+        // Workers row
+        const gap = compact ? 14 : 34;
+        const nw = (cw - pad * 2 - gap * 2) / 3;
+        const nh = 160;
+        const ny = 248;
 
-$('btn-play').addEventListener('click', () => {
-  if (!state.playing && state.cursor >= 0.999) state.cursor = 0;
-  setPlaying(!state.playing);
-});
-$('btn-prev').addEventListener('click', () => {
-  setPlaying(false);
-  const ms = state.cursor * sim.totalTimeMs;
-  const prev = [...sim.spans].reverse().find(s => s.start < ms - 1);
-  state.cursor = prev ? prev.start / sim.totalTimeMs : 0;
-  updateCursorUI();
-});
-$('btn-next').addEventListener('click', () => {
-  setPlaying(false);
-  const ms = state.cursor * sim.totalTimeMs;
-  const next = sim.spans.find(s => s.start > ms + 1);
-  state.cursor = next ? next.start / sim.totalTimeMs : 1;
-  updateCursorUI();
-});
-$('scrub').addEventListener('input', e => {
-  setPlaying(false);
-  state.cursor = Number(e.target.value) / 1000;
-  updateCursorUI();
-});
-$('speed').addEventListener('change', e => { state.speed = Number(e.target.value); });
-$('insp-close').addEventListener('click', () => openInspector(null));
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.selectedNode) openInspector(null); });
+        const wDefs = [
+          { name: 'Worker 1', layers: m === 'drop' ? 'L0\u2013L39' : 'L0\u2013L26', state: 'ok', epoch },
+          {
+            name: 'Worker 2',
+            layers: m === 'drop' ? 'DEAD' : 'L27\u2013L53',
+            state: m === 'drop' ? 'dead' : m === 'partition' ? 'split' : 'ok',
+            epoch: m === 'healthy' ? '41' : '41 (stale)',
+          },
+          {
+            name: 'Worker 3',
+            layers: m === 'drop' ? 'L40\u2013L79' : 'L54\u2013L79',
+            state: m === 'partition' ? 'split' : 'ok',
+            epoch: m === 'partition' ? '41 (stale)' : epoch,
+          },
+        ];
 
-const gantt = $('gantt-canvas');
-let scrubbing = false;
-function scrubFromEvent(e) {
-  const rect = gantt.getBoundingClientRect();
-  const padL = 114, padR = 16;
-  const ratio = (e.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR);
-  state.cursor = Math.max(0, Math.min(1, ratio));
-  setPlaying(false);
-  updateCursorUI();
-}
-gantt.addEventListener('pointerdown', e => { scrubbing = true; gantt.setPointerCapture(e.pointerId); scrubFromEvent(e); });
-gantt.addEventListener('pointermove', e => { if (scrubbing) scrubFromEvent(e); });
-gantt.addEventListener('pointerup', () => { scrubbing = false; });
+        wDefs.forEach((w, i) => {
+          const x = pad + i * (nw + gap);
+          const dead = w.state === 'dead';
+          const split = w.state === 'split';
+          const tone = dead || split ? palette.rose : palette.mint;
+          const soft = dead || split ? palette.roseSoft : palette.mintSoft;
 
-const tabs = [...document.querySelectorAll('[role="tab"]')];
-const panels = [...document.querySelectorAll('[role="tabpanel"]')];
-function selectTab(tab, focus = false) {
-  tabs.forEach((t, i) => {
-    const on = t === tab;
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
-    panels[i].hidden = on ? false : 'until-found';
-  });
-  if (focus) tab.focus();
-  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-}
-tabs.forEach((tab, idx) => {
-  tab.addEventListener('click', () => selectTab(tab));
-  tab.addEventListener('keydown', e => {
-    let next = idx;
-    if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
-    else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = tabs.length - 1;
-    else return;
-    e.preventDefault();
-    selectTab(tabs[next], true);
-  });
-});
-panels.forEach((panel, idx) => {
-  panel.addEventListener('beforematch', () => selectTab(tabs[idx]));
-});
+          box(x, ny, nw, nh, {
+            fill: dead ? palette.surface2 : palette.surface,
+            stroke: tone,
+            lineWidth: dead ? 1.8 : 2,
+            dash: dead ? [6, 5] : null,
+          });
+          drawText(w.name, x + nw / 2, ny + 34, { size: compact ? 13 : 16, weight: 750, color: dead ? palette.muted : palette.ink, align: 'center' });
+          pill(x + nw / 2, ny + 76, w.layers, soft, tone, tone);
+          drawText(`ep ${w.epoch}`, x + nw / 2, ny + 122, { size: 11.5, weight: 650, color: dead || split ? palette.rose : palette.muted, font: 'mono', align: 'center' });
 
-const metaScheme = document.querySelector('meta[name="color-scheme"]');
-const themeSel = $('theme');
-let parentDocEl = null;
-try {
-  if (window.parent !== window && window.parent.document?.documentElement?.dataset?.theme) {
-    parentDocEl = window.parent.document.documentElement;
-    $('masthead').classList.add('embedded');
-  }
-} catch (_) {}
+          if (!dead && !split) {
+            drawFlow(ctrlX + ctrlW / 2, 130, x + nw / 2, ny - 6, { color: palette.mint, width: 2.5, count: 1, speed: 0.55, phase: i * 0.25 });
+          } else if (dead && m === 'drop') {
+            // Stop stale traffic cleanly at the underside of the fencing barrier
+            drawFlow(x + nw / 2, ny - 4, x + nw / 2, 218, { color: palette.rose, width: 2.2, dashed: true, count: 0 });
+          } else {
+            // Rejected stale arrow stopped short of authority box
+            drawFlow(x + nw / 2, ny - 6, x + nw / 2, 200, { color: palette.rose, width: 2, dashed: true, count: 0 });
+          }
+        });
 
-function applyScheme(value, persist) {
-  metaScheme.content = value;
-  if (persist) {
-    try {
-      if (value === 'light dark') localStorage.removeItem('fdc-sim-scheme');
-      else localStorage.setItem('fdc-sim-scheme', value);
-    } catch (_) {}
-  }
-  if (sim) { drawTopology(state.cursor * 8); drawGantt(); }
-}
+        // Fencing barrier or partition line
+        if (m === 'drop') {
+          // Horizontal red fencing barrier directly above Worker 2 blocking its stale traffic
+          const w2x = pad + nw + gap;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(w2x - 10, 212);
+          ctx.lineTo(w2x + nw + 10, 212);
+          ctx.strokeStyle = palette.rose;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.restore();
+          pill(w2x + nw / 2, 188, 'FENCED: Epoch 41 rejected', palette.roseSoft, palette.rose, palette.rose);
+          pill(cw / 2, ch - 46, 'Layers rebalanced cleanly onto Worker 1 & Worker 3', palette.mintSoft, palette.mint, palette.mint);
+        } else if (m === 'partition') {
+          const px = pad + nw + gap / 2;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(px, 166);
+          ctx.lineTo(px, ch - 78);
+          ctx.strokeStyle = palette.rose;
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([10, 8]);
+          ctx.stroke();
+          ctx.restore();
+          pill(px + nw + gap * 0.4, 194, 'NETWORK SPLIT', palette.roseSoft, palette.rose, palette.rose);
+          pill(cw / 2, ch - 46, 'Isolated home cluster fails closed: 503 + Retry-After', palette.roseSoft, palette.rose, palette.rose);
+        } else {
+          pill(cw / 2, ch - 46, 'All 3 workers hold valid Epoch 41 leases & serve cleanly', palette.mintSoft, palette.mint, palette.mint);
+        }
+      }
 
-themeSel.value = metaScheme.content;
-themeSel.addEventListener('change', () => applyScheme(themeSel.value, true));
-if (parentDocEl) {
-  new MutationObserver(() => {
-    if (themeSel.value === 'light dark') {
-      const t = parentDocEl.dataset.theme;
-      if (t === 'light' || t === 'dark') applyScheme(t, false);
-    }
-  }).observe(parentDocEl, { attributes: true, attributeFilter: ['data-theme'] });
-}
+      const DRAWERS = [drawPool, drawNvme, drawPeer, drawPd, drawLora, drawSpec, drawRelay, drawFence];
 
-window.addEventListener('resize', () => { if (sim) { renderTopology(); drawGantt(); } });
-document.addEventListener('visibilitychange', () => { if (state.playing) setPlaying(true); });
+      function drawFrame() {
+        if (!cw || !ch) return;
+        drawGrid();
+        DRAWERS[state.chapter]();
+      }
 
-applyPreset(1);
-</script>
+      /* ---------------------------------------------------------------
+         Single calm rAF loop (stops motion when reducedMotion is on)
+         --------------------------------------------------------------- */
+      let simTime = 0;
+      let lastTs = performance.now();
+
+      function tick(ts) {
+        const dt = Math.min(0.1, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        if (!reducedMotion) {
+          simTime += dt;
+        }
+
+        if (state.tourActive) {
+          tourElapsed += dt * 1000;
+          const pct = Math.min(1, tourElapsed / TOUR_MS);
+          tourFill.style.transform = `scaleX(${pct.toFixed(4)})`;
+          if (tourElapsed >= TOUR_MS) {
+            tourElapsed = 0;
+            selectChapter(state.chapter + 1, { userAction: false });
+          }
+        }
+
+        if (!reducedMotion) {
+          drawFrame();
+        }
+        requestAnimationFrame(tick);
+      }
+
+      /* Init */
+      applyScheme(readStoredScheme(), false);
+      setTourButtonLabel();
+      refreshUI();
+      resizeCanvas();
+      requestAnimationFrame(tick);
+    })();
+  </script>
 </body>
 </html>

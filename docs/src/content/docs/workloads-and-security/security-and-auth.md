@@ -22,7 +22,7 @@ FDC gives different jobs separate credentials so a key for one job carries only 
 | Enrolled devices | Identify clients and workers separately, even when one device does both jobs. |
 | Control servers | Authenticate control servers when they talk to each other. |
 | etcd | Protect access to the database that holds network records. |
-| Artifact signing | Verify signed lists of byte ranges used to check model files. |
+| File signing | Verify signed lists of byte ranges used to check model files. |
 
 ## Rotate worker certificates while serving
 
@@ -48,6 +48,6 @@ fdc token revoke TOKEN_ID
 
 ## Logging and release trust
 
-FDC keeps prompts and responses out of logs, metrics, and standard traces. If you explicitly opt in to text capture, eligible traces can include that content. Check who can access the trace destination and how long it keeps data before enabling capture. See [OpenTelemetry settings](/fdc-cli/workloads-and-security/diagnostics-and-observability/#opentelemetry-genai).
+FDC keeps prompts and responses out of logs, metrics, and standard traces. If you explicitly opt in to text capture, matching traces can include that content. Check who can access the trace destination and how long it keeps data before enabling capture. See [OpenTelemetry settings](/fdc-cli/workloads-and-security/diagnostics-and-observability/#opentelemetry-genai).
 
 CLI updates are signed separately from the certificates your network uses. The updater checks the release manifest against a trusted Ed25519 publisher key, then checks the downloaded files against the manifest before installing them. See [how to verify a release](/fdc-cli/releases/downloads/#verify-before-installing).

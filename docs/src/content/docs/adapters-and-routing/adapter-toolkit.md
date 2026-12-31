@@ -10,7 +10,7 @@ Use the optional Python Adapter Toolkit to turn an existing adapter or fine-tune
 | Convert Hugging Face adapters to GGUF | Convert a local PEFT checkpoint for LoRA or aLoRA. The conversion keeps the trigger information for aLoRA and reads the input in chunks. |
 | Resize or extract from DoRA, LoHa, or full fine-tunes | Shrink an adapter to fit a byte budget or extract the changes made by a fine-tune. Extraction also supports LoKr, VeRA, and IA³. |
 | Merge multiple adapters | Combine compatible adapters into one file. Test the resulting adapter, especially if the merge changes the precision of its weights or approximates the original combination. |
-| Move an adapter to a different base model | Try a compatible adapter as-is or test different scales. If the model layers have different dimensions, the toolkit can project the adapter onto the target model and cache work for later transfers. |
+| Move an adapter to a different base model | Try a compatible adapter as-is or test different scales. If the model layers have different dimensions, the toolkit can map the adapter onto the target model and cache work for later transfers. |
 | Distill an adapter onto a new model family | Use your own model and adapter as a teacher, then train a candidate for the target model on the teacher's examples. |
 | Test and qualify before serving | Check the finished file for compatibility and task quality. Keep a receipt for the exact bytes you evaluated. |
 
@@ -56,8 +56,8 @@ fdc adapter transfer ./adapter.gguf --source-base ./source.json --to ./target.js
 | --- | --- |
 | `fdc-adapter-convert` | Choose `--target-kind` (`auto`, `lora`, or `alora`). Use `--allow-pickle` only for input you trust. Cap workspace memory with `--max-workspace-bytes`. |
 | `fdc-adapter-modify` | Set adapter size with `--rank` or `--size-budget`, an alias for `--size-budget-bytes`. Use `--drop-modules` to omit selected modules or `--dtype` (`F32`, `F16`, or `BF16`) to choose weight precision. Use `--max-workspace-bytes` to cap workspace memory. |
-| `fdc-adapter-merge` | Give each input as `PATH[=SCALE]` to adjust its contribution. Choose `linear`, `ties`, `dare`, or `knots-svd`. The tool also accepts `--rank`, `--seed`, `--density`, and `--max-workspace-bytes`. |
-| `fdc-adapter-transfer` | Use `--target-base` as an alias for `--to`. Choose mode `auto`, `align`, or `distill`. Set the adapter type or size with `--target-kind` and `--rank`. Tune the projection with `--subspace-rank`, try adapter scales with `--scales`, map source and target layers with `--layer-map`, or cap workspace memory with `--max-workspace-bytes`. |
+| `fdc-adapter-merge` | Give each input as `PATH[=SCALE]` to adjust its weight. Choose `linear`, `ties`, `dare`, or `knots-svd`. The tool also accepts `--rank`, `--seed`, `--density`, and `--max-workspace-bytes`. |
+| `fdc-adapter-transfer` | Use `--target-base` as an alias for `--to`. Choose mode `auto`, `align`, or `distill`. Set the adapter type or size with `--target-kind` and `--rank`. Tune the projected weights with `--subspace-rank`, try adapter scales with `--scales`, map source and target layers with `--layer-map`, or cap workspace memory with `--max-workspace-bytes`. |
 | `fdc-adapter-evaluate` | Use `--max-workspace-bytes` to cap workspace memory. The result exits with status zero if qualified or one if unqualified. |
 
 ### Train a candidate with a teacher model

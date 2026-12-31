@@ -29,7 +29,7 @@ Naming an activation with `--as ALIAS` is coming in a future release. See [autom
 
 ## Route and provider command forms
 
-A route helps the gateway choose where to send a request. It can use local rules to choose among eligible candidates. A provider can help choose a route, execute a model request, or do both.
+A route helps the gateway choose where to send a request. It can use local rules to choose among available candidates. A provider can help choose a route, execute a model request, or do both.
 
 :::note
 Managing routes and providers directly from the CLI is coming in a future release. Today, set routes in your [gateway config](/fdc-cli/reference/configuration/#gateway), validate it, and reload the running gateway.
@@ -60,7 +60,7 @@ fdc provider remove PROVIDER_ID
 
 ## External API fallback
 
-Your policy can authorize using an external service to choose a route or to run a model request. Those are separate permissions. Before sending work outside your cluster, FDC checks the request's privacy settings, what the caller can do, and which destinations are eligible. Private workloads stay within FDC. The gateway can pass eligible alternatives in order to control, which makes the final decision about where the request can run.
+Your policy can authorize using an external service to choose a route or to run a model request. Those are separate permissions. Before sending work outside your cluster, FDC checks the request's privacy settings, what the caller can do, and which destinations are available. Private workloads stay within FDC. The gateway can pass ready alternatives in order to control, which makes the final decision about where the request can run.
 
 To apply your gateway config, validate it and start the gateway. Validation prints `valid` when it succeeds.
 

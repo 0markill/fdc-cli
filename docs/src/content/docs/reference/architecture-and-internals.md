@@ -7,7 +7,7 @@ FDC connects the app you use to the machines that run your models. Follow a requ
 
 ## From request to worker
 
-1. **Connect.** A client can reach control directly or use the local endpoint set up by `fdc run`. It can also ask a standalone gateway for a route across clusters. The gateway returns the chosen destination, eligible alternatives on that cluster, and a short-lived token for the client to take to control.
+1. **Connect.** A client can reach control directly or use the local endpoint set up by `fdc run`. It can also ask a standalone gateway for a route across clusters. The gateway returns the chosen destination, compatible alternatives on that cluster, and a short-lived token for the client to take to control.
 2. **Find a worker.** Control checks what the caller can access and finds a group of workers ready to serve the deployment. If the group has no room for interactive work, control can return a retryable `503`. [Background jobs with a deadline](/fdc-cli/workloads-and-security/deadline-jobs/) have their own scheduling path and an operation ID you can reuse when retrying.
 3. **Run the model.** Workers load the model and use the hardware available to them. FDC can use CPUs, Apple Metal, and NVIDIA CUDA, and combine resources across devices. GPU memory can speed things up. Workers can also use system RAM, Apple unified memory, and SSD streaming when the model and backend support it.
 4. **Return the result.** For a streaming API, the client receives pieces of the reply as they’re ready. Check worker and deployment readiness through the client API. Control and workers can also send telemetry in the background.
@@ -31,7 +31,7 @@ If you’re reading the engine source, these are the component names you’ll se
 | `fdc` and `fdc-connect` | Run the CLI, find integrations, start local client connections, read model catalogs, and handle release bundles. |
 | `fdc-core` | Defines the engine’s rules for who can do what, where work can run, and how it accounts for resources. |
 | `fdc-control` and `fdc-client` | Run the control service and provide the client for its versioned API. |
-| `fdc-platform` and `fdcctl` | Start and supervise processes on each operating system and provide operator commands. |
+| `fdc-platform` and `fdcctl` | Start and manage processes on each operating system and provide operator commands. |
 | `fdc-network` and `fdc-relay` | Connect authenticated peers, directly or through a relay. |
 | `fdc-worker`, `fdc-runtime`, `fdc-devices`, `fdc-llama-sys` | Discover devices, set up models, and run them through the native inference backend. |
 | `fdc-gateway` | Answers HTTPS route lookups using a directory of FDC clusters. |

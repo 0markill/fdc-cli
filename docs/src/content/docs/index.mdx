@@ -1,62 +1,12 @@
 ---
-title: Distributed Heterogeneous Inference Engine
-description: Run inference on one machine, pool workers on a LAN, or connect cells across the internet.
+title: FDC — Distributed Heterogeneous Inference Engine
+description: Pool every machine you own into one inference engine. Run open-weight models on CPU, Apple Metal, NVIDIA CUDA, RAM, and NVMe—from one laptop to a self-hosted global mesh.
 template: splash
-hero:
-  tagline: Run AI models on the hardware you already have. Start on one computer and add more when you need them.
-  image:
-    html: |
-      <div class="fdc-topology" role="group" aria-label="Ways to run FDC">
-        <div><strong>One computer</strong><span>CPU, GPU, RAM, and SSD</span></div>
-        <div><strong>One cluster</strong><span>Workers on your local network</span></div>
-        <div><strong>Connected clusters</strong><span>A relay and gateway you can host</span></div>
-      </div>
-  actions:
-    - text: Start on one machine
-      link: /fdc-cli/getting-started/quickstart/
-      icon: right-arrow
-    - text: Choose a download
-      link: /fdc-cli/releases/downloads/
-      variant: minimal
+head:
+  - tag: title
+    content: FDC — Distributed Heterogeneous Inference Engine
 ---
 
-import { Aside, Card, CardGrid, Code, Steps } from '@astrojs/starlight/components';
+import LandingPage from '../../components/LandingPage.astro';
 
-Run this on macOS or Linux to install the FDC CLI and its integration plugins. The installer prints the install directory when it finishes.
-
-<Code lang="sh" title="Install the FDC CLI" code="curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh" />
-
-<Aside type="tip">
-  You can start with a CPU. GPU memory (VRAM) can speed things up when your hardware has it.
-</Aside>
-
-<CardGrid>
-  <Card title="Quickstart" icon="rocket">
-    [Run your first model](/fdc-cli/getting-started/quickstart/) and try it from Codex CLI or Claude Code.
-  </Card>
-  <Card title="Integrations" icon="puzzle">
-    [Connect your CLI, IDE, or SDK](/fdc-cli/integrations/) with settings that last for just that session.
-  </Card>
-  <Card title="Model adapters" icon="random">
-    [Use several adapters with one model](/fdc-cli/adapters-and-routing/mixture-of-loras/) to handle tasks such as writing tests or reviewing code.
-  </Card>
-  <Card title="Self-hosted relay" icon="external">
-    [Connect devices behind firewalls](/fdc-cli/networking-and-scale/self-hosted-relay/) through a relay you run.
-  </Card>
-  <Card title="Interactive simulator" icon="laptop">
-    [Explore the technical simulator](/fdc-cli/interactive-simulator/) to inspect layer splits, KV cache math, NVMe streaming, speculative verification, and failover fencing.
-  </Card>
-  <Card title="What’s new in v0.4.0" icon="star">
-    [See what you can try in this release](/fdc-cli/releases/whats-new/).
-  </Card>
-</CardGrid>
-
-## First inference request
-
-<Steps>
-
-1. [Start your host](/fdc-cli/getting-started/quickstart/#2-start-the-cell) so FDC can take requests and run a model on your computer.
-2. [Load a model from a GGUF file](/fdc-cli/models/deploying-models/) and wait for the workers to report that it’s ready.
-3. [Connect your coding tool](/fdc-cli/integrations/) and send it a prompt.
-
-</Steps>
+<LandingPage />

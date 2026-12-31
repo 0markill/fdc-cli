@@ -7,7 +7,7 @@ Run a relay in Kubernetes to help devices connect across firewalls, or run a gat
 
 Use the manifests from the distribution repository root. Select the Kubernetes namespace you want to use before running the commands, and create the configuration and Secrets in that same namespace.
 
-Both samples run without root privileges or a service-account token. They use a read-only root filesystem and drop all Linux capabilities. Because the manifests set `imagePullPolicy: Never`, preload the named image on each eligible node, or change the image and pull policy to use your registry.
+Both samples run without root privileges or a service-account token. They use a read-only root filesystem and drop all Linux capabilities. Because the manifests set `imagePullPolicy: Never`, preload the named image on each compatible node, or change the image and pull policy to pull from your registry.
 
 ## Deploy the relay
 
@@ -38,7 +38,7 @@ Both samples run without root privileges or a service-account token. They use a 
 ## Deploy the gateway
 
 1. Preload `localhost/fdc-gateway:0.1.0`. The sample starts three replicas behind one Service.
-2. Write `gateway.toml` and `directory.json` using the [gateway guide](/fdc-cli/networking-and-scale/federation-and-gateway/). Listen on `0.0.0.0:8443` and use an HTTPS `admin_url` whose hostname matches the certificate. Set `directory` to `/etc/fdc/directory.json`. Point the certificate and key paths to files under `/run/fdc`. Use a separate 32-byte binary file for each of the admin, ingress, and delegation keys. The directory needs a fresh entry for at least one healthy cluster, and the gateway needs an enabled route to report ready.
+2. Write `gateway.toml` and `directory.json` using the [gateway guide](/fdc-cli/networking-and-scale/federation-and-gateway/). Listen on `0.0.0.0:8443` and use an HTTPS `admin_url` whose hostname matches the certificate. Set `directory` to `/etc/fdc/directory.json`. Point the certificate and key paths to files under `/run/fdc`. Use a separate 32-byte binary file for each of `admin.key`, `ingress.key`, and `delegation.key`. The directory needs a fresh entry for at least one healthy cluster, and the gateway needs an enabled route to report ready.
 3. Create the ConfigMap and Secret. Match your TOML paths to the filenames you supply here.
 
    ```sh
@@ -59,5 +59,5 @@ Both samples run without root privileges or a service-account token. They use a 
    The Service maps port 443 to 8443. The HTTPS probes use `/healthz` to check that the gateway is running and `/readyz` to check that it can route. The directory tells the gateway which clusters can serve a request. The client uses the resulting route and its short-lived token to contact control.
 
 :::note[Connecting from outside Kubernetes]
-Both sample Services are cluster-internal. If peers connect from outside, expose the relay through a listener that preserves TLS and sends both sides of each connection to the same replica. For the gateway, use an ingress that works with your TLS and authentication settings.
+Both sample Services are cluster-internal. If peers connect from outside, expose the relay through a listener that preserves TLS and sends both sides of each connection to the same replica. For the gateway, use a Kubernetes `Ingress` that works with your TLS and authentication settings.
 :::

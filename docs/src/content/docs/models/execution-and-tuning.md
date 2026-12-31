@@ -13,9 +13,9 @@ FDC can use CPU, RAM, GPUs, and SSDs to run a model across one or more machines.
 
 ## Run a model that needs more memory
 
-**Stream weights from SSD.** When an eligible model is bigger than available RAM, workers can read some model weights from disk as needed. You still need memory for the data being read, the prompt and reply state, and the work the model is doing. A placement preview can report `Resident` when the model fits in memory, `SsdStreamed` when it can run from SSD, or `CannotFit` when the available resources are too small. When streaming, check SSD activity and how long the first load takes.
+**Stream weights from SSD.** When a compatible model is bigger than available RAM, workers can read some model weights from disk as needed. You still need memory for the data being read, the prompt and reply state, and the work the model is doing. A placement preview can report `Resident` when the model fits in memory, `SsdStreamed` when it can run from SSD, or `CannotFit` when the available resources are too small. When streaming, check SSD activity and how long the first load takes.
 
-**Load experts as needed.** Some models use different parts of the model for different tokens. On eligible mixture-of-experts models, FDC can load those parts as needed and reuse cached weights. Check how often workers have to read expert weights from storage.
+**Load experts as needed.** Some models use different parts of the model for different tokens. On compatible mixture-of-experts models, FDC can load those parts as needed and reuse cached weights. Check how often workers have to read expert weights from storage.
 
 ## Draft and verify replies
 

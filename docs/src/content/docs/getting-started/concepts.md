@@ -1,6 +1,6 @@
 ---
 title: Concepts
-description: Understand cells, workers, roles, admission and the network entry points.
+description: Understand clusters, workers, roles, admission and the network entry points.
 ---
 
 FDC runs models with the computers you give it. Here’s what each piece does, from a single computer to several connected clusters.
@@ -10,7 +10,7 @@ FDC runs models with the computers you give it. Here’s what each piece does, f
 - **Host.** A computer running FDC services. You can start a control service and a worker together on the same host.
 - **Worker.** The program that loads models and does the math. It reports what CPU, GPU, memory, and disk space it can use.
 - **Control service.** The program that tracks workers and models and decides where to send requests. It stores shared cluster records in etcd, a separate service.
-- **Cluster (cell).** A group of workers managed by control. When several cells connect, each deployment still belongs to its home cell.
+- **Cluster.** A group of workers managed by control. When several clusters connect, each deployment still belongs to its home cluster.
 - **Deployment.** A named version of a model you want to serve. A worker group is ready once it has prepared the model and can take requests.
 - **Adapter.** A small set of extra weights that gives a compatible base model a specialty, such as reviewing code. Workers prepare the specific adapters you want to use together.
 

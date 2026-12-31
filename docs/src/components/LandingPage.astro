@@ -1,0 +1,435 @@
+---
+// Bespoke developer-infrastructure landing page for FDC (v0.4.0).
+// Built to Modern Web Guidance standards: fluid clamp() type (<=2.5x ratio),
+// semantic <article> subgrid cards, accessible tablist + copy button,
+// reduced-motion opt-in pulse, and full light/dark + forced-colors support.
+---
+
+<div class="fdc-lp not-content">
+  <!-- HERO -->
+  <section class="fdc-hero" aria-labelledby="fdc-hero-title">
+    <div class="fdc-hero-copy">
+      <a class="fdc-release-pill" href="/fdc-cli/releases/whats-new/">
+        <span class="fdc-dot" aria-hidden="true"></span>
+        <span>v0.4.0 released</span>
+        <span class="fdc-pill-sep" aria-hidden="true">·</span>
+        <span>Apache-2.0 / MIT · Rust</span>
+        <span aria-hidden="true">→</span>
+      </a>
+
+      <h1 id="fdc-hero-title">Pool every machine you own into one inference engine.</h1>
+
+      <p class="fdc-hero-lead">
+        Run open-weight LLMs on a single laptop, pool spare desktops over your LAN, or link clusters across networks through a relay you control. GPU memory speeds things up—it never locks you out.
+      </p>
+
+      <div class="fdc-install-box" aria-label="Install FDC">
+        <div class="fdc-install-tabs" role="tablist" aria-label="Operating system">
+          <button type="button" role="tab" id="lp-tab-unix" aria-selected="true" tabindex="0" data-os="unix">macOS / Linux</button>
+          <button type="button" role="tab" id="lp-tab-win" aria-selected="false" tabindex="-1" data-os="win">Windows (PowerShell)</button>
+        </div>
+
+        <div role="tabpanel" id="lp-panel-unix" aria-labelledby="lp-tab-unix">
+          <div class="fdc-cmd-row">
+            <code id="lp-cmd-unix">curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh</code>
+            <button type="button" class="fdc-copy-btn" data-copy="lp-cmd-unix" aria-label="Copy macOS and Linux install command">Copy</button>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="lp-panel-win" aria-labelledby="lp-tab-win" hidden="until-found">
+          <div class="fdc-cmd-row">
+            <code id="lp-cmd-win">irm https://raw.githubusercontent.com/0markill/fdc-cli/main/install.ps1 | iex</code>
+            <button type="button" class="fdc-copy-btn" data-copy="lp-cmd-win" aria-label="Copy Windows install command">Copy</button>
+          </div>
+        </div>
+        <p id="lp-copy-status" class="fdc-sr-only" aria-live="polite" aria-atomic="true"></p>
+      </div>
+
+      <div class="fdc-hero-actions">
+        <a class="fdc-btn-primary" href="/fdc-cli/getting-started/quickstart/">Start in 5 minutes</a>
+        <a class="fdc-btn-secondary" href="/fdc-cli/interactive-simulator/">Open live simulator</a>
+      </div>
+    </div>
+
+    <figure class="fdc-blueprint" aria-label="Interactive heterogeneous network topology preview">
+      <div class="fdc-bp-head">
+        <span class="fdc-bp-label">Network topology</span>
+        <div class="fdc-scale-group" role="group" aria-label="Deployment scale">
+          <button type="button" class="fdc-scale-btn" data-scale="local" aria-pressed="false">1 Machine</button>
+          <button type="button" class="fdc-scale-btn" data-scale="lan" aria-pressed="true">LAN Pool</button>
+          <button type="button" class="fdc-scale-btn" data-scale="mesh" aria-pressed="false">Global Mesh</button>
+        </div>
+      </div>
+
+      <div class="fdc-bp-canvas">
+        <div class="fdc-bp-row fdc-bp-top">
+          <div class="fdc-bp-node is-client">
+            <span class="fdc-node-k">Client</span>
+            <strong>Codex / Claude Code</strong>
+            <small id="bp-client-sub">Session bridge · HTTPS</small>
+          </div>
+          <div class="fdc-bp-node is-control">
+            <span class="fdc-node-k">Control</span>
+            <strong id="bp-ctrl-name">Admission &amp; placement</strong>
+            <small id="bp-ctrl-sub">0 RPCs on token loop</small>
+          </div>
+        </div>
+
+        <div class="fdc-bp-divider">
+          <span id="bp-link-label" class="fdc-link-badge">Direct mTLS QUIC · Peer-to-peer tensors</span>
+        </div>
+
+        <div id="bp-workers" class="fdc-bp-workers" data-scale="lan">
+          <div class="fdc-bp-node is-worker" data-worker="w1">
+            <div class="fdc-worker-top">
+              <strong id="bp-w1-name">Workstation GPU</strong>
+              <span class="fdc-layer-pill" id="bp-w1-layers">L0–L31</span>
+            </div>
+            <small id="bp-w1-spec">CUDA 24 GB + 32 GB RAM</small>
+            <div class="fdc-mini-bar" aria-hidden="true"><span class="b-w is-70"></span><span class="b-kv is-18"></span></div>
+          </div>
+
+          <div class="fdc-bp-node is-worker" data-worker="w2">
+            <div class="fdc-worker-top">
+              <strong id="bp-w2-name">Apple Silicon</strong>
+              <span class="fdc-layer-pill" id="bp-w2-layers">L32–L56</span>
+            </div>
+            <small id="bp-w2-spec">Metal 32 GB Unified</small>
+            <div class="fdc-mini-bar" aria-hidden="true"><span class="b-w is-56"></span><span class="b-kv is-22"></span></div>
+          </div>
+
+          <div class="fdc-bp-node is-worker" data-worker="w3">
+            <div class="fdc-worker-top">
+              <strong id="bp-w3-name">CPU + NVMe Server</strong>
+              <span class="fdc-layer-pill" id="bp-w3-layers">L57–L79</span>
+            </div>
+            <small id="bp-w3-spec">64 GB RAM · NVMe ring</small>
+            <div class="fdc-mini-bar" aria-hidden="true"><span class="b-w is-48"></span><span class="b-kv is-14"></span></div>
+          </div>
+        </div>
+        <div class="fdc-bp-legend" aria-hidden="true">
+          <span><i class="lg-w"></i>Model weights</span>
+          <span><i class="lg-kv"></i>KV cache</span>
+        </div>
+      </div>
+
+      <figcaption class="fdc-bp-foot">
+        <span id="bp-caption">70B Q4 split across mixed hardware—control admits once, workers stream layers peer-to-peer.</span>
+        <a href="/fdc-cli/interactive-simulator/">Simulate live →</a>
+      </figcaption>
+    </figure>
+  </section>
+
+  <!-- PROOF-OF-POWER METRICS -->
+  <section class="fdc-metrics" aria-label="Core architecture metrics">
+    <dl class="fdc-metric-grid">
+      <div class="fdc-metric">
+        <dt>Hot-path control RPCs</dt>
+        <dd>0</dd>
+        <p>Workers exchange tensors and KV pages directly after admission.</p>
+      </div>
+      <div class="fdc-metric">
+        <dt>Hardware backends</dt>
+        <dd>Any</dd>
+        <p>CUDA, Apple Metal, AVX-512 CPU, unified RAM, and bounded NVMe streaming.</p>
+      </div>
+      <div class="fdc-metric">
+        <dt>Ready integrations</dt>
+        <dd>8</dd>
+        <p>Drop-in plugin wiring for coding tools, IDEs, MCP, and official SDKs.</p>
+      </div>
+      <div class="fdc-metric">
+        <dt>Vendor lock-in</dt>
+        <dd>0%</dd>
+        <p>Self-hostable relay, gateway, mirror, and Ed25519-signed CLI updates.</p>
+      </div>
+    </dl>
+  </section>
+
+  <!-- WORKS WHERE YOU ALREADY CODE -->
+  <section class="fdc-section fdc-integrations-band" aria-labelledby="fdc-int-title">
+    <div class="fdc-split">
+      <div class="fdc-split-copy">
+        <p class="fdc-eyebrow">Zero-friction integrations</p>
+        <h2 id="fdc-int-title">Works right inside the tools you already use.</h2>
+        <p class="fdc-body">
+          FDC launches coding agents with session-only settings so your existing API configs stay untouched. Opt in to saved profiles whenever you want—and roll them back with one command.
+        </p>
+
+        <ul class="fdc-int-grid" aria-label="Supported integrations">
+          <li><a href="/fdc-cli/integrations/codex/"><strong>Codex CLI</strong><span>Responses API</span></a></li>
+          <li><a href="/fdc-cli/integrations/claude-code/"><strong>Claude Code</strong><span>Messages API</span></a></li>
+          <li><a href="/fdc-cli/integrations/opencode/"><strong>OpenCode</strong><span>Chat API</span></a></li>
+          <li><a href="/fdc-cli/integrations/deepseek-cli/"><strong>DeepSeek TUI</strong><span>Chat API</span></a></li>
+          <li><a href="/fdc-cli/integrations/antigravity/"><strong>Antigravity</strong><span>MCP stdio</span></a></li>
+          <li><a href="/fdc-cli/integrations/mcp-stdio/"><strong>MCP stdio</strong><span>Tool server</span></a></li>
+          <li><a href="/fdc-cli/integrations/openai-sdk/"><strong>OpenAI SDK</strong><span>Responses API</span></a></li>
+          <li><a href="/fdc-cli/integrations/anthropic-sdk/"><strong>Anthropic SDK</strong><span>Messages API</span></a></li>
+        </ul>
+
+        <p class="fdc-inline-note">
+          Need another tool? <a href="/fdc-cli/integrations/custom-plugins/">Write a plugin manifest</a>—categories are discovered dynamically, never hardcoded.
+        </p>
+      </div>
+
+      <div class="fdc-terminal" aria-label="Example terminal session">
+        <div class="fdc-term-bar" aria-hidden="true">
+          <span></span><span></span><span></span>
+          <small>fdc · local session</small>
+        </div>
+        <pre><code><span class="t-p">$</span> fdc integrations detect
+<span class="t-o">harness  codex        Codex CLI</span>
+<span class="t-o">harness  claude-code  Claude Code</span>
+<span class="t-o">ide      antigravity  Antigravity</span>
+
+<span class="t-p">$</span> fdc status
+<span class="t-o">Context local · 3 workers connected</span>
+<span class="t-g">Model qwen3-32b · 2 ready groups</span>
+
+<span class="t-p">$</span> fdc run codex -- codex --model qwen3-32b
+<span class="t-o">Session bridge active on 127.0.0.1</span>
+<span class="t-g">Your existing OpenAI config stays untouched.</span>
+
+<span class="t-p">$</span> fdc doctor --live --integration codex --model qwen3-32b
+<span class="t-g">Streaming tool call received</span></code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURE GRID (Modern Web Guidance semantic <article> subgrid cards) -->
+  <section class="fdc-section" aria-labelledby="fdc-feat-title">
+    <header class="fdc-sec-head">
+      <p class="fdc-eyebrow">Built for real distributed inference</p>
+      <h2 id="fdc-feat-title">From spare RAM to multi-region clusters without rewriting your stack.</h2>
+    </header>
+
+    <div class="fdc-feat-grid">
+      <article class="fdc-card fdc-card-wide">
+        <span class="fdc-card-tag">Compute &amp; Storage</span>
+        <h3><a class="card-link" href="/fdc-cli/networking-and-scale/hosts-and-hardware/">Heterogeneous pooling &amp; NVMe streaming</a></h3>
+        <p>
+          Combine NVIDIA CUDA, Apple Metal unified memory, and CPU servers in one cluster. When a model outgrows RAM, compatible workers stream overflow layers from local NVMe instead of crashing out of memory.
+        </p>
+        <footer>
+          <span class="fdc-card-meta">CPU · Metal · CUDA · NVMe ring</span>
+          <a class="fdc-card-more" href="/fdc-cli/models/execution-and-tuning/">Execution tuning →</a>
+        </footer>
+      </article>
+
+      <article class="fdc-card">
+        <span class="fdc-card-tag">Data Plane</span>
+        <h3><a class="card-link" href="/fdc-cli/reference/architecture-and-internals/">Direct encrypted peer links</a></h3>
+        <p>
+          Control handles placement and authorization once. Activations and KV pages flow straight between workers over mTLS—never bottlenecked through a central proxy.
+        </p>
+        <footer>
+          <span class="fdc-card-meta">mTLS QUIC · TCP mux</span>
+          <a class="fdc-card-more" href="/fdc-cli/reference/architecture-and-internals/">Architecture →</a>
+        </footer>
+      </article>
+
+      <article class="fdc-card">
+        <span class="fdc-card-tag">Adapters</span>
+        <h3><a class="card-link" href="/fdc-cli/adapters-and-routing/mixture-of-loras/">Mixture-of-LoRAs &amp; aLoRA reuse</a></h3>
+        <p>
+          Serve specialist adapters on one shared base model, keep warm copies on disk, and opt in to aLoRA to reuse cached prompt context across adapter switches.
+        </p>
+        <footer>
+          <span class="fdc-card-meta">Hot · Warm · On-demand</span>
+          <a class="fdc-card-more" href="/fdc-cli/adapters-and-routing/elastic-residency-and-alora/">Learn more →</a>
+        </footer>
+      </article>
+
+      <article class="fdc-card fdc-card-wide">
+        <span class="fdc-card-tag">Networking</span>
+        <h3><a class="card-link" href="/fdc-cli/networking-and-scale/self-hosted-relay/">Self-hosted relay &amp; gateway</a></h3>
+        <p>
+          Run direct on a trusted LAN by default. Add a relay you own when devices sit behind firewalls, and front multiple clusters with one HTTPS gateway.
+        </p>
+        <footer>
+          <span class="fdc-card-meta">Kubernetes manifests included</span>
+          <a class="fdc-card-more" href="/fdc-cli/networking-and-scale/federation-and-gateway/">Gateway guide →</a>
+        </footer>
+      </article>
+
+      <article class="fdc-card">
+        <span class="fdc-card-tag">Offline Tooling</span>
+        <h3><a class="card-link" href="/fdc-cli/adapters-and-routing/adapter-toolkit/">Adapter Toolkit</a></h3>
+        <p>
+          Convert Hugging Face LoRA/aLoRA checkpoints to GGUF, shrink or extract fine-tunes, merge compatible adapters, and evaluate transfers before serving.
+        </p>
+        <footer>
+          <span class="fdc-card-meta">Optional Python component</span>
+          <a class="fdc-card-more" href="/fdc-cli/adapters-and-routing/adapter-toolkit/">Toolkit guide →</a>
+        </footer>
+      </article>
+
+      <article class="fdc-card">
+        <span class="fdc-card-tag">Security &amp; Ops</span>
+        <h3><a class="card-link" href="/fdc-cli/workloads-and-security/security-and-auth/">Zero-content logging &amp; signed updates</a></h3>
+        <p>
+          Prompts and model outputs stay out of logs by default. Credentials live in your OS keychain, and <code>fdc update</code> verifies Ed25519 signatures before swapping binaries.
+        </p>
+        <footer>
+          <span class="fdc-card-meta">Atomic rollback · Offline mirrors</span>
+          <a class="fdc-card-more" href="/fdc-cli/releases/downloads/">Downloads →</a>
+        </footer>
+      </article>
+    </div>
+  </section>
+
+  <!-- SCALE ON YOUR TERMS -->
+  <section class="fdc-section" aria-labelledby="fdc-scale-title">
+    <header class="fdc-sec-head">
+      <p class="fdc-eyebrow">Scale on your terms</p>
+      <h2 id="fdc-scale-title">Start on the laptop in front of you. Grow without changing your workflow.</h2>
+    </header>
+
+    <ol class="fdc-steps">
+      <li class="fdc-step">
+        <span class="fdc-step-num">01</span>
+        <h3>One machine</h3>
+        <p>Install the CLI and host package, drop in a GGUF file, and launch Codex CLI or Claude Code with zero permanent config edits.</p>
+        <a href="/fdc-cli/getting-started/quickstart/">Follow quickstart →</a>
+      </li>
+      <li class="fdc-step">
+        <span class="fdc-step-num">02</span>
+        <h3>Local network pool</h3>
+        <p>Add spare desktops, Apple Silicon laptops, or CPU boxes over your LAN so larger models split cleanly across combined memory.</p>
+        <a href="/fdc-cli/networking-and-scale/networks-and-join-keys/">Connect devices →</a>
+      </li>
+      <li class="fdc-step">
+        <span class="fdc-step-num">03</span>
+        <h3>Self-hosted fleet</h3>
+        <p>Bridge remote offices or home rigs through your own relay, serve clusters behind one HTTPS gateway, and monitor via OpenTelemetry.</p>
+        <a href="/fdc-cli/deployment/kubernetes/">Deploy at scale →</a>
+      </li>
+    </ol>
+  </section>
+
+  <!-- FINAL CTA BAND -->
+  <section class="fdc-cta-band" aria-labelledby="fdc-cta-title">
+    <div>
+      <h2 id="fdc-cta-title">Ready to run your first distributed session?</h2>
+      <p>Inspect the full architecture in the live simulator or grab the v0.4.0 release for your platform.</p>
+    </div>
+    <div class="fdc-hero-actions">
+      <a class="fdc-btn-primary" href="/fdc-cli/getting-started/quickstart/">Read the quickstart</a>
+      <a class="fdc-btn-secondary" href="/fdc-cli/interactive-simulator/">Open simulator</a>
+      <a class="fdc-btn-secondary" href="https://github.com/0markill/fdc-cli/releases/tag/v0.4.0">v0.4.0 releases</a>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Accessible OS install tabs (arrow keys + hidden="until-found" + beforematch)
+  const lpTabs = [...document.querySelectorAll('.fdc-install-tabs [role="tab"]')];
+  const lpPanels = lpTabs.map((t) => document.getElementById(t.dataset.os === 'unix' ? 'lp-panel-unix' : 'lp-panel-win'));
+
+  function selectInstallTab(active, focus = false) {
+    lpTabs.forEach((t, i) => {
+      const on = t === active;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (lpPanels[i]) lpPanels[i].hidden = on ? false : 'until-found';
+    });
+    if (focus) active.focus();
+  }
+
+  lpTabs.forEach((tab, idx) => {
+    tab.addEventListener('click', () => selectInstallTab(tab));
+    tab.addEventListener('keydown', (e) => {
+      let next = idx;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') next = (idx + 1) % lpTabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = lpTabs.length - 1;
+      else return;
+      e.preventDefault();
+      selectInstallTab(lpTabs[next], true);
+    });
+  });
+
+  lpPanels.forEach((panel, idx) => {
+    panel?.addEventListener('beforematch', () => selectInstallTab(lpTabs[idx]));
+  });
+
+  // Copy button with polite live-region announcement
+  const copyStatus = document.getElementById('lp-copy-status');
+  for (const btn of document.querySelectorAll('.fdc-copy-btn')) {
+    btn.addEventListener('click', async () => {
+      const code = document.getElementById(btn.dataset.copy)?.textContent?.trim() || '';
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied';
+        if (copyStatus) copyStatus.textContent = 'Install command copied to clipboard.';
+      } catch {
+        btn.textContent = 'Select text';
+        if (copyStatus) copyStatus.textContent = 'Clipboard unavailable. Copy the command manually.';
+      }
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+    });
+  }
+
+  // Interactive network topology scale switcher
+  const scales = {
+    local: {
+      clientSub: 'Localhost loopback',
+      ctrlName: 'Local control',
+      ctrlSub: 'Same machine · 0 hop overhead',
+      linkLabel: 'In-host memory + bounded NVMe ring',
+      caption: 'Runs entirely on one machine—stream overflow layers from SSD whenever RAM fills.',
+      w1: ['Local machine', 'L0–L79', 'GPU, Metal, or CPU · NVMe ring'],
+      show: ['w1'],
+    },
+    lan: {
+      clientSub: 'Session bridge · HTTPS',
+      ctrlName: 'Admission & placement',
+      ctrlSub: '0 RPCs on token loop',
+      linkLabel: 'Direct mTLS QUIC · Peer-to-peer tensors',
+      caption: '70B Q4 split across mixed hardware—control admits once, workers stream layers peer-to-peer.',
+      w1: ['Workstation GPU', 'L0–L31', 'CUDA 24 GB + 32 GB RAM'],
+      w2: ['Apple Silicon', 'L32–L56', 'Metal 32 GB Unified'],
+      w3: ['CPU + NVMe Server', 'L57–L79', '64 GB RAM · NVMe ring'],
+      show: ['w1', 'w2', 'w3'],
+    },
+    mesh: {
+      clientSub: 'Federated HTTPS gateway',
+      ctrlName: 'Home cluster authority',
+      ctrlSub: 'Short-lived request tokens',
+      linkLabel: 'Self-hosted relay (mTLS end-to-end)',
+      caption: 'Home, office, and cloud clusters linked through a relay you run—clear ownership prevents split-brain.',
+      w1: ['Home CUDA Rig', 'L0–L27', 'Behind home NAT · outbound dial'],
+      w2: ['Roaming Laptop', 'L28–L53', 'Apple Silicon Metal'],
+      w3: ['Cloud Worker', 'L54–L79', 'Linux CPU/GPU node'],
+      show: ['w1', 'w2', 'w3'],
+    },
+  };
+
+  const scaleBtns = [...document.querySelectorAll('.fdc-scale-btn')];
+  const workersGrid = document.getElementById('bp-workers');
+  for (const btn of scaleBtns) {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.scale;
+      const cfg = scales[key];
+      if (!cfg) return;
+      scaleBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      if (workersGrid) workersGrid.dataset.scale = key;
+      document.getElementById('bp-client-sub').textContent = cfg.clientSub;
+      document.getElementById('bp-ctrl-name').textContent = cfg.ctrlName;
+      document.getElementById('bp-ctrl-sub').textContent = cfg.ctrlSub;
+      document.getElementById('bp-link-label').textContent = cfg.linkLabel;
+      document.getElementById('bp-caption').textContent = cfg.caption;
+      for (const id of ['w1', 'w2', 'w3']) {
+        const card = workersGrid?.querySelector(`[data-worker="${id}"]`);
+        const visible = cfg.show.includes(id);
+        if (card) card.hidden = !visible;
+        if (visible && cfg[id]) {
+          document.getElementById(`bp-${id}-name`).textContent = cfg[id][0];
+          document.getElementById(`bp-${id}-layers`).textContent = cfg[id][1];
+          document.getElementById(`bp-${id}-spec`).textContent = cfg[id][2];
+        }
+      }
+    });
+  }
+</script>

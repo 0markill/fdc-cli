@@ -9,7 +9,7 @@ FDC v0.4.0 brings model setup, client sessions, and updates together in one CLI.
 
 You can set up a host, deploy a model under a name you choose, and launch your client from `fdc`. The release includes eight integrations across coding tools such as Codex CLI and Claude Code, Antigravity, MCP over standard input and output, and the OpenAI and Anthropic Python SDKs. For a supported client, FDC can set up the connection just for that session. [Explore integrations](/fdc-cli/integrations/)
 
-Start on a CPU or use Apple Metal or NVIDIA CUDA when available. FDC uses what your workers report about their hardware and available space to decide where a model can run. Compatible models and workers can read weights from an SSD as needed. GPU memory (VRAM) can improve speed. [See what your hardware can contribute](/fdc-cli/networking-and-scale/hosts-and-hardware/)
+Start on a CPU or use Apple Metal or NVIDIA CUDA when available. FDC uses what your workers report about their hardware and available space to decide where a model can run. Compatible models and workers can read weights from an SSD as needed. GPU memory (VRAM) can improve speed. [See what your hardware can run](/fdc-cli/networking-and-scale/hosts-and-hardware/)
 
 ## Connect your devices
 
