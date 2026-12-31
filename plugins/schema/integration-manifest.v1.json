@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FDC integration manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "id", "display_name", "category", "protocol",
+    "detection", "env_injection", "config_transform", "rollback_fields", "live_probe_fixture"
+  ],
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "not": { "pattern": "[\\r\\n]" } },
+    "session": { "type": "string", "const": "session_token" },
+    "origin": { "type": "string", "const": "loopback_origin" },
+    "v1": { "type": "string", "const": "loopback_v1" }
+  },
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "id": { "$ref": "#/$defs/slug" },
+    "display_name": {
+      "type": "string",
+      "not": { "pattern": "^\\s*$|[;|&$<>\\u0000-\\u001f\\u007f\u0060]" }
+    },
+    "category": { "$ref": "#/$defs/slug" },
+    "protocol": {
+      "type": "string",
+      "enum": ["openai_responses", "openai_chat", "anthropic_messages", "mcp_stdio"]
+    },
+    "pinned_cli_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", "not": { "pattern": "[\\r\\n]" }
+    },
+    "detection": {
+      "description": "Passive lookup only. Never run a discovered executable during discovery.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "binary": { "$ref": "#/$defs/slug" },
+        "module": { "$ref": "#/$defs/slug" },
+        "mode": { "type": "string", "const": "explicit" }
+      }
+    },
+    "env_injection": {
+      "description": "Child process only. The launcher resolves these sources for each session.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "OPENAI_BASE_URL": { "$ref": "#/$defs/v1" },
+        "OPENAI_API_KEY": { "$ref": "#/$defs/session" },
+        "ANTHROPIC_BASE_URL": { "$ref": "#/$defs/origin" },
+        "ANTHROPIC_API_KEY": { "$ref": "#/$defs/session" },
+        "FDC_BASE_URL": { "$ref": "#/$defs/v1" },
+        "FDC_API_KEY": { "$ref": "#/$defs/session" }
+      }
+    },
+    "config_transform": {
+      "description": "Only built-in transforms. Persistent edits require explicit opt-in and never persist session credentials.",
+      "type": "object",
+      "enum": [
+        { "kind": "session_only" },
+        { "kind": "session_only", "provider": "openai" },
+        {
+          "kind": "codex_profile",
+          "path": "~/.codex/config.toml",
+          "provider": "fdc",
+          "wire_api": "responses"
+        },
+        { "kind": "claude_settings", "path": "~/.claude/settings.json" },
+        {
+          "kind": "opencode_provider",
+          "path": "~/.config/opencode/opencode.json",
+          "provider": "fdc",
+          "package": "@opencode/ai/providers/openai-compatible",
+          "model_sync": "client_catalog"
+        },
+        { "kind": "mcp_server", "path": "~/.gemini/config/mcp_config.json" }
+      ]
+    },
+    "rollback_fields": {
+      "description": "Dotted paths of managed fields to compare before restoring.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(\\.[a-zA-Z_][a-zA-Z0-9_-]*)*$", "not": { "pattern": "[\\r\\n]" } }
+    },
+    "live_probe_fixture": {
+      "description": "A fixture basename or the built-in MCP stdio initialize handshake.",
+      "type": "string",
+      "pattern": "^(mcp-initialize|[a-z][a-z0-9-]*\\.json)$", "not": { "pattern": "[\\r\\n]" }
+    }
+  },
+  "if": { "properties": { "id": { "const": "deepseek-cli" } } },
+  "then": { "required": ["pinned_cli_version"] }
+}

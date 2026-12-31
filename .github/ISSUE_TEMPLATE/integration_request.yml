@@ -1,0 +1,29 @@
+name: Integration request
+description: Request support for another CLI, SDK, editor, or MCP client
+title: "[Integration] "
+body:
+  - type: input
+    id: client
+    attributes:
+      label: Client name, version, and project URL
+    validations:
+      required: true
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: Client protocol
+      options:
+        - openai_responses
+        - openai_chat
+        - anthropic_messages
+        - mcp_stdio
+        - Other or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Configuration and use case
+      description: Describe how to configure the endpoint and authentication. Link to client documentation and remove real credentials.
+    validations:
+      required: true

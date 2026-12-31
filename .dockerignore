@@ -1,0 +1,10 @@
+**
+!docs/
+!docs/**
+docs/node_modules/
+docs/dist/
+docs/.astro/
+!deploy/
+!deploy/docs-container/
+!deploy/docs-container/Dockerfile
+!deploy/docs-container/Caddyfile

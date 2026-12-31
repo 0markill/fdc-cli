@@ -1,0 +1,27 @@
+schema_version = 1
+id = "codex"
+display_name = "Codex CLI"
+category = "harness"
+protocol = "openai_responses"
+live_probe_fixture = "codex-responses-turn.json"
+rollback_fields = [
+  "profiles.fdc.model_provider",
+  "profiles.fdc.model",
+  "model_providers.fdc.name",
+  "model_providers.fdc.base_url",
+  "model_providers.fdc.env_key",
+  "model_providers.fdc.wire_api",
+]
+
+[detection]
+binary = "codex"
+
+[env_injection]
+OPENAI_BASE_URL = "loopback_v1"
+OPENAI_API_KEY = "session_token"
+
+[config_transform]
+kind = "codex_profile"
+path = "~/.codex/config.toml"
+provider = "fdc"
+wire_api = "responses"

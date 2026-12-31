@@ -1,0 +1,94 @@
+:root {
+  --sl-font: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --sl-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --sl-color-accent-low: #123049;
+  --sl-color-accent: #468ac8;
+  --sl-color-accent-high: #a5dcff;
+  --sl-color-white: #f0f6fc;
+  --sl-color-gray-1: #d9e3ec;
+  --sl-color-gray-2: #b4c3d1;
+  --sl-color-gray-3: #8397a9;
+  --sl-color-gray-4: #50677a;
+  --sl-color-gray-5: #2b3c4b;
+  --sl-color-gray-6: #1a2835;
+  --sl-color-black: #101a24;
+  --sl-content-width: 51rem;
+  --fdc-panel: #142331;
+  --fdc-node: #1c3446;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d9ecfa;
+  --sl-color-accent: #226895;
+  --sl-color-accent-high: #124167;
+  --sl-color-white: #12283a;
+  --sl-color-gray-1: #213a4e;
+  --sl-color-gray-2: #364e60;
+  --sl-color-gray-3: #526a7c;
+  --sl-color-gray-4: #718798;
+  --sl-color-gray-5: #c4d3df;
+  --sl-color-gray-6: #eaf2f7;
+  --sl-color-gray-7: #f1f6fa;
+  --sl-color-black: #fbfdff;
+  --fdc-panel: #edf5fb;
+  --fdc-node: #deedf8;
+}
+
+.hero h1 {
+  max-inline-size: 17ch;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.sl-markdown-content .card {
+  border-radius: 0.55rem;
+  background: var(--fdc-panel);
+}
+
+.sl-markdown-content .card .title a {
+  color: var(--sl-color-white);
+  text-underline-offset: 0.18em;
+}
+
+.hero > .hero-html:has(.fdc-topology) {
+  order: 2;
+  inline-size: min(100%, 24rem);
+  margin: 0 auto;
+}
+
+.fdc-topology {
+  display: grid;
+  inline-size: 100%;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.55rem;
+  background: var(--sl-color-gray-5);
+}
+
+.fdc-topology > div {
+  margin: 0;
+  padding: 1.15rem 1.25rem;
+  background: var(--fdc-panel);
+}
+
+.fdc-topology > div:nth-child(2) {
+  background: var(--fdc-node);
+}
+
+.fdc-topology strong,
+.fdc-topology span {
+  display: block;
+}
+
+.fdc-topology span {
+  color: var(--sl-color-gray-2);
+  font-size: 0.875rem;
+  margin-top: 0.3rem;
+}
+
+@media (min-width: 50rem) {
+  .hero:has(.fdc-topology) {
+    padding-block: clamp(2.5rem, 7vw, 6rem);
+  }
+}

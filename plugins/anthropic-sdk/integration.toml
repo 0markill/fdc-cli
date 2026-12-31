@@ -1,0 +1,17 @@
+schema_version = 1
+id = "anthropic-sdk"
+display_name = "Anthropic SDK"
+category = "sdk"
+protocol = "anthropic_messages"
+live_probe_fixture = "claude-messages-tool-turn.json"
+rollback_fields = []
+
+[detection]
+module = "anthropic"
+
+[env_injection]
+ANTHROPIC_BASE_URL = "loopback_origin"
+ANTHROPIC_API_KEY = "session_token"
+
+[config_transform]
+kind = "session_only"

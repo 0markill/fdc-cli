@@ -1,0 +1,13 @@
+---
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+import InstallationTabs from './InstallationTabs.astro';
+import IntegrationTabs from './IntegrationTabs.astro';
+
+const { id } = Astro.locals.starlightRoute;
+---
+
+<Default>
+  {id === 'getting-started/installation' && <InstallationTabs />}
+  {id === 'integrations' && <IntegrationTabs />}
+  <slot />
+</Default>

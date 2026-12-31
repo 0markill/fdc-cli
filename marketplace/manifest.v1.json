@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "catalog_id": "fdc-official-marketplace",
+  "rollback_epoch": 1,
+  "signature_scheme": "ed25519",
+  "core_distribution": {
+    "id": "fdc-core-cli",
+    "binaries": ["fdc"],
+    "includes_plugin_manifests_dir": "plugins",
+    "forbids_runtime_dependencies": ["torch", "libllama", "libggml", "fdc-relay", "fdc-gateway"],
+    "default_relay_mode": "off",
+    "default_host_resource_limits": "uncapped"
+  },
+  "optional_components": [
+    {
+      "id": "fdc-gateway",
+      "kind": "rust-non-worker",
+      "binary": "fdc-gateway",
+      "oci_target": "fdc-gateway",
+      "self_hostable": true
+    },
+    {
+      "id": "fdc-relay",
+      "kind": "rust-non-worker",
+      "binary": "fdc-relay",
+      "oci_target": "fdc-relay",
+      "self_hostable": true
+    },
+    {
+      "id": "fdc-adapter-tools",
+      "kind": "python-optional",
+      "project_dir": "tools/fdc-adapter-tools",
+      "oci_target": "fdc-adapter-tools",
+      "self_hostable": true
+    }
+  ],
+  "marketplace_channels": [
+    {
+      "channel": "claude-code",
+      "plugin_id": "claude-code",
+      "manifest_path": "plugins/claude-code/integration.toml",
+      "install_mode": "plugin-marketplace",
+      "default_config_mode": "session_only"
+    },
+    {
+      "channel": "codex",
+      "plugin_id": "codex",
+      "manifest_path": "plugins/codex/integration.toml",
+      "install_mode": "plugin-marketplace",
+      "default_config_mode": "session_only"
+    },
+    {
+      "channel": "antigravity",
+      "plugin_id": "antigravity",
+      "manifest_path": "plugins/antigravity/integration.toml",
+      "install_mode": "plugin-marketplace",
+      "default_config_mode": "session_only"
+    },
+    {
+      "channel": "mcp-directory",
+      "plugin_id": "mcp-stdio",
+      "manifest_path": "plugins/mcp-stdio/integration.toml",
+      "install_mode": "mcp-registry",
+      "default_config_mode": "session_only"
+    }
+  ],
+  "discovered_plugin_manifests": [
+    "plugins/anthropic-sdk/integration.toml",
+    "plugins/antigravity/integration.toml",
+    "plugins/claude-code/integration.toml",
+    "plugins/codex/integration.toml",
+    "plugins/deepseek-cli/integration.toml",
+    "plugins/mcp-stdio/integration.toml",
+    "plugins/openai-sdk/integration.toml",
+    "plugins/opencode/integration.toml"
+  ]
+}

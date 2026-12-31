@@ -1,0 +1,18 @@
+name: Feature request
+description: Propose an improvement to FDC, its distribution, or its docs
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe your use case and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the outcome you would like and any platform constraints.
+    validations:
+      required: true

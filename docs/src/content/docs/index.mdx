@@ -1,0 +1,56 @@
+---
+title: Distributed Heterogeneous Inference Engine
+description: Run inference on one machine, pool workers on a LAN, or connect cells across the internet.
+template: splash
+hero:
+  tagline: 1 machine to internet scale
+  image:
+    html: |
+      <div class="fdc-topology" role="group" aria-label="FDC deployment scales">
+        <div><strong>One machine</strong><span>CPU, GPU, RAM and SSD</span></div>
+        <div><strong>One cell</strong><span>Workers on a trusted LAN</span></div>
+        <div><strong>Connected cells</strong><span>Self-hosted relay and federated gateway</span></div>
+      </div>
+  actions:
+    - text: Start on one machine
+      link: /fdc-cli/getting-started/quickstart/
+      icon: right-arrow
+    - text: Choose a download
+      link: /fdc-cli/releases/downloads/
+      variant: minimal
+---
+
+import { Card, CardGrid, Code, Steps } from '@astrojs/starlight/components';
+
+<Code lang="sh" title="Install FDC on macOS or Linux" code="curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh" />
+
+<CardGrid>
+  <Card title="Quickstart" icon="rocket">
+    [Deploy a local model](/fdc-cli/getting-started/quickstart/) and run an inference client through FDC.
+  </Card>
+  <Card title="Integrations" icon="puzzle">
+    [Connect your CLI, IDE or SDK](/fdc-cli/integrations/) through a session-scoped adapter.
+  </Card>
+  <Card title="Mixture-of-LoRAs" icon="random">
+    [Activate adapter sets and inspect routing](/fdc-cli/adapters-and-routing/mixture-of-loras/) before serving requests.
+  </Card>
+  <Card title="Self-hosted relay" icon="external">
+    [Connect across network boundaries](/fdc-cli/networking-and-scale/self-hosted-relay/) with a relay you operate.
+  </Card>
+  <Card title="Interactive simulator" icon="laptop">
+    [Explore heterogeneous pooling, SSD streaming, Mixture-of-LoRAs, and relay routing](/fdc-cli/interactive-simulator/) live in your browser.
+  </Card>
+  <Card title="v0.4.0 releases" icon="star">
+    [Read the release highlights](/fdc-cli/releases/whats-new/) and check qualification status.
+  </Card>
+</CardGrid>
+
+## First inference request
+
+<Steps>
+
+1. [Start a managed host](/fdc-cli/getting-started/quickstart/#2-start-the-cell) with a local control and worker.
+2. [Deploy a GGUF](/fdc-cli/models/deploying-models/) and wait for a ready group.
+3. [Launch a client session](/fdc-cli/integrations/) against the deployed model.
+
+</Steps>

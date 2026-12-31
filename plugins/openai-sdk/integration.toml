@@ -1,0 +1,17 @@
+schema_version = 1
+id = "openai-sdk"
+display_name = "OpenAI SDK"
+category = "sdk"
+protocol = "openai_responses"
+live_probe_fixture = "codex-responses-turn.json"
+rollback_fields = []
+
+[detection]
+module = "openai"
+
+[env_injection]
+OPENAI_BASE_URL = "loopback_v1"
+OPENAI_API_KEY = "session_token"
+
+[config_transform]
+kind = "session_only"

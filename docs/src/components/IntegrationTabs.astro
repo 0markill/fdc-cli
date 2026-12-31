@@ -1,0 +1,15 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+---
+
+<Tabs syncKey="integration-config">
+  <TabItem label="Session only">
+    <p>Preview the integration and launch it with a child-only environment. The default HTTP launch chooses an available loopback port.</p>
+    <Code lang="sh" code={'fdc init --integration codex\nfdc run codex'} />
+  </TabItem>
+  <TabItem label="Opt-in config">
+    <p>Write a named client profile with a fixed local port and the public model name. Reuse that port when starting the client.</p>
+    <Code lang="sh" code={'fdc init --integration codex --write-config --model my-model --port 8765\nfdc run codex --port 8765 -- codex --profile fdc\n# Restore managed settings when you are done.\nfdc integrations rollback codex'} />
+    <p>Persistent writes are available for <a href="/fdc-cli/integrations/codex/">Codex</a>, <a href="/fdc-cli/integrations/claude-code/">Claude Code</a>, <a href="/fdc-cli/integrations/opencode/">OpenCode</a> and <a href="/fdc-cli/integrations/antigravity/">Antigravity</a>.</p>
+  </TabItem>
+</Tabs>

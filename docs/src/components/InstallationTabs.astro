@@ -1,0 +1,30 @@
+---
+import { Aside, Code, TabItem, Tabs } from '@astrojs/starlight/components';
+
+const unixInstall = 'curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh';
+const windowsInstall = 'irm https://raw.githubusercontent.com/0markill/fdc-cli/main/install.ps1 | iex';
+---
+
+<Tabs syncKey="platform">
+  <TabItem label="macOS">
+    <Code lang="sh" code={unixInstall} />
+    <p>The installer defaults to <code>~/.local/bin</code>. For Homebrew, tap the release repository once its formula has its published checksums.</p>
+    <Code lang="sh" code={'brew tap 0markill/fdc-cli https://github.com/0markill/fdc-cli\nbrew install 0markill/fdc-cli/fdc'} />
+    <p>The formula is <code>Formula/fdc.rb</code>. For an engine LaunchAgent, see <a href="/fdc-cli/deployment/macos-launchd/">macOS launchd</a>.</p>
+  </TabItem>
+  <TabItem label="Linux">
+    <Code lang="sh" code={unixInstall} />
+    <p>The installer defaults to <code>~/.local/bin</code>. Use the <a href="/fdc-cli/deployment/linux-systemd/">engine package’s systemd installer</a> to run roles as services.</p>
+  </TabItem>
+  <TabItem label="Windows">
+    <Code lang="powershell" code={windowsInstall} />
+    <p>The installer defaults to <code>%LOCALAPPDATA%\fdc\bin</code>. For Scoop, install the published manifest from a checkout of the release repository.</p>
+    <Code lang="powershell" code={'scoop install .\\scoop\\fdc.json'} />
+    <p>For a foreground worker or a service, see <a href="/fdc-cli/deployment/windows/">Windows deployment</a>.</p>
+  </TabItem>
+</Tabs>
+
+<Aside title="Choose the matching release target">
+  Verify the archive name and checksums in <a href="/fdc-cli/releases/downloads/">Downloads</a>.
+  The tap and bucket files in the source tree receive final hashes at release publication.
+</Aside>

@@ -1,0 +1,15 @@
+schema_version = 1
+id = "mcp-stdio"
+display_name = "MCP stdio"
+category = "mcp"
+protocol = "mcp_stdio"
+live_probe_fixture = "mcp-initialize"
+rollback_fields = []
+
+[detection]
+mode = "explicit"
+
+[env_injection]
+
+[config_transform]
+kind = "session_only"

@@ -1,0 +1,13 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+
+const route = Astro.locals.starlightRoute;
+const isNotFound = route.id === '404';
+
+if (isNotFound) {
+  route.head = route.head.filter(({ attrs }) => attrs?.rel !== 'canonical' && attrs?.property !== 'og:url');
+}
+---
+
+<Default />
+{isNotFound && <meta name="robots" content="noindex" />}

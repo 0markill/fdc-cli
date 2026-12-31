@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FDC Architecture &amp; Inference Simulator</title>
+<style>/* Inline utility styles generated with Tailwind CSS. */
+*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }:root{--amber:#875118;--blue:#3e5697;--field:#e7eef0;--focus:#296a9b;--ink:#15252b;--line:#c6d4da;--mint:#146744;--muted:#4c626e;--page:#edf2f3;--panel:#fafcfc;--violet:#6d4499;color-scheme:light}:root[data-theme=dark]{--amber:#efbd87;--blue:#9db3ef;--field:#192731;--focus:#9db3ef;--ink:#edf4f6;--line:#30414c;--mint:#98e8c4;--muted:#acbec8;--page:#0c1115;--panel:#131d24;--violet:#d2b3f7;color-scheme:dark}*,:after,:before{box-sizing:border-box}body{background-color:var(--page);font-family:Avenir Next,Segoe UI,system-ui,sans-serif;font-size:.875rem;line-height:1.25rem;color:var(--ink);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}body,dd,dl,h1,h2,h3,p{margin:0}button,input,select{font:inherit}button,select{cursor:pointer}button:disabled{cursor:default;opacity:.4}:focus-visible{outline-style:solid;outline-width:2px;outline-offset:2px;outline-color:var(--focus)}input[type=range]{margin-left:0;margin-right:0;width:100%;cursor:pointer;accent-color:var(--mint)}.panel{min-width:0;border-radius:1rem;border-width:1px;border-style:solid;border-color:var(--line);background-color:var(--panel)}.control{min-height:2.25rem;border-radius:.5rem;border-width:1px;border-style:solid;border-color:var(--line);background-color:var(--field);padding:.375rem .75rem;font-size:.875rem;line-height:1.25rem;font-weight:600;color:var(--ink)}.secondary:hover{border-color:var(--blue)}.route-node{position:absolute;z-index:10;display:flex;min-height:78px;min-width:0;--tw-translate-x:-50%;--tw-translate-y:-50%;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));flex-direction:column;align-items:flex-start;justify-content:center;gap:.25rem;border-radius:.75rem;border-width:1px;border-style:solid;border-color:var(--line);background-color:var(--panel);padding:.5rem .625rem;text-align:left;color:var(--ink);--tw-shadow:0 1px 2px 0 rgba(0,0,0,.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.route-node:hover{border-color:var(--tone)}.route-node[aria-pressed=true]{border-color:var(--tone);--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000);--tw-ring-color:var(--tone)}.route-node[data-active=true]{border-color:var(--tone)}.route-node[data-active=true]:where([data-theme=dark],[data-theme=dark] *){--tw-shadow:0 0 20px color-mix(in srgb,var(--tone) 18%,transparent);--tw-shadow-colored:0 0 20px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.route-node[aria-pressed=true]{z-index:20}.hint{font-size:.75rem;line-height:1rem;line-height:1.625;color:var(--muted)}.feature{display:flex;cursor:pointer;align-items:center;justify-content:space-between;gap:.75rem;border-width:0;border-style:solid;padding-top:.625rem;padding-bottom:.625rem;font-size:.875rem;line-height:1.25rem;font-weight:500}.feature,.switch{position:relative}.switch{height:1.25rem;width:2.25rem;flex-shrink:0;border-radius:9999px;border-width:1px;border-style:solid;border-color:var(--line);background-color:var(--page);transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.switch:after{position:absolute;left:.125rem;top:.125rem;height:.875rem;width:.875rem;border-radius:9999px;background-color:var(--muted);--tw-content:"";content:var(--tw-content)}.peer:checked~.switch{border-color:var(--mint)}.peer:checked~.switch:after{--tw-translate-x:1rem;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));content:var(--tw-content);background-color:var(--mint)}.peer:focus-visible~.switch{outline-style:solid;outline-width:2px;outline-offset:2px;outline-color:var(--focus)}@media (prefers-reduced-motion:reduce){.switch{transition-property:none}}.legend-key{display:inline-block;width:1rem;border-width:2px 0 0;border-style:solid;vertical-align:middle}.metric{min-width:0;background-color:var(--panel);padding:.75rem}@media (min-width:640px){.metric{padding:1rem}}.value{margin-top:.5rem;font-size:clamp(1.25rem,4vw,2rem);font-weight:600;--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction);line-height:1;letter-spacing:-.025em}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.pointer-events-none{pointer-events:none}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0}.inset-y-2{top:.5rem;bottom:.5rem}.right-0{right:0}.right-2{right:.5rem}.top-1\/2{top:50%}.isolate{isolation:isolate}.z-10{z-index:10}.z-30{z-index:30}.m-0{margin:0}.mx-2{margin-left:.5rem;margin-right:.5rem}.mx-auto{margin-left:auto;margin-right:auto}.my-1{margin-top:.25rem;margin-bottom:.25rem}.mb-2{margin-bottom:.5rem}.mb-5{margin-bottom:1.25rem}.ml-auto{margin-left:auto}.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-1{height:.25rem}.h-6{height:1.5rem}.h-full{height:100%}.min-h-6{min-height:1.5rem}.min-h-\[4\.5rem\]{min-height:4.5rem}.w-9{width:2.25rem}.w-\[min\(19rem\2c calc\(100\%_-_1rem\)\)\]{width:min(19rem,calc(100% - 1rem))}.w-full{width:100%}.min-w-0{min-width:0}.min-w-24{min-width:6rem}.max-w-\[1440px\]{max-width:1440px}.max-w-\[63ch\]{max-width:63ch}.max-w-\[90ch\]{max-width:90ch}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.resize{resize:both}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.items-baseline{align-items:baseline}.justify-end{justify-content:flex-end}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.gap-px{gap:1px}.gap-x-4{-moz-column-gap:1rem;column-gap:1rem}.gap-x-6{-moz-column-gap:1.5rem;column-gap:1.5rem}.gap-y-1{row-gap:.25rem}.gap-y-2{row-gap:.5rem}.gap-y-3{row-gap:.75rem}.divide-y>:not([hidden])~:not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px*(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px*var(--tw-divide-y-reverse))}.divide-solid>:not([hidden])~:not([hidden]){border-style:solid}.divide-line>:not([hidden])~:not([hidden]){border-color:var(--line)}.self-start{align-self:flex-start}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-md{border-radius:.375rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-0{border-width:0}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-solid{border-style:solid}.border-dashed{border-style:dashed}.border-dotted{border-style:dotted}.border-amber{border-color:var(--amber)}.border-blue{border-color:var(--blue)}.border-line{border-color:var(--line)}.border-mint{border-color:var(--mint)}.border-violet{border-color:var(--violet)}.bg-field{background-color:var(--field)}.bg-line{background-color:var(--line)}.bg-mint{background-color:var(--mint)}.bg-page{background-color:var(--page)}.bg-panel{background-color:var(--panel)}.p-3{padding:.75rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-3{padding-left:.75rem;padding-right:.75rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.pb-1{padding-bottom:.25rem}.pb-7{padding-bottom:1.75rem}.pt-3{padding-top:.75rem}.pt-5{padding-top:1.25rem}.text-\[0\.66rem\]{font-size:.66rem}.text-\[0\.78rem\]{font-size:.78rem}.text-\[clamp\(1\.65rem\2c 4vw\2c 2\.8rem\)\]{font-size:clamp(1.65rem,4vw,2.8rem)}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-medium{font-weight:500}.font-semibold{font-weight:600}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-\[1\.08\]{line-height:1.08}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.tracking-\[-\.045em\]{letter-spacing:-.045em}.tracking-tight{letter-spacing:-.025em}.text-\[var\(--tone\)\]{color:var(--tone)}.text-amber{color:var(--amber)}.text-mint{color:var(--mint)}.text-muted{color:var(--muted)}.text-page{color:var(--page)}.opacity-0{opacity:0}.shadow-xl{--tw-shadow:0 20px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}@media (prefers-reduced-motion:no-preference){@keyframes inspect{0%{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}.motion-safe\:animate-inspect{animation:inspect .16s ease-out}.motion-safe\:transition-\[width\]{transition-property:width;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.motion-safe\:duration-300{transition-duration:.3s}}@media (min-width:450px){.min-\[450px\]\:px-5{padding-left:1.25rem;padding-right:1.25rem}}@media (min-width:640px){.sm\:mx-3{margin-left:.75rem;margin-right:.75rem}.sm\:w-auto{width:auto}.sm\:p-4{padding:1rem}.sm\:px-4{padding-left:1rem;padding-right:1rem}.sm\:pt-7{padding-top:1.75rem}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}.sm\:text-xs{font-size:.75rem;line-height:1rem}}@media (min-width:760px){.min-\[760px\]\:grid-cols-\[minmax\(0\2c 1fr\)_16\.5rem\]{grid-template-columns:minmax(0,1fr) 16.5rem}}@media (min-width:800px){.min-\[800px\]\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (min-width:900px){.min-\[900px\]\:grid-cols-\[minmax\(0\2c 1fr\)_17\.5rem\]{grid-template-columns:minmax(0,1fr) 17.5rem}}@media (min-width:1024px){.lg\:px-8{padding-left:2rem;padding-right:2rem}}@media (min-width:1100px){.min-\[1100px\]\:grid-cols-\[minmax\(0\2c 1fr\)_20rem\]{grid-template-columns:minmax(0,1fr) 20rem}}</style>
+</head>
+<body>
+<main class="mx-auto max-w-[1440px] px-3 pb-7 pt-5 min-[450px]:px-5 sm:pt-7 lg:px-8">
+  <header id="masthead" class="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+    <div id="standalone-intro" class="min-w-0">
+      <h1 class="text-[clamp(1.65rem,4vw,2.8rem)] font-semibold leading-[1.08] tracking-[-.045em]">FDC Architecture &amp; Inference Simulator</h1>
+      <p class="mt-2 max-w-[63ch] text-sm leading-relaxed text-muted">Trace an AI request from a coding tool to the machines that answer it. Change the setup and replay the request to see what moves where.</p>
+    </div>
+    <label class="flex items-center gap-2 text-xs font-semibold text-muted">
+      Theme
+      <select id="theme" class="control secondary">
+        <option value="auto">Auto</option>
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+      </select>
+    </label>
+  </header>
+
+  <div class="grid gap-4 min-[760px]:grid-cols-[minmax(0,1fr)_16.5rem] min-[900px]:grid-cols-[minmax(0,1fr)_17.5rem] min-[1100px]:grid-cols-[minmax(0,1fr)_20rem]">
+    <section class="panel self-start" aria-labelledby="topology-title">
+      <div class="grid gap-2 border-0 border-b border-solid border-line p-3 sm:p-4">
+        <label for="scenario" class="text-xs font-semibold text-muted">Scenario</label>
+        <select class="control secondary w-full min-w-0" id="scenario"></select>
+        <p id="scenario-description" class="hint"></p>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 pb-1 pt-3 sm:px-4">
+        <h2 id="topology-title" class="text-base font-semibold tracking-tight">Request topology</h2>
+        <p id="route-status" class="text-xs font-semibold text-mint" role="status"></p>
+      </div>
+
+      <div id="diagram" class="relative isolate mx-2 overflow-hidden rounded-xl bg-page sm:mx-3" aria-label="Interactive network map">
+        <canvas id="links" class="pointer-events-none absolute inset-0 h-full w-full rounded-xl" aria-hidden="true"></canvas>
+        <div id="nodes" class="absolute inset-0"></div>
+        <aside id="inspector" class="absolute inset-y-2 right-2 z-30 w-[min(19rem,calc(100%_-_1rem))] overflow-auto rounded-xl border border-solid border-line bg-panel p-3 shadow-xl motion-safe:animate-inspect sm:p-4" aria-labelledby="inspector-title" hidden>
+          <div class="mb-2 flex items-start justify-between gap-2">
+            <h3 id="inspector-title" class="mt-1 text-lg font-semibold leading-tight"></h3>
+            <button id="close-inspector" class="control secondary px-2" aria-label="Close node inspector">✕</button>
+          </div>
+          <p id="inspect-description" class="hint"></p>
+          <dl class="mt-3 grid gap-2 border-0 border-t border-solid border-line pt-3 text-xs leading-relaxed">
+            <div><dt class="font-semibold text-mint">Right now</dt><dd id="inspect-activity"></dd></div>
+            <div><dt class="font-semibold text-mint">Memory in use</dt><dd id="inspect-memory"></dd></div>
+            <div><dt class="font-semibold text-mint">If it disconnects</dt><dd id="inspect-disconnect"></dd></div>
+          </dl>
+        </aside>
+      </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-2 px-3 py-3 text-xs text-muted sm:px-4" aria-label="Link legend">
+        <span><i class="legend-key border-dashed border-blue"></i> Coordination</span>
+        <span><i class="legend-key border-mint"></i> Inference data</span>
+        <span><i class="legend-key border-violet"></i> Adapter choice</span>
+        <span><i class="legend-key border-amber"></i> Relay tunnel</span>
+        <span id="storage-legend" hidden><i class="legend-key border-dotted border-amber"></i> Local disk read</span>
+      </div>
+
+      <section class="border-0 border-t border-solid border-line px-3 py-3 sm:px-4" aria-labelledby="replay-title">
+        <div class="mb-2 flex items-center justify-between gap-3">
+          <h2 id="replay-title" class="text-base font-semibold tracking-tight">Request replay</h2>
+          <span id="step-count" class="text-xs font-semibold tabular-nums text-muted"></span>
+        </div>
+        <div class="min-h-[4.5rem] rounded-lg bg-field px-3 py-2" aria-live="polite" aria-atomic="true">
+          <p id="step-title" class="font-semibold text-mint"></p>
+          <p id="step-description" class="hint"></p>
+        </div>
+        <label for="scrub" class="sr-only">Replay step</label>
+        <input type="range" id="scrub" min="0" max="3" value="0" class="my-1 block min-h-6">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="previous" type="button" class="control secondary" aria-label="Step previous" title="Step previous">‹</button>
+          <button id="play" type="button" class="control min-w-24 border-mint bg-mint text-page"></button>
+          <button id="next" type="button" class="control secondary" aria-label="Step next" title="Step next">›</button>
+          <label class="ml-auto flex items-center gap-2 text-xs font-semibold text-muted">
+            Speed
+            <select id="speed" class="control secondary">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+              <option value="3">3×</option>
+            </select>
+          </label>
+        </div>
+      </section>
+    </section>
+
+    <section class="panel self-start" aria-label="Simulation settings">
+      <div class="border-0 border-b border-solid border-line p-3 sm:p-4">
+        <h2 class="text-base font-semibold tracking-tight">Hardware sandbox</h2>
+        <div class="mt-3 flex items-center justify-between gap-2">
+          <label for="model" class="font-semibold">Model size</label>
+          <output id="model-value" for="model" class="rounded-md bg-field px-2 py-1 text-xs font-semibold tabular-nums text-mint"></output>
+        </div>
+        <input id="model" type="range" min="0" max="4" value="2" class="mt-1 block min-h-6">
+        <div class="mt-1 flex justify-between gap-1 text-xs tabular-nums text-muted" aria-hidden="true"><span>7B</span><span>14B</span><span>32B</span><span>70B</span><span>405B</span></div>
+
+        <div class="mt-4 flex items-center justify-between gap-2">
+          <label for="prompt" class="font-semibold">Prompt length</label>
+          <output id="prompt-value" for="prompt" class="rounded-md bg-field px-2 py-1 text-xs font-semibold tabular-nums text-mint"></output>
+        </div>
+        <input id="prompt" type="range" min="0" max="2" value="1" class="mt-1 block min-h-6">
+        <div class="mt-1 flex justify-between gap-1 text-xs text-muted" aria-hidden="true"><span>Short</span><span>Medium</span><span>Long codebase</span></div>
+        <p class="hint mt-3">GPU memory speeds up inference. FDC can also run on CPUs and use system RAM, unified memory, or SSDs.</p>
+      </div>
+      <div class="p-3 sm:p-4">
+        <h2 class="text-base font-semibold tracking-tight">What if?</h2>
+        <div id="features" class="mt-1 divide-y divide-solid divide-line"></div>
+        <p id="feature-note" class="hint mt-2" hidden></p>
+      </div>
+    </section>
+  </div>
+
+  <section class="mt-5" aria-labelledby="comparison-title">
+    <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <h2 id="comparison-title" class="text-lg font-semibold tracking-tight">Live comparison</h2>
+      <p class="text-xs font-semibold text-muted">Illustrative simulation model</p>
+    </div>
+    <div class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-solid border-line bg-line min-[800px]:grid-cols-4">
+      <article class="metric"><h3 class="text-sm font-semibold text-muted">First Token Latency</h3><p class="value" id="latency"></p><p class="hint mt-2" id="latency-note"></p></article>
+      <article class="metric"><h3 class="text-sm font-semibold text-muted">Streaming Speed</h3><p class="value" id="rate"></p><p class="hint mt-2" id="rate-note"></p></article>
+      <article class="metric"><h3 class="text-sm font-semibold text-muted">Max Model Fit</h3><p class="value" id="fit"></p><p class="hint mt-2" id="fit-note"></p></article>
+      <article class="metric"><h3 class="text-sm font-semibold text-muted">Active Compute Pool</h3><p class="value" id="pool"></p><p class="hint mt-2" id="pool-note"></p></article>
+    </div>
+    <details class="mt-3 rounded-xl border border-solid border-line bg-panel px-3 py-2 sm:px-4">
+      <summary class="cursor-pointer text-xs font-semibold text-muted">How to read the numbers</summary>
+      <p class="hint mt-2 max-w-[90ch]">The baseline is one workstation with all switches off, using the same model size, prompt and request load. The model assumes compact 4-bit weights with some file overhead, room for the prompt and working memory, and a sample SSD on each machine. Max Model Fit is the estimated size of the weight file that this setup could serve for the selected prompt. Prompt and streaming machines each need their own copy of the weights when their roles are split.</p>
+      <p class="hint mt-2 max-w-[90ch]">Latency, token rate and memory bars are teaching estimates for the devices shown. Actual results depend on the model, prompt, hardware, other requests and network. A relay may add delay, and drafting can cost more time than it saves. Switches explore eligible setups and may require explicit configuration in FDC.</p>
+    </details>
+  </section>
+</main>
+<script>
+'use strict';
+
+const byId = id => document.getElementById(id);
+const text = (id, value) => { byId(id).textContent = value; };
+const modelSizes = [7, 14, 32, 70, 405];
+const prompts = [
+  { name: 'Short', tokens: 512, memory: 0.8 },
+  { name: 'Medium', tokens: 4096, memory: 2.5 },
+  { name: 'Long codebase', tokens: 32768, memory: 8 },
+];
+const weightGBPerBillion = 0.62;
+const features = [
+  ['pool', 'Pool Multiple Devices'],
+  ['ssd', 'SSD Weight Streaming'],
+  ['cache', 'Smart Prefix & Adapter Caching'],
+  ['split', 'Separate Prompt & Streaming Nodes'],
+  ['draft', 'Speculative Token Drafting'],
+  ['relay', 'Self-Hosted Relay'],
+];
+const scenarios = [
+  {
+    title: 'Single Workstation (Local + SSD Streaming)', model: 2, prompt: 1, options: ['ssd'],
+    story: 'The coding tool connects through a bridge on the same machine. The example host uses unified memory and reads weights from SSD when space runs short. CUDA hosts can pair GPU memory with system RAM.',
+  },
+  {
+    title: 'Multi-Device Pool (Heterogeneous Split)', model: 3, prompt: 1, options: ['pool'],
+    story: 'A CUDA desktop, a Metal laptop and a CPU server share the model. Control chooses the stages. Workers pass the model’s intermediate results directly over encrypted links.',
+  },
+  {
+    title: 'Long-Context Coding (Prefill / Decode Split)', model: 2, prompt: 2, options: ['split', 'cache'],
+    story: 'While one worker reads a long prompt, another can keep generating tokens. The prompt worker sends saved context to the streaming worker when it is ready.',
+  },
+  {
+    title: 'Mixture-of-LoRAs (Smart Adapter Routing)', model: 1, prompt: 1, options: ['cache'],
+    story: 'Send a task to a specialist adapter, a small set of weights added to the base model. This example shows model-based routing. The standalone gateway in v0.4.0 uses configured rules.',
+  },
+  {
+    title: 'Internet-Scale Fleet (Self-Hosted Relay & Federation)', model: 3, prompt: 1, options: ['pool', 'relay'],
+    story: 'An authorized region can run the request while its home region keeps ownership. Home and office peers behind a router can connect through a relay you explicitly configure.',
+  },
+  {
+    title: 'Speculative Acceleration', model: 2, prompt: 1, options: ['draft'],
+    story: 'A small drafter proposes tokens. The target model checks several positions in parallel and keeps control of the answer. Speed depends on how many proposals it can use.',
+  },
+];
+const adapters = [
+  { task: 'Fix a bug', name: 'Bug-fix adapter', tier: 'Hot · in memory', setup: 0 },
+  { task: 'Write tests', name: 'Testing adapter', tier: 'Warm · on SSD', setup: 95 },
+  { task: 'Review a patch', name: 'Review aLoRA', tier: 'aLoRA · prefix reuse', setup: 32 },
+];
+const machines = {
+  local: { name: 'Local host', badge: 'Unified Memory', platform: 'Metal or CPU', memory: 16, disk: 220, read: 3, bandwidth: 125, promptRate: 620 },
+  desktop: { name: 'Desktop GPU', badge: 'GPU + RAM', platform: 'CUDA with system RAM', memory: 32, disk: 230, read: 5, bandwidth: 250, promptRate: 1150 },
+  laptop: { name: 'Laptop', badge: 'Unified Memory', platform: 'Metal or CPU', memory: 24, disk: 180, read: 3, bandwidth: 125, promptRate: 560 },
+  server: { name: 'CPU server', badge: 'CPU + SSD', platform: 'CPU with system RAM', memory: 48, disk: 270, read: 4, bandwidth: 85, promptRate: 370 },
+  reader: { name: 'Prompt worker', badge: 'GPU + RAM', platform: 'GPU with system RAM', memory: 96, disk: 340, read: 6, bandwidth: 290, promptRate: 1450 },
+};
+
+const state = {
+  scenario: 0, model: 2, prompt: 1, adapter: 0, flags: {},
+  step: 0, progress: 0, playing: false, speed: 1, selected: null,
+};
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const fractionalRate = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const format = value => number.format(value);
+const explainCount = (value, singular, plural = singular + 's') =>
+  `${value} ${value === 1 ? singular : plural}`;
+
+function budget(id, prompt, flags, adapter, draftMemory = 0) {
+  const machine = machines[id];
+  const overhead = prompt.memory + 1.2 + (adapter ? 0.35 : 0) + draftMemory;
+  const resident = Math.max(0, machine.memory - overhead);
+  return {
+    id, ...machine, overhead, resident,
+    limit: flags.ssd ? Math.max(resident, machine.disk) : resident,
+  };
+}
+
+function placement(workers, weights) {
+  const resident = workers.reduce((sum, worker) => sum + worker.resident, 0);
+  const limit = workers.reduce((sum, worker) => sum + worker.limit, 0);
+  const fits = weights <= limit;
+  return {
+    limit, fits,
+    workers: workers.map(worker => {
+      const diskRoom = limit - resident;
+      const share = weights <= resident
+        ? weights * worker.resident / resident
+        : worker.resident + Math.max(0, Math.min(weights, limit) - resident) *
+          (diskRoom > 0 ? (worker.limit - worker.resident) / diskRoom : 0);
+      const spill = fits ? Math.max(0, share - worker.resident) : 0;
+      return {
+        ...worker, share, spill,
+        held: fits ? share - spill : 0,
+        streaming: spill > 0.001,
+      };
+    }),
+  };
+}
+
+function simulate(flags, params, prompt, scenario, adapter) {
+  const weights = params * weightGBPerBillion;
+  const primary = scenario === 0 ? 'local' : 'desktop';
+  const workerIds = flags.pool ? [primary, 'laptop', 'server'] : [primary];
+  const readPlan = flags.split ? placement([budget('reader', prompt, flags, adapter)], weights) : null;
+  const withWorkers = draft => placement(workerIds.map((id, index) =>
+    budget(id, prompt, flags, adapter, draft && index === workerIds.length - 1 ? 1.5 : 0)
+  ), weights);
+  let decode = withWorkers(Boolean(flags.draft));
+  const draft = Boolean(flags.draft && decode.fits && (!readPlan || readPlan.fits));
+  if (flags.draft && !draft) decode = withWorkers(false);
+
+  const fits = decode.fits && (!readPlan || readPlan.fits);
+  const limit = readPlan ? Math.min(decode.limit, readPlan.limit) : decode.limit;
+  if (scenario === 0 && flags.relay) decode.workers[0].name = 'Remote host';
+  const workers = [...(readPlan?.workers ?? []), ...decode.workers];
+  const memory = workers.reduce((sum, worker) => sum + worker.memory, 0);
+  const relayedPeers = Boolean(flags.relay);
+  const transfers = decode.workers.length - 1;
+  const hopMs = relayedPeers ? 18 : 1.2;
+  const concurrent = scenario === 2;
+  const adapterMs = adapter ? (flags.cache ? adapter.setup : 140) : 0;
+  const setupMs = 18 + (scenario === 3 || scenario === 4 ? 15 : 0);
+  const streaming = fits && workers.some(worker => worker.streaming);
+
+  if (!fits) {
+    return { fits, weights, limit, workers, memory, decode, readPlan, draft, streaming };
+  }
+
+  const promptWorkers = readPlan ? readPlan.workers : decode.workers;
+  const reusable = flags.cache ? (adapter ? (adapter === adapters[2] ? 0.64 : 0) : 0.58) : 0;
+  const promptTokens = prompt.tokens * (1 - reusable);
+  const promptMs = promptWorkers.reduce((sum, worker) => {
+    const work = promptTokens * worker.share / (7 * weightGBPerBillion);
+    return sum + 1000 * (work / worker.promptRate + worker.spill / worker.read);
+  }, 0);
+  const queueMs = concurrent ? (readPlan ? 120 : 520) : 0;
+  const handoffMs = readPlan ? 26 + prompt.memory * (relayedPeers ? 260 : 18) : 0;
+  const tokenMs = decode.workers.reduce((sum, worker) =>
+    sum + 1000 * (worker.held / worker.bandwidth + worker.spill / worker.read), 0
+  ) + transfers * hopMs + 2.5;
+
+  // Example round: the target checks a small group and on average commits
+  // multiple tokens. A weak draft or a busy network can erase that benefit.
+  const decodeMs = draft
+    ? (tokenMs * 1.3 + 9 + (relayedPeers ? 13 : 0)) / 2.3
+    : tokenMs;
+  const contention = concurrent && !readPlan ? 0.83 : 1;
+  return {
+    fits, weights, limit, workers, memory, decode, readPlan, draft, streaming,
+    first: setupMs + queueMs + adapterMs + promptMs + handoffMs + tokenMs +
+      (relayedPeers ? hopMs : 0),
+    rate: 1000 / decodeMs * contention,
+  };
+}
+
+function makeNode(id, name, badge, tone, icon, description, disconnect, worker) {
+  return { id, name, badge, tone, icon, description, disconnect, worker };
+}
+
+function makeReplay(scenario, flags, result, adapter) {
+  const local = scenario === 0;
+  const fleet = scenario === 4;
+  const hasAdapter = Boolean(adapter);
+  const client = makeNode('client', 'Coding tool', 'Codex / Claude Code', 'blue', 'client',
+    'The coding tool sends the prompt and displays tokens as they arrive.',
+    'The client loses its live stream. FDC can release the work when the cancellation or connection loss is detected.');
+  const bridge = makeNode('bridge', 'Loopback bridge', 'Same machine', 'blue', 'bridge',
+    'A local API endpoint connects the coding tool to its configured FDC service.',
+    'The coding tool loses this session’s connection. Restart the bridge or start a new session to reconnect.');
+  const gateway = makeNode('gateway', fleet ? 'Entry gateway' : 'Adapter gateway',
+    fleet ? 'Entry region' : 'Route planner', 'violet', 'gateway',
+    fleet
+      ? 'The entry region checks what the caller is allowed to do and requests a handoff to an authorized execution region.'
+      : 'The gateway ranks eligible adapter choices using configured rules or an integrated decision model, then passes a scoped choice to control.',
+    'New requests through this gateway need another authorized entry point. An accepted job stays with its owner.');
+  const home = makeNode('home', 'Home gateway', 'Owns request state', 'violet', 'gateway',
+    'The home region remains the authority for saved sessions, jobs and admission when a different region provides compute.',
+    'Work that needs fresh home authority waits or fails. The execution region cannot claim ownership on its own.');
+  const control = makeNode('control', fleet ? 'Regional control' : 'FDC control',
+    fleet ? 'Execution region' : local ? 'Local API & scheduling' : 'API & scheduling',
+    'blue', 'gateway',
+    'Control selects an eligible execution route and authorizes its links. The API returns the response to the caller. Stage-to-stage model data travels between workers.',
+    'New work needs an available control service. The client may lose its stream if the API connection drops.');
+  const relay = makeNode('relay', 'Self-hosted relay', 'Encrypted tunnel', 'amber', 'bridge',
+    'Both peers can dial out to this relay when they cannot connect directly. The relay forwards encrypted traffic between them.',
+    'Relayed links close. A new request needs a reachable authorized path or an available relay.');
+  const localDisk = makeNode('storage', 'Worker SSDs', 'Local weight files', 'amber', 'storage',
+    'Each affected worker keeps its model file on its own SSD and reads weight blocks into memory as needed. This node groups those local disks for the drawing.',
+    'A worker missing a required weight file or storage path cannot keep serving that stage.');
+  const decision = hasAdapter && makeNode('decision', 'Decision model', 'Illustrative integration', 'violet', 'draft',
+    'A decision model can rank eligible specialists from task hints. This example shows that integration. The standalone gateway in this release uses configured routing rules.',
+    'A route needs an allowed fallback, such as a configured rule. Control still checks that the chosen adapter can serve the request.');
+  const specialist = hasAdapter && makeNode('adapter', adapter.name,
+    flags.cache ? adapter.tier : 'Loaded on demand', 'violet', 'adapter',
+    adapter === adapters[2]
+      ? 'This activated LoRA can reuse compatible base-model context before its invocation point. The adapter influences the tokens that follow.'
+      : 'This specialist adds a small set of weights to the base model. It can be resident in memory or loaded from the worker’s disk when chosen.',
+    'A compatible resident copy may still serve. If the adapter cannot be loaded, control needs a permitted fallback or must reject the route.');
+  const target = result.decode.workers.at(-1);
+  const draft = makeNode('draft', 'Token drafter', 'On ' + target.name, 'violet', 'draft',
+    'This example co-locates the drafter with the target’s output stage. It suggests candidate tokens for the target to verify. Only target-approved tokens can leave the worker.',
+    'The target can continue with ordinary token generation if it is still available.');
+  const workerNodes = result.workers.map(worker => {
+    const index = result.decode.workers.findIndex(stage => stage.id === worker.id);
+    const reader = index < 0;
+    const role = reader ? 'Reads prompts and builds reusable context.'
+      : result.decode.workers.length > 1 ? `Runs stage ${index + 1} of ${result.decode.workers.length} of the model.`
+      : result.readPlan ? 'Generates the response from the prompt worker’s saved context.'
+      : 'Reads the prompt and generates response tokens on the same machine.';
+    return makeNode(worker.id, worker.name, worker.badge, 'mint', 'worker',
+      `${role} Hardware in this example uses ${worker.platform}. ${worker.streaming ? 'Some weight blocks are read from SSD as needed.' : 'This route keeps its assigned weights in memory when admitted.'}`,
+      'Control can choose an eligible replacement. Continuing a live stream depends on whether its state can be recovered.',
+      worker);
+  });
+  const top = [client, local ? bridge : null, fleet || hasAdapter ? gateway : null, fleet ? home : null, control].filter(Boolean);
+  const middle = [
+    flags.relay ? relay : null, decision, specialist, result.streaming ? localDisk : null, result.draft ? draft : null,
+  ].filter(Boolean);
+  if (middle.length === 1 && middle[0] === localDisk && workerNodes.length === 1) {
+    workerNodes.push(middle.pop());
+  }
+  const rows = [top, middle, workerNodes].filter(row => row.length);
+  const edges = new Map();
+  const steps = [];
+
+  function link(from, to, kind) {
+    const key = [from, to, kind].join('/');
+    if (!edges.has(key)) edges.set(key, { key, from, to, kind });
+    return key;
+  }
+  function peer(from, to) {
+    return flags.relay
+      ? [[link(from, 'relay', 'relay')], [link('relay', to, 'relay')]]
+      : [[link(from, to, 'data')]];
+  }
+  function step(title, description, groups, active = []) {
+    const live = new Set(active);
+    for (const key of groups.flat()) {
+      const edge = edges.get(key);
+      live.add(edge.from).add(edge.to);
+    }
+    steps.push({ title, description, groups, live });
+  }
+
+  const ingress = local ? 'bridge' : fleet || hasAdapter ? 'gateway' : 'control';
+  step('Send the request', local
+    ? 'Codex CLI or Claude Code sends the prompt to the FDC bridge on the same machine.'
+    : 'The coding tool sends a prompt to the configured FDC endpoint.',
+  [[link('client', ingress, 'data')]]);
+  if (fleet) {
+    step('Check regional ownership',
+      'The home region keeps authority for the request. The entry gateway can hand it off to an eligible execution region within that scope.',
+      [[link('gateway', 'home', 'control')], [link('home', 'control', 'control')]]);
+  }
+  if (hasAdapter) {
+    const behavior = !flags.cache ? 'The worker loads it on demand.'
+      : [
+        'The hot adapter is already in memory.',
+        'The warm adapter is ready on the worker’s SSD and is loaded when chosen.',
+        'The adapter activates at its invocation point and can reuse compatible context from before it.',
+      ][state.adapter];
+    step('Choose a specialist',
+      `For “${adapter.task.toLowerCase()}”, the decision model suggests the ${adapter.name.toLowerCase()}. The gateway passes an eligible choice to control. ${behavior}`,
+      [[link('gateway', 'decision', 'adapter')], [link('decision', 'gateway', 'adapter')],
+        [link('gateway', 'adapter', 'adapter')], [link('gateway', 'control', 'control')]]);
+  }
+  const coordinate = workerNodes.map(node => link('control', node.id, 'control'));
+  const bridgeToApi = local ? [[link('bridge', 'control', 'data')]] : [];
+  if (!result.fits) {
+    step('Check available capacity', 'Control checks the room available for weights and working memory before starting the model.',
+      [...bridgeToApi, coordinate]);
+    step('Request waits for capacity',
+      'This setup cannot fit the selected model and prompt. Try a smaller model or add eligible memory and storage.',
+      [], ['control']);
+    return { rows, edges: [...edges.values()], steps };
+  }
+
+  step('Assign the work', result.decode.workers.length > 1
+    ? 'Control assigns stages to eligible workers. They pass intermediate model results to each other over their authorized links.'
+    : 'Control chooses a host with room for the model and prompt and opens the request.',
+  [...bridgeToApi, coordinate]);
+
+  if (result.streaming) {
+    step('Read weights from SSD',
+      'Weights that do not fit in memory stay on each worker’s SSD. Workers load blocks as they need them, which can slow the response.',
+      [result.workers.filter(worker => worker.streaming).map(worker => link('storage', worker.id, 'storage'))]);
+  }
+
+  const decoding = result.decode.workers;
+  const first = decoding[0].id;
+  const chain = decoding.slice(1).flatMap((worker, index) => peer(decoding[index].id, worker.id));
+  const input = result.readPlan?.workers[0].id ?? first;
+  const prefix = flags.cache && (!adapter || adapter === adapters[2])
+    ? ' A matching saved prefix can skip some of that work.' : '';
+  step('Read the prompt',
+    `${result.readPlan ? 'The prompt worker reads the code and builds the context for the answer.' : 'The assigned workers turn the prompt into context the model can use to answer.'}${prefix}`,
+    [...peer('control', input), ...(result.readPlan ? [] : chain)], [input]);
+
+  if (result.readPlan) {
+    step('Hand off the saved context',
+      'The prompt worker sends each streaming stage the context it needs. It can then start reading another request while tokens are generated here.',
+      decoding.flatMap(worker => peer(input, worker.id)), [input]);
+  }
+  if (result.draft) {
+    step('Draft and verify tokens',
+      'The drafter proposes a batch. The target checks multiple positions together and decides which tokens to commit. Unusable guesses are discarded.',
+      [[link('draft', target.id, 'data')]], [target.id]);
+  }
+  const reply = local ? [['control', 'bridge'], ['bridge', 'client']] : [['control', 'client']];
+  step('Stream the answer',
+    `The ${decoding.length > 1 ? 'last stage' : 'host'} sends tokens to the request’s API endpoint. The coding tool displays the response as it arrives.`,
+    [...chain, ...peer(target.id, 'control'), ...reply.map(([from, to]) => [link(from, to, 'data')])]);
+  step('Finish the request',
+    'The client receives the completed response. Workers release request memory and can keep eligible weights and reusable context for later.',
+    [], ['client', 'control']);
+  return { rows, edges: [...edges.values()], steps };
+}
+
+const scenarioSelect = byId('scenario');
+for (const [index, scenario] of scenarios.entries()) {
+  scenarioSelect.add(new Option(scenario.title, index));
+}
+const switches = new Map();
+for (const [key, labelText] of features) {
+  const label = document.createElement('label');
+  label.className = 'feature';
+  label.innerHTML = `<span>${labelText}</span>
+    <input class="peer absolute right-0 top-1/2 z-10 m-0 h-6 w-9 -translate-y-1/2 cursor-pointer opacity-0" type="checkbox" role="switch">
+    <span class="switch" aria-hidden="true"></span>`;
+  const input = label.querySelector('input');
+  input.addEventListener('change', () => {
+    state.flags[key] = input.checked;
+    refresh();
+  });
+  byId('features').append(label);
+  switches.set(key, input);
+}
+
+const adapterControl = document.createElement('label');
+adapterControl.className = 'flex flex-wrap items-center gap-2 text-xs font-semibold text-muted';
+adapterControl.append('Example task');
+const adapterSelect = document.createElement('select');
+adapterSelect.className = 'control secondary w-full sm:w-auto';
+for (const [index, adapter] of adapters.entries()) adapterSelect.add(new Option(adapter.task, index));
+adapterControl.append(adapterSelect);
+byId('scenario-description').after(adapterControl);
+adapterSelect.addEventListener('change', () => {
+  state.adapter = Number(adapterSelect.value);
+  refresh();
+});
+
+const sandbox = {
+  model: byId('model'),
+  prompt: byId('prompt'),
+};
+for (const [key, input] of Object.entries(sandbox)) {
+  input.addEventListener('input', () => {
+    state[key] = Number(input.value);
+    refresh();
+  });
+}
+scenarioSelect.addEventListener('change', () => useScenario(Number(scenarioSelect.value)));
+
+function useScenario(index) {
+  const scenario = scenarios[index];
+  Object.assign(state, {
+    scenario: index, model: scenario.model, prompt: scenario.prompt,
+    adapter: 0, flags: Object.fromEntries(scenario.options.map(key => [key, true])),
+  });
+  scenarioSelect.value = index;
+  sandbox.model.value = state.model;
+  sandbox.prompt.value = state.prompt;
+  adapterSelect.value = state.adapter;
+  adapterControl.classList.toggle('hidden', index !== 3);
+  text('scenario-description', scenario.story);
+  for (const [key, input] of switches) input.checked = Boolean(state.flags[key]);
+  setInspector(null);
+  refresh();
+}
+
+const theme = byId('theme');
+const colorPreference = matchMedia('(prefers-color-scheme: dark)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let parentTheme;
+try {
+  if (window.parent !== window) parentTheme = window.parent.document.documentElement;
+} catch {
+  // Cross-origin embeds can follow the browser theme.
+}
+
+function applyTheme() {
+  let preference = theme.value;
+  if (preference === 'auto') {
+    preference = parentTheme?.dataset.theme ?? (colorPreference.matches ? 'dark' : 'light');
+  }
+  document.documentElement.dataset.theme = preference;
+  if (geometry) {
+    readPalette();
+    draw();
+  }
+}
+theme.addEventListener('change', applyTheme);
+colorPreference.addEventListener('change', applyTheme);
+if (parentTheme?.dataset.theme) {
+  byId('standalone-intro').classList.add('sr-only');
+  byId('masthead').classList.replace('justify-between', 'justify-end');
+  byId('masthead').classList.replace('mb-5', 'mb-2');
+}
+if (parentTheme) {
+  new MutationObserver(applyTheme).observe(parentTheme, {
+    attributes: true, attributeFilter: ['data-theme'],
+  });
+}
+
+const icons = {
+  client: 'M3 4h14v12H3zM6 8l2 2-2 2m4 0h4',
+  bridge: 'M3 14h14M5 14V9m10 5V9M5 9c2 0 3-1 5-4 2 3 3 4 5 4',
+  gateway: 'M10 3l7 4v6l-7 4-7-4V7zM3 7l7 4 7-4m-7 4v6',
+  worker: 'M5 5h10v10H5zM8 8h4v4H8zM8 2v3m4-3v3M8 15v3m4-3v3M2 8h3m-3 4h3m10-4h3m-3 4h3',
+  storage: 'M3 6c0-2 14-2 14 0s-14 2-14 0v8c0 2 14 2 14 0V6M3 10c0 2 14 2 14 0',
+  adapter: 'M10 3l2 4 5 1-3 3v5l-4-2-4 2v-5L3 8l5-1z',
+  draft: 'M4 15l5-5m-3-1 3 3m1 3h6M11 5l1-2m3 6 2-1m-3-2 2-2',
+};
+
+const diagram = byId('diagram');
+const canvas = byId('links');
+const context = canvas.getContext('2d');
+const backdrop = document.createElement('canvas');
+const backdropContext = backdrop.getContext('2d');
+const nodesElement = byId('nodes');
+const inspector = byId('inspector');
+const scrub = byId('scrub');
+let current;
+let replay;
+let geometry;
+let palette;
+let frame = 0;
+let previousTime = 0;
+const nodeElements = new Map();
+
+function refresh() {
+  const scenario = state.scenario;
+  const params = modelSizes[state.model];
+  const prompt = prompts[state.prompt];
+  const adapter = scenario === 3 ? adapters[state.adapter] : null;
+  current = simulate(state.flags, params, prompt, scenario, adapter);
+  const baseline = simulate({}, params, prompt, scenario, adapter);
+  replay = makeReplay(scenario, state.flags, current, adapter);
+
+  const modelLabel = `${params}B · ${format(current.weights)} GB`;
+  const promptLabel = `${whole.format(prompt.tokens)} tokens`;
+  sandbox.model.setAttribute('aria-valuetext', modelLabel);
+  sandbox.prompt.setAttribute('aria-valuetext', `${prompt.name}, ${promptLabel}`);
+  text('model-value', modelLabel);
+  text('prompt-value', promptLabel);
+  text('route-status', !current.fits ? 'Capacity check failed' : current.streaming ? 'Streaming weights from SSD' : 'Weights fit in memory');
+  byId('route-status').classList.toggle('text-amber', !current.fits);
+  byId('storage-legend').hidden = !current.streaming;
+  const note = byId('feature-note');
+  note.hidden = !state.flags.draft || current.draft;
+  note.textContent = current.fits
+    ? 'Drafting stays off because the target needs the available memory.'
+    : 'Drafting starts only after the model and prompt fit.';
+
+  showMetrics(current, baseline);
+  renderNodes();
+  scrub.max = replay.steps.length - 1;
+  setPlaying(false);
+  setStep(0);
+  if (state.selected && !nodeElements.has(state.selected)) setInspector(null);
+  resize();
+}
+
+function comparison(value, normal, timing) {
+  if (!current.fits) return 'Request cannot start';
+  if (!normal) return 'Single-device baseline does not fit';
+  const percent = Math.round(100 * (value - normal) / normal);
+  if (percent === 0) return 'Same as single-device baseline';
+  const direction = timing
+    ? (percent < 0 ? 'lower' : 'higher')
+    : (percent > 0 ? 'faster' : 'slower');
+  return `${Math.abs(percent)}% ${direction} vs baseline`;
+}
+
+function showMetrics(result, baseline) {
+  text('latency', result.fits ? `${whole.format(result.first)} ms` : '—');
+  text('latency-note', comparison(result.first, baseline.first, true));
+  text('rate', result.fits ? `${(result.rate < 1 ? fractionalRate : number).format(result.rate)} tok/s` : '—');
+  text('rate-note', comparison(result.rate, baseline.rate, false));
+  text('fit', `${format(result.limit)} GB`);
+  text('fit-note', `≈ ${format(result.limit / weightGBPerBillion)}B parameters · ${state.flags.ssd ? 'with SSD streaming' : 'memory only'}`);
+  text('pool', result.fits ? explainCount(result.workers.length, 'device') : '0 active');
+  text('pool-note', (result.fits ? '' : 'Candidate pool has ') + `${format(result.memory)} GB of memory`);
+}
+
+function renderNodes() {
+  const selectedBefore = document.activeElement?.dataset.node;
+  nodesElement.replaceChildren();
+  nodeElements.clear();
+  for (const node of replay.rows.flat()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'route-node';
+    button.dataset.node = node.id;
+    button.style.setProperty('--tone', `var(--${node.tone})`);
+    button.setAttribute('aria-controls', 'inspector');
+    button.setAttribute('aria-pressed', String(node.id === state.selected));
+    button.innerHTML = `<span class="flex w-full items-center gap-1.5 text-[var(--tone)]">
+      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[node.icon]}"></path></svg>
+      <span class="min-w-0 text-[0.78rem] font-semibold leading-tight sm:text-sm">${node.name}</span>
+      </span>
+      <span class="rounded bg-field px-1.5 py-0.5 text-[0.66rem] font-medium leading-tight text-muted sm:text-xs">${node.badge}</span>`;
+    let bar = null;
+    if (node.worker) {
+      const track = document.createElement('span');
+      track.className = 'mt-0.5 h-1 w-full overflow-hidden rounded-full bg-line';
+      track.setAttribute('aria-hidden', 'true');
+      bar = document.createElement('span');
+      bar.className = 'block h-full rounded-full bg-mint motion-safe:transition-[width] motion-safe:duration-300';
+      track.append(bar);
+      button.append(track);
+    }
+    button.addEventListener('click', () => setInspector(state.selected === node.id ? null : node.id));
+    nodeElements.set(node.id, { node, button, bar });
+    nodesElement.append(button);
+  }
+  if (selectedBefore) nodeElements.get(selectedBefore)?.button.focus({ preventScroll: true });
+}
+
+function setInspector(id, returnFocus = false) {
+  const prior = state.selected;
+  if (prior) nodeElements.get(prior)?.button.setAttribute('aria-pressed', 'false');
+  state.selected = id;
+  inspector.hidden = !id;
+  if (id) {
+    nodeElements.get(id)?.button.setAttribute('aria-pressed', 'true');
+    updateInspector();
+    byId('close-inspector').focus({ preventScroll: true });
+  } else if (returnFocus && prior) {
+    nodeElements.get(prior)?.button.focus({ preventScroll: true });
+  }
+}
+
+byId('close-inspector').addEventListener('click', () => setInspector(null, true));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && state.selected) {
+    event.preventDefault();
+    setInspector(null, true);
+  }
+});
+
+function memoryInUse(worker) {
+  if (!current.fits) return 0;
+  const isWorking = state.step >= replay.steps.findIndex(step => step.title === 'Read the prompt')
+    && state.step < replay.steps.length - 1;
+  return worker.held + (isWorking ? worker.overhead : 0);
+}
+
+function updateInspector() {
+  const node = nodeElements.get(state.selected)?.node;
+  if (!node) return;
+  const step = replay.steps[state.step];
+  text('inspector-title', node.name);
+  text('inspect-description', node.description);
+  const activity = step.live.has(node.id) ? step.title : 'Standing by during this step';
+  text('inspect-activity', activity);
+  const memory = node.worker
+    ? `${format(memoryInUse(node.worker))} of ${node.worker.memory} GB in this example.`
+    : node.id === 'draft'
+      ? `Draft allowance is included in ${current.decode.workers.at(-1).name}’s memory bar during generation.`
+      : node.id === 'storage'
+        ? `${format(current.workers.reduce((sum, worker) => sum + worker.spill, 0))} GB of weights served from local SSDs.`
+        : node.id === 'adapter'
+          ? 'The adapter’s working memory is included in the selected workers’ budgets.'
+          : 'No model weights stored for this role.';
+  text('inspect-memory', memory);
+  text('inspect-disconnect', node.disconnect);
+}
+
+function setStep(index) {
+  state.step = Math.max(0, Math.min(index, replay.steps.length - 1));
+  state.progress = 0;
+  const step = replay.steps[state.step];
+  scrub.value = state.step;
+  scrub.setAttribute('aria-valuetext', `Step ${state.step + 1} of ${replay.steps.length}, ${step.title}`);
+  text('step-count', `Step ${state.step + 1} of ${replay.steps.length}`);
+  text('step-title', step.title);
+  text('step-description', step.description);
+  byId('previous').disabled = state.step === 0;
+  byId('next').disabled = state.step === replay.steps.length - 1;
+  updatePlayLabel();
+  for (const { node, button, bar } of nodeElements.values()) {
+    button.dataset.active = String(step.live.has(node.id));
+    if (bar) {
+      const used = memoryInUse(node.worker);
+      bar.style.width = `${100 * used / node.worker.memory}%`;
+      button.setAttribute('aria-label', `${node.name}, ${node.badge}, ${format(used)} of ${node.worker.memory} GB in use`);
+    }
+  }
+  updateInspector();
+  draw();
+}
+
+function updatePlayLabel() {
+  const complete = state.step === replay.steps.length - 1;
+  text('play', state.playing ? 'Ⅱ Pause' : complete ? '↻ Replay' : '▶ Play');
+}
+
+function setPlaying(playing) {
+  state.playing = playing;
+  cancelAnimationFrame(frame);
+  frame = 0;
+  previousTime = 0;
+  updatePlayLabel();
+  if (playing && !document.hidden) frame = requestAnimationFrame(tick);
+}
+
+function tick(time) {
+  if (previousTime) {
+    // A suspended tab should resume at the same point.
+    state.progress += Math.min(time - previousTime, 100) * state.speed / 3200;
+  }
+  if (state.progress >= 1) {
+    if (state.step === replay.steps.length - 1) {
+      setPlaying(false);
+      draw();
+      return;
+    }
+    setStep(state.step + 1);
+  }
+  previousTime = time;
+  if (!reducedMotion.matches) draw();
+  frame = requestAnimationFrame(tick);
+}
+
+byId('play').addEventListener('click', () => {
+  if (!state.playing && state.step === replay.steps.length - 1) setStep(0);
+  setPlaying(!state.playing);
+});
+function scrubTo(index) {
+  setPlaying(false);
+  setStep(index);
+}
+byId('previous').addEventListener('click', () => scrubTo(state.step - 1));
+byId('next').addEventListener('click', () => scrubTo(state.step + 1));
+scrub.addEventListener('input', () => scrubTo(Number(scrub.value)));
+byId('speed').addEventListener('change', event => { state.speed = Number(event.target.value); });
+document.addEventListener('visibilitychange', () => {
+  if (state.playing) setPlaying(true);
+});
+reducedMotion.addEventListener('change', draw);
+
+function readPalette() {
+  const style = getComputedStyle(document.documentElement);
+  const color = name => style.getPropertyValue(`--${name}`).trim();
+  palette = {
+    control: color('blue'), data: color('mint'), adapter: color('violet'),
+    relay: color('amber'), storage: color('amber'), grid: color('line'),
+  };
+  if (geometry) drawGrid();
+}
+
+function resize() {
+  if (!replay) return;
+  const width = diagram.clientWidth;
+  if (!width) return;
+  const maxColumns = width >= 660 ? 4 : width >= 455 ? 3 : 2;
+  const rows = replay.rows.flatMap(row => {
+    if (row.length <= maxColumns) return [row];
+    const firstCount = Math.ceil(row.length / 2);
+    return [row.slice(0, firstCount), row.slice(firstCount)];
+  });
+  const rowGap = width >= 500 ? 112 : 104;
+  const height = Math.max(268, rows.length * rowGap + 10);
+  diagram.style.height = `${height}px`;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  backdrop.width = canvas.width;
+  backdrop.height = canvas.height;
+  const points = new Map();
+  const cardWidth = Math.min(172, Math.floor(width / maxColumns) - 13);
+  rows.forEach((row, yIndex) => {
+    row.forEach((node, xIndex) => {
+      const x = (xIndex + 0.5) * width / row.length;
+      const y = height / 2 + (yIndex - (rows.length - 1) / 2) * rowGap;
+      const button = nodeElements.get(node.id).button;
+      Object.assign(button.style, { left: `${x}px`, top: `${y}px`, width: `${cardWidth}px` });
+      points.set(node.id, { x, y, w: cardWidth / 2, h: button.offsetHeight / 2 });
+    });
+  });
+  geometry = {
+    width, height, dpr,
+    paths: replay.edges.map(edge => {
+      const from = points.get(edge.from);
+      const to = points.get(edge.to);
+      return { ...edge, points: curve(from, to, edge.kind, points, height) };
+    }),
+  };
+  readPalette();
+  draw();
+}
+
+function curve(a, b, kind, nodes, height) {
+  const shift = kind === 'control' ? -8 : kind === 'relay' ? 8 : 2;
+  if (Math.abs(a.y - b.y) < 1) {
+    const direction = Math.sign(b.x - a.x);
+    const crossesNode = [...nodes.values()].some(point =>
+      point.y === a.y && (point.x - a.x) * (point.x - b.x) < 0);
+    if (crossesNode) {
+      const side = a.y < height / 2 ? -1 : 1;
+      const start = a.y + side * a.h;
+      const end = b.y + side * b.h;
+      const rail = (side < 0 ? Math.min(start, end) : Math.max(start, end)) + 18 * side;
+      return [[a.x, start], [a.x, rail], [b.x, rail], [b.x, end]];
+    }
+    const start = a.x + direction * a.w;
+    const end = b.x - direction * b.w;
+    const gap = Math.abs(end - start);
+    const bow = kind === 'control' ? -Math.min(19, gap) : Math.min(18, gap) * direction;
+    return [
+      [start, a.y + shift], [start + (end - start) * 0.35, a.y + bow],
+      [end - (end - start) * 0.35, b.y + bow], [end, b.y + shift],
+    ];
+  }
+  const direction = Math.sign(b.y - a.y);
+  const lane = shift * direction;
+  const start = a.y + direction * a.h;
+  const end = b.y - direction * b.h;
+  const middle = (start + end) / 2;
+  // Lift long links into the outer margin so they stay clear of the middle row.
+  if (Math.abs(a.y - b.y) > 145) {
+    const rail = (a.x + b.x) / 2 < diagram.clientWidth / 2 ? 10 : diagram.clientWidth - 10;
+    return [[a.x + lane, start], [rail, start], [rail, end], [b.x + lane, end]];
+  }
+  return [[a.x + lane, start], [a.x + lane, middle], [b.x + lane, middle], [b.x + lane, end]];
+}
+
+function drawGrid() {
+  const { width, height, dpr } = geometry;
+  backdropContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  backdropContext.clearRect(0, 0, width, height);
+  backdropContext.fillStyle = palette.grid;
+  backdropContext.globalAlpha = 0.55;
+  backdropContext.beginPath();
+  for (let x = 12; x < width; x += 19) {
+    for (let y = 12; y < height; y += 19) {
+      backdropContext.rect(x, y, 1, 1);
+    }
+  }
+  backdropContext.fill();
+}
+
+function pointOnCurve(points, t) {
+  const u = 1 - t;
+  const weights = [u ** 3, 3 * u ** 2 * t, 3 * u * t ** 2, t ** 3];
+  return [0, 1].map(axis => points.reduce((sum, point, index) => sum + point[axis] * weights[index], 0));
+}
+
+function draw() {
+  if (!geometry || !context || !palette) return;
+  const { width, height, dpr, paths } = geometry;
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  context.globalAlpha = 1;
+  context.clearRect(0, 0, width, height);
+  context.drawImage(backdrop, 0, 0, width, height);
+  const groups = replay.steps[state.step]?.groups ?? [];
+  const segment = Math.min(groups.length - 1, Math.floor(state.progress * groups.length));
+  const moving = state.playing && !reducedMotion.matches;
+  const group = moving ? groups[segment] ?? [] : groups.flat();
+  const phase = moving ? state.progress * groups.length - segment : 0.58;
+  for (const path of paths) {
+    const [[x, y], [x1, y1], [x2, y2], [x3, y3]] = path.points;
+    const active = group.includes(path.key);
+    const color = palette[path.kind];
+    context.strokeStyle = color;
+    context.globalAlpha = active ? 0.88 : 0.27;
+    context.lineWidth = active ? 1.9 : 1.15;
+    context.setLineDash(path.kind === 'control' ? [5, 5] : path.kind === 'storage' ? [1, 4] : []);
+    context.beginPath();
+    context.moveTo(x, y);
+    context.bezierCurveTo(x1, y1, x2, y2, x3, y3);
+    context.stroke();
+    if (!active) continue;
+    const [cx, cy] = pointOnCurve(path.points, 0.08 + 0.84 * phase);
+    context.fillStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = 10;
+    context.beginPath();
+    context.arc(cx, cy, 3.3, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+  }
+  context.globalAlpha = 1;
+}
+
+applyTheme();
+useScenario(0);
+new ResizeObserver(resize).observe(diagram);
+window.addEventListener('resize', resize);
+</script>
+</body>
+</html>

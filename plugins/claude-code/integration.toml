@@ -1,0 +1,18 @@
+schema_version = 1
+id = "claude-code"
+display_name = "Claude Code"
+category = "harness"
+protocol = "anthropic_messages"
+live_probe_fixture = "claude-messages-tool-turn.json"
+rollback_fields = ["env.ANTHROPIC_BASE_URL", "model"]
+
+[detection]
+binary = "claude"
+
+[env_injection]
+ANTHROPIC_BASE_URL = "loopback_origin"
+ANTHROPIC_API_KEY = "session_token"
+
+[config_transform]
+kind = "claude_settings"
+path = "~/.claude/settings.json"

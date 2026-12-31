@@ -1,0 +1,16 @@
+schema_version = 1
+id = "antigravity"
+display_name = "Antigravity"
+category = "ide"
+protocol = "mcp_stdio"
+live_probe_fixture = "mcp-initialize"
+rollback_fields = ["mcpServers.fdc"]
+
+[detection]
+binary = "antigravity"
+
+[env_injection]
+
+[config_transform]
+kind = "mcp_server"
+path = "~/.gemini/config/mcp_config.json"

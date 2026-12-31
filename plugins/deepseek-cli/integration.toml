@@ -1,0 +1,19 @@
+schema_version = 1
+id = "deepseek-cli"
+display_name = "DeepSeek TUI"
+category = "harness"
+protocol = "openai_chat"
+pinned_cli_version = "0.8.35"
+live_probe_fixture = "deepseek-chat-tool-turn.json"
+rollback_fields = []
+
+[detection]
+binary = "deepseek"
+
+[env_injection]
+OPENAI_BASE_URL = "loopback_v1"
+OPENAI_API_KEY = "session_token"
+
+[config_transform]
+kind = "session_only"
+provider = "openai"

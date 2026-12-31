@@ -1,0 +1,26 @@
+schema_version = 1
+id = "opencode"
+display_name = "OpenCode"
+category = "harness"
+protocol = "openai_chat"
+live_probe_fixture = "opencode-provider-turn.json"
+rollback_fields = [
+  "providers.fdc.package",
+  "providers.fdc.settings.baseURL",
+  "providers.fdc.settings.apiKey",
+  "providers.fdc.models",
+]
+
+[detection]
+binary = "opencode"
+
+[env_injection]
+FDC_BASE_URL = "loopback_v1"
+FDC_API_KEY = "session_token"
+
+[config_transform]
+kind = "opencode_provider"
+path = "~/.config/opencode/opencode.json"
+provider = "fdc"
+package = "@opencode/ai/providers/openai-compatible"
+model_sync = "client_catalog"
