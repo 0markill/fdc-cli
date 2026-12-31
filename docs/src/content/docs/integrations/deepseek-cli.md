@@ -3,49 +3,49 @@ title: DeepSeek TUI
 description: Configure and verify the DeepSeek TUI integration for FDC.
 ---
 
-DeepSeek TUI uses OpenAI Chat Completions. The manifest pins client version `0.8.35` and names the `openai` provider. Discovery checks for the `deepseek` executable. Confirm the version separately.
+Use **DeepSeek TUI** with your FDC models for a single terminal session.
 
-| Manifest field | Value |
-| --- | --- |
-| ID | `deepseek-cli` |
-| Category | `harness` |
-| Protocol | `openai_chat` |
-| Detection | `binary = "deepseek"` |
-| Live probe fixture | `deepseek-chat-tool-turn.json` |
-| Transform | `session_only` |
-| Config path | Session only |
+<a id="start-a-session"></a>
 
-## Child process environment
+## Quick start (zero config changes)
 
-| Variable | Manifest source |
-| --- | --- |
-| `OPENAI_BASE_URL` | `loopback_v1` |
-| `OPENAI_API_KEY` | `session_token` |
-
-FDC resolves these values per launch. See [integration setup](/fdc-cli/integrations/) for loopback and upstream credentials.
-
-## Start a session
+Use DeepSeek TUI version `0.8.35` with its `openai` provider. Make sure `deepseek` is on your PATH and [connect FDC to your model API](/fdc-cli/integrations/#connect-the-active-context).
 
 ```sh
-fdc init --integration deepseek-cli
 fdc run deepseek-cli
 ```
 
-## Config and rollback
+FDC opens DeepSeek TUI with a local API URL and a temporary key. Use the `openai` provider and select your model by its public name.
 
-The transform is `session_only` and `rollback_fields = []`. End the child process to end the session. `fdc init --integration deepseek-cli --write-config` and `fdc integrations rollback deepseek-cli` return the session-only setup error.
+<a id="config-and-rollback"></a>
 
-## Verify the protocol
+## Save it permanently (optional)
 
-After setting up the context’s API origin and credential, run a streaming tool-call probe using a model that supports tool calling.
+Close DeepSeek TUI to end the session. Config writes (`fdc init --integration deepseek-cli --write-config`) and rollback (`fdc integrations rollback deepseek-cli`) are unavailable for this plugin.
+
+<a id="verify-the-protocol"></a>
+
+## Check that it works
+
+Use the public name of a model that can stream a tool call. The check sends a Chat Completions request directly to your model API.
 
 ```sh
 fdc doctor --integration deepseek-cli --live --model my-model
 ```
 
-Success reports `Streaming tool call received`. This probes the upstream protocol independently of the client application.
+Look for `Streaming tool call received`. To check DeepSeek TUI itself, send a prompt from the session you opened above.
 
-## Shipped manifest
+<a id="child-process-environment"></a>
+
+## Details & plugin manifest
+
+To preview the integration without writing settings, run `fdc init --integration deepseek-cli`.
+
+Discovery looks for the `deepseek` executable on PATH. Check the installed version separately. FDC sets `OPENAI_BASE_URL` to a local URL ending in `/v1` and puts a temporary key in `OPENAI_API_KEY`.
+
+<a id="shipped-manifest"></a>
+
+<details><summary>View plugin manifest (integration.toml)</summary>
 
 ```toml
 schema_version = 1
@@ -68,3 +68,5 @@ OPENAI_API_KEY = "session_token"
 kind = "session_only"
 provider = "openai"
 ```
+
+</details>

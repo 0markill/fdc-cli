@@ -3,7 +3,11 @@ title: Downloads
 description: Choose an archive, verify its integrity and update a CLI or optional components.
 ---
 
-Use the matching archive from [GitHub Releases](https://github.com/0markill/fdc-cli/releases).
+Download FDC for your computer, or use the updater if you already have the CLI. For a local model, you’ll also want the host package, which includes the programs that load and run it.
+
+## Choose an archive
+
+Find the published archives and checksums on [GitHub Releases](https://github.com/0markill/fdc-cli/releases). Match your operating system and processor to the filename.
 
 | OS | Architecture | Release target | Core archive |
 | --- | --- | --- | --- |
@@ -12,20 +16,34 @@ Use the matching archive from [GitHub Releases](https://github.com/0markill/fdc-
 | Linux | x86-64, glibc | `x86_64-unknown-linux-gnu` | `fdc-x86_64-unknown-linux-gnu.tar.gz` |
 | Windows | x86-64, MSVC | `x86_64-pc-windows-msvc` | `fdc-x86_64-pc-windows-msvc.zip` |
 
-The lean core CLI ships `fdc` and the adjacent `plugins/` directory. It can connect to an existing host or cell. For local inference, add the host package with `fdcctl`, control and worker, and the appropriate `ggml-backends-*` bundle where offered. The optional `fdc-gateway` and `fdc-relay` are standalone services. The optional `fdc-adapter-tools` package is a Python toolkit. Core itself has no Python or native inference runtime dependency.
+The core download includes `fdc` and its `plugins/` directory. Keep them together when you unpack the archive. You can use the CLI to connect to an existing host without Python or a local inference engine.
+
+To run models on this machine, add the host package. It includes `fdcctl`, the control service, and the worker. Use a matching `ggml-backends-*` bundle where available to add hardware support. You can also download `fdc-gateway` and `fdc-relay` as standalone services, or `fdc-adapter-tools` for Python tools that work with model adapters.
 
 ## Verify before installing
 
-1. Download the archive and the matching release’s `SHA256SUMS`. Check the archive against its exact entry with `shasum -a 256` on macOS, `sha256sum` on Linux or `Get-FileHash -Algorithm SHA256` on Windows. Keep `plugins/SHA256SUMS` with a bundle that supplies it.
-2. Authenticate the release using the pinned Ed25519 publisher key and signed `release-<target>.json` (or `release.json`). The updater verifies the signed manifest’s target, validity and recorded rollback state. During installation it also verifies each selected component’s digest before applying it.
-3. When using a private publisher, distribute the trusted key separately. Supply its raw 32 bytes or 64-character hex via `--publisher-key`. FDC otherwise checks `~/.fdc/publisher.ed25519` before falling back to the built-in official key.
+1. **Check the download.** Get `SHA256SUMS` from the same release as the archive. Use `shasum -a 256` on macOS, `sha256sum` on Linux, or `Get-FileHash -Algorithm SHA256` on Windows, followed by the archive filename. The result should match the line for that exact file. Keep `plugins/SHA256SUMS` with the plugins if your bundle includes it.
+2. **Check who published it.** The signed `release-<target>.json` or `release.json` lists the archives. The updater uses a trusted Ed25519 public key to verify the signature. It also checks the target, manifest validity, and whether the release would roll back the installed version. Before installing, it checks each selected archive against the signed manifest.
+3. **Use your publisher’s key for private releases.** Get the public key through a separate trusted channel. Supply the file with `--publisher-key`. It can contain 32 raw bytes or 64 hexadecimal characters. Without that flag, the updater looks for `~/.fdc/publisher.ed25519` and then uses the built-in official key.
 
 ## Update
 
+To see what’s available, check the signed release. FDC prints your current version and the one it found.
+
 ```sh
 fdc update --check
+```
+
+To preview an exact version with optional components, name the release and components in a dry run. FDC prints where it would install the files and which components it would use. Both the check and the dry run verify the manifest without downloading the archives.
+
+```sh
 fdc update --dry-run --version v0.4.0 --components gateway,relay
+```
+
+To update from the latest signed release and include the gateway and relay, run the update without the dry-run option.
+
+```sh
 fdc update --components gateway,relay
 ```
 
-Check and dry-run verify the manifest without fetching component payloads. The install path extracts tarballs and writes other selected assets as files. To replace a Windows CLI delivered as a ZIP, use the PowerShell installer or Scoop. For Homebrew and Scoop installs, upgrade with the original package manager. See [all updater flags](/fdc-cli/reference/cli/#fdc-update) and [mirror setup](/fdc-cli/deployment/hosting-these-docs/#release-mirror).
+For a Windows ZIP, use the PowerShell installer or Scoop to replace the CLI. For Homebrew or Scoop, upgrade with the package manager you used to install FDC. [See updater options](/fdc-cli/reference/cli/#fdc-update) or [set up your own mirror](/fdc-cli/deployment/hosting-these-docs/#release-mirror).

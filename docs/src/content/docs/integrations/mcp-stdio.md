@@ -3,42 +3,59 @@ title: MCP stdio
 description: Configure and verify the MCP stdio integration for FDC.
 ---
 
-Explicitly select this plugin from the client’s MCP configuration. The server speaks newline-delimited JSON-RPC over stdio and exposes `submit_job`. Job submission requires interactive operator consent bound to the exact job.
+Connect an **MCP client** to FDC so it can ask you to approve and submit background jobs with a deadline.
 
-| Manifest field | Value |
-| --- | --- |
-| ID | `mcp-stdio` |
-| Category | `mcp` |
-| Protocol | `mcp_stdio` |
-| Detection | `mode = "explicit"` |
-| Live probe fixture | `mcp-initialize` |
-| Transform | `session_only` |
-| Config path | Session only |
+<a id="start-a-session"></a>
 
-The manifest declares an empty `env_injection` table.
+## Quick start (zero config changes)
 
-## Start a session
+Run the FDC server directly to try it from your terminal.
 
 ```sh
-fdc init --integration mcp-stdio
 fdc run mcp-stdio
 ```
 
-## Config and rollback
+The server waits quietly for input. It reads one JSON-RPC message per line from standard input and writes replies to standard output. Press Ctrl+C to stop it, or try the handshake below to see a reply.
 
-The transform is `session_only` and `rollback_fields = []`. End the child process to end the session. `fdc init --integration mcp-stdio --write-config` and `fdc integrations rollback mcp-stdio` return the session-only setup error.
+<a id="config-and-rollback"></a>
 
-## Verify the protocol
+## Save it permanently (optional)
 
-`fdc doctor --integration mcp-stdio` checks local configuration. The current `fdc doctor --integration mcp-stdio --live --model my-model` path is HTTP-only and does not run the `mcp-initialize` fixture. Use the stdio handshake directly.
+To connect your client, add a server in its MCP settings with command `fdc` and arguments `["run", "mcp-stdio"]`. Make sure your client can find `fdc` on its PATH. The client starts the server when it needs it.
+
+To undo a manual setup, remove the entry from your MCP client. Config writes (`fdc init --integration mcp-stdio --write-config`) and rollback (`fdc integrations rollback mcp-stdio`) are unavailable for this plugin. For automatic registration and rollback in Antigravity, use the [Antigravity plugin](/fdc-cli/integrations/antigravity/).
+
+<a id="verify-the-protocol"></a>
+
+## Check that it works
+
+Check whether FDC can load your local network settings and find the plugin.
+
+```sh
+fdc doctor --integration mcp-stdio
+```
+
+Look for `mcp-stdio · McpStdio` in the output. For a live check, send the server the same opening message an MCP client sends.
 
 ```sh
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' | fdc run mcp-stdio
 ```
 
-Expect a JSON-RPC result with `serverInfo.name` set to `fdc` and a `tools` capability.
+Look for `"name":"fdc"` under `serverInfo` and a `tools` entry under `capabilities`.
 
-## Shipped manifest
+:::note
+The live doctor check is for HTTP APIs. Use the handshake above in place of `fdc doctor --integration mcp-stdio --live --model my-model`.
+:::
+
+## Details & plugin manifest
+
+To preview the integration without writing settings, run `fdc init --integration mcp-stdio`.
+
+The server exposes the `submit_job` tool. You must approve each submission interactively. Your approval applies only to the exact job you reviewed.
+
+<a id="shipped-manifest"></a>
+
+<details><summary>View plugin manifest (integration.toml)</summary>
 
 ```toml
 schema_version = 1
@@ -57,3 +74,5 @@ mode = "explicit"
 [config_transform]
 kind = "session_only"
 ```
+
+</details>

@@ -1,27 +1,31 @@
 ---
 title: Deploying models
-description: Declare artifact identity and locators, then deploy and drain a model.
+description: Tell FDC where to find a model file, then deploy it and check when it's ready.
 ---
 
-A deployment has an immutable model and tokenizer identity, including revision, digest algorithm, digest and byte length. Artifact source locators identify where workers may read those bytes. A mirror needs the same artifact identity.
+Deploy a model to make it available for requests. You tell FDC which exact files to serve and where your workers can find them.
+
+A deployment keeps the model and tokenizer identities fixed. Each identity records the revision, file size in bytes, and the hash algorithm and hash. If you give workers more than one place to fetch a file, each copy must contain the same bytes.
 
 ## Choose a source
 
-| Source | CLI locator | Worker requirement |
-| --- | --- | --- |
-| Local disk | `./model.gguf` or `local://models/model.gguf` | A configured `models` artifact root. With `./`, the path is relative to the worker root. |
-| HTTPS | `https://model-store.example.org/path/model.gguf` | A configured object-store root matching the host portion. The CLI maps remote locators to store root and object key. |
-| S3 | `s3://inference-assets/models/model.gguf` | The worker must resolve `inference-assets` to a configured store. |
-| Hugging Face | `hf://org/repo/resolve/revision/model.gguf` | The worker must have a matching configured store. Downloading a pinned GGUF into the local root also works. |
-| Explicit object store | `store://team-models/model.gguf` | A configured `team-models` object-store root. |
+A source tells workers where to read the model file. For a local file, put it under an artifact root. That's a named directory in the worker config. For remote files, configure a named store the workers can reach.
 
-The parser allows HTTPS, `hf`, `s3`, `store`, `local`, and file paths or file URLs that can be represented under a worker root. Plain HTTP is refused for direct CLI URL sources. Custom ports and query strings on remote deployment locators require a configured worker store. Keep credentials in worker configuration, outside the locator.
+| Where your file lives | What you pass to FDC | What workers need |
+| --- | --- | --- |
+| Local disk | `./model.gguf` or `local://models/model.gguf` | A configured `models` artifact root. Paths starting with `./` are relative to that root. |
+| HTTPS | `https://model-store.example.org/path/model.gguf` | An object store named `model-store.example.org`. FDC uses the rest of the path as the object key. |
+| S3 | `s3://inference-assets/models/model.gguf` | A configured store named `inference-assets`. |
+| Hugging Face | `hf://org/repo/resolve/revision/model.gguf` | A configured store matching the URL host. You can also download the GGUF at a fixed revision and put it in your local root. |
+| Named object store | `store://team-models/model.gguf` | A configured store named `team-models`. |
+
+You can also use a file path or file URL that resolves under a worker root. Direct CLI URLs use HTTPS for web sources. If a remote endpoint needs a custom port or query string, configure that endpoint as a worker store and refer to it by name. Keep credentials in the worker config.
 
 ## Write a flat deployment manifest
 
-The unified CLI consumes flat scalar keys. The packaged `config/deployment.toml` instead uses nested `[model]` and `[tokenizer]` tables for control bootstrap.
+The manifest is the TOML file you pass to the deploy command. Put each setting at the top level. If you're setting up a deployment that control starts automatically, use the packaged `config/deployment.toml` template and its nested `[model]` and `[tokenizer]` tables.
 
-Save the following as `model.toml` and replace the example identities, byte lengths and runtime revision with values from your artifact and worker bundle. For a GGUF that also contains the tokenizer, use the same revision, digest and size for both entries.
+Save this example as `model.toml`. Use your own deployment ID and replace the revision, digest, and byte length values with those of your files and worker runtime. If the GGUF also contains the tokenizer, use the same model revision, digest, and file size for both.
 
 ```toml
 deployment_id = "018f0000-0000-7000-8000-000000000005"
@@ -43,7 +47,11 @@ minimum_groups = 1
 desired_groups = 1
 ```
 
-Supply the model source on the CLI or as `model_source = "models:model.gguf"` in the flat manifest. `--model` and repeated `--mirror` append model locators. The tokenizer locator is separate. Use `--context-length` to override the manifest’s context length when deploying.
+You can set the model's location in the manifest with `model_source = "models:model.gguf"` or pass it as `--model`. When you use `--model`, add a backup location with `--mirror` and repeat the flag for more copies. The tokenizer has a separate source. To set a different context length for this deployment, pass `--context-length` to override the value in the file.
+
+## Deploy and check readiness
+
+This example uses a copy in the `models` root and a mirror in the `backup` root. Leave out the mirror if you only have one copy. After deploying, list the models and check how many worker groups can serve yours.
 
 ```sh
 fdc deploy --manifest ./model.toml --model ./model.gguf \
@@ -52,12 +60,12 @@ fdc models
 fdc status
 ```
 
-The deployment is usable after it has an eligible ready group. Diagnose a preparing deployment using worker connectivity, artifact identity and capacity.
+You can send requests to `my-model` once a worker group is ready. If the deployment stays in preparation, check that your workers are connected, can read and verify the files, and have enough capacity.
 
 ## Drain and remove
+
+Use the deployment ID from `fdc models` to take the model out of service. FDC stops taking new requests for it and gives requests it already accepted time to finish. It removes the deployment record after the drain succeeds. This example gives the drain 30 seconds.
 
 ```sh
 fdc undeploy DEPLOYMENT_ID --deadline-millis 30000
 ```
-
-Undeploy requests `finish-admitted` drain with the given deadline and then deletes the deployment record. Use the deployment ID from `fdc models`.

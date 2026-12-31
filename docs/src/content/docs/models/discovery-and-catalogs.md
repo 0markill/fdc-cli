@@ -1,30 +1,62 @@
 ---
 title: Discovery and catalogs
-description: Browse local GGUF files, catalog matches and deployed models.
+description: Find GGUF files on disk, browse catalog feeds, and see which models your cluster can serve.
 ---
+
+Use discovery to see which models you already have, which ones your team lists, and which ones are ready to use. It's a quick way to find a model before you deploy it or send your first request.
+
+## Find a model
+
+Run discovery to scan `~/.fdc/models`, check configured feeds, and list deployments on your current connection, if configured.
 
 ```sh
 fdc discover
+```
+
+Each result shows an ID, where it came from, and what FDC knows about it. A local GGUF appears as `unverified`, a feed entry as `catalog match`, and a deployment as `ready` or `preparing`.
+
+To search a particular directory and skip feeds and cluster results, use `--root` and `--local-only`. You can repeat `--root` to scan more directories. If `./models` contains `my-model.gguf`, the search includes the line below.
+
+```sh
 fdc discover --root ./models --local-only
-fdc discover --for coding --context-length 4096
+```
+
+```text
+my-model.gguf · local · unverified
+```
+
+Use `inspect` with the ID from the results to see one model. With `--explain`, FDC also tells you that a worker needs to check how it can run the model.
+
+```sh
 fdc discover --root ./models inspect my-model.gguf --explain
 ```
 
-Discovery can report local files as `unverified`, feed matches as `catalog match`, and deployments as `ready` or `preparing`. Use repeatable `--root` with directories containing GGUF files. By default the CLI scans `~/.fdc/models`.
+:::note
+Filtering or ranking by task and context length is coming in a future release. Discovery accepts `--for` and `--context-length` today, and the results are the same with or without them.
+:::
 
-The bundled discovery frontend accepts `--for` and `--context-length` but currently does not use them to rank or filter results. `inspect <id> --explain` filters to one ID and reports that execution tier requires worker inspection. Treat model metadata and live fit separately.
+```sh
+fdc discover --for coding --context-length 4096
+```
 
 ## Manage a feed
+
+A feed is a list of model IDs served as JSON over HTTPS. List your saved feeds, then add your team's catalog with a name and URL. Replace the example URL with your feed. Refresh fetches or revalidates your saved feeds and reports how many it refreshed.
 
 ```sh
 fdc catalog list
 fdc catalog add team https://models.example.org/catalog.json
 fdc catalog refresh
+```
+
+To stop using that feed, remove it by name. FDC prints `Catalog settings updated`.
+
+```sh
 fdc catalog remove team
 ```
 
-Feeds use HTTPS and support a JSON array, a top-level `models` or `data` container, or an ID-keyed object. Array entries can be strings or objects with `id` or `modelId`. FDC stores feed definitions in `~/.fdc/feeds.json` and cached responses under `~/.fdc/cache`.
+A feed can be a JSON array, a `models` or `data` container, or an object keyed by model ID. Array entries can be ID strings or objects with an `id` or `modelId`. FDC saves feed definitions in `~/.fdc/feeds.json` and caches responses under `~/.fdc/cache`.
 
-`--refresh` asks discovery to revalidate feeds. `--offline` uses eligible cached feed responses and skips the live network context. `--local-only` scans local directories and skips feeds and network listings. Cache use remains subject to the response’s cache directives.
+Use `--refresh` with discovery to revalidate feeds. Use `--offline` to skip live network lookups and use any cached feed responses their cache rules allow. Use `--local-only` if you only want files on disk.
 
-Use [deployment](/fdc-cli/models/deploying-models/) to turn a candidate into an immutable serving deployment.
+Once you've picked a model, [deploy it](/fdc-cli/models/deploying-models/) to make it available for requests.

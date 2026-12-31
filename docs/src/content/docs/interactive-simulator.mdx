@@ -1,12 +1,16 @@
 ---
 title: FDC Architecture & Inference Simulator
-description: Follow an inference request through FDC and explore how hardware, caching, and networking change its path.
+description: Interactive first-principles systems simulation of layer partitioning, peer tensor flow, NVMe streaming, P/D split, speculative verification, aLoRA prefix reuse, and epoch fencing.
 tableOfContents: false
 ---
 
-import { LinkButton } from '@astrojs/starlight/components';
+import { Aside, LinkButton } from '@astrojs/starlight/components';
 
-Follow an AI request from your coding tool to the machines that run it. Pick a scenario, replay the request, then change the model size, prompt length, or available features to see how FDC could respond. The performance figures are illustrative.
+Explore how FDC schedules, partitions, and executes distributed transformer inference across heterogeneous hardware. Toggle execution mechanisms, change model quantization or context length, inject worker/partition faults, and scrub the millisecond request waterfall.
+
+<Aside type="note">
+  Memory byte counts (weights, FP16 KV pages, activation handoffs) come from exact transformer dimensions. Latency and throughput curves are illustrative first-principles estimates for the hardware profiles shown.
+</Aside>
 
 <LinkButton href="/fdc-cli/simulator.html" target="_blank" rel="noopener" icon="external" variant="secondary">
   Open full screen
@@ -14,6 +18,6 @@ Follow an AI request from your coding tool to the machines that run it. Pick a s
 
 <iframe
   src="/fdc-cli/simulator.html"
-  title="FDC Architecture & Inference Simulator"
-  style="display:block;width:100%;height:100vh;height:100dvh;min-height:36rem;border:1px solid var(--sl-color-gray-5);border-radius:0.75rem;background:var(--sl-color-black);"
+  title="FDC Distributed Inference Architecture Simulator"
+  style="display:block;width:100%;height:1180px;min-height:92dvh;border:1px solid var(--sl-color-gray-5);border-radius:0.75rem;background:var(--sl-color-black);"
 />

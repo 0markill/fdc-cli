@@ -1,12 +1,14 @@
 # FDC
 
-**Pool heterogeneous compute for inference. VRAM is a buff, not a requirement. From one machine to internet scale.**
+**Run AI models on hardware you already have.** Start on one computer, add workers on your network, or connect clusters across the internet. FDC can run on a CPU. GPU memory (VRAM) can speed things up.
 
 [![Release v0.4.0](https://img.shields.io/badge/release-v0.4.0-blue)](https://github.com/0markill/fdc-cli/releases/tag/v0.4.0)
 [![Docs](https://img.shields.io/badge/docs-read-green)](https://0markill.github.io/fdc-cli/)
 [![License Apache-2.0 / MIT](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-green)](#license)
 
 ## Install
+
+Choose your platform to install the CLI and its integration plugins. The installer prints where it put them.
 
 **macOS and Linux**
 
@@ -20,23 +22,21 @@ curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | 
 irm https://raw.githubusercontent.com/0markill/fdc-cli/main/install.ps1 | iex
 ```
 
-Run `fdc update` to update the CLI or `fdc update --check` to check for a newer release. Windows ZIP, Homebrew, and Scoop users can upgrade through their original installer. Find platform archives and checksums on [GitHub Releases](https://github.com/0markill/fdc-cli/releases).
+To check for a newer release, run `fdc update --check`. To install an update, run `fdc update`. If you installed from a Windows ZIP or used Homebrew or Scoop, update through your original installer or package manager. Find archives and checksums on [GitHub Releases](https://github.com/0markill/fdc-cli/releases).
 
 ## Quickstart
 
-Set up a host bundle, etcd, an active FDC context, and Codex CLI as shown in the [quickstart](https://0markill.github.io/fdc-cli/getting-started/quickstart/). Use the managed host configuration and model deployment manifest from that guide. Leave the host running in its own terminal.
+Run your first model on one computer and use it from Codex CLI or Claude Code. The [quickstart](https://0markill.github.io/fdc-cli/getting-started/quickstart/) walks you through installing the host package, loading a model, and connecting your coding tool.
 
-```sh
-fdc create --config ./config/host.toml
-fdc deploy --manifest ./model.toml --model ./model.gguf
-fdc run codex
-```
+Once you’ve set up the local connection, `fdc run codex` starts Codex with those settings. To add a model after startup, run `fdc deploy --manifest ./model.toml --model ./model.gguf` with the manifest and model from the guide.
+
+If the control and worker executables are next to your `fdc` binary, you can start them with `fdc create --config ./config/host.toml`.
 
 ## Supported integrations
 
-Client sessions use `session_only` configuration by default. The configured mode below is the manifest's transform when you opt in to persistent configuration.
+Install your client separately. FDC gives it connection settings for the session. Integrations that support saving settings let you opt in.
 
-| Integration | Protocol | Configured mode |
+| Integration | Protocol | Config mode |
 | --- | --- | --- |
 | [Codex CLI](https://0markill.github.io/fdc-cli/integrations/codex/) | `openai_responses` | `codex_profile` |
 | [Claude Code](https://0markill.github.io/fdc-cli/integrations/claude-code/) | `anthropic_messages` | `claude_settings` |
@@ -49,30 +49,30 @@ Client sessions use `session_only` configuration by default. The configured mode
 
 ## Documentation
 
-- [Getting started](https://0markill.github.io/fdc-cli/getting-started/overview/), [install](https://0markill.github.io/fdc-cli/getting-started/installation/), [quickstart](https://0markill.github.io/fdc-cli/getting-started/quickstart/), [concepts](https://0markill.github.io/fdc-cli/getting-started/concepts/), and the [interactive simulator](https://0markill.github.io/fdc-cli/interactive-simulator/)
-- [Integrations](https://0markill.github.io/fdc-cli/integrations/) and [networking and scale](https://0markill.github.io/fdc-cli/networking-and-scale/networks-and-join-keys/)
-- [Models](https://0markill.github.io/fdc-cli/models/discovery-and-catalogs/) and [adapters and routing](https://0markill.github.io/fdc-cli/adapters-and-routing/adapter-lifecycle/)
-- [Workloads](https://0markill.github.io/fdc-cli/workloads-and-security/deadline-jobs/) and [security](https://0markill.github.io/fdc-cli/workloads-and-security/security-and-auth/)
-- [Deployment](https://0markill.github.io/fdc-cli/deployment/kubernetes/) and [self-hosting and release mirrors](https://0markill.github.io/fdc-cli/deployment/hosting-these-docs/)
+- [Overview](https://0markill.github.io/fdc-cli/getting-started/overview/), [installation](https://0markill.github.io/fdc-cli/getting-started/installation/), [concepts](https://0markill.github.io/fdc-cli/getting-started/concepts/), and the [interactive simulator](https://0markill.github.io/fdc-cli/interactive-simulator/)
+- [Integrations](https://0markill.github.io/fdc-cli/integrations/) and [connecting more devices](https://0markill.github.io/fdc-cli/networking-and-scale/networks-and-join-keys/)
+- [Finding models](https://0markill.github.io/fdc-cli/models/discovery-and-catalogs/) and [using adapters](https://0markill.github.io/fdc-cli/adapters-and-routing/adapter-lifecycle/)
+- [Background jobs](https://0markill.github.io/fdc-cli/workloads-and-security/deadline-jobs/) and [security](https://0markill.github.io/fdc-cli/workloads-and-security/security-and-auth/)
+- [Kubernetes](https://0markill.github.io/fdc-cli/deployment/kubernetes/) and [hosting the docs and release files](https://0markill.github.io/fdc-cli/deployment/hosting-these-docs/)
 - [CLI reference](https://0markill.github.io/fdc-cli/reference/cli/), [release notes](https://0markill.github.io/fdc-cli/releases/whats-new/), and [downloads](https://0markill.github.io/fdc-cli/releases/downloads/)
 
 ## Self-hosting and release mirrors
 
-Build the docs container from the repository root. The optional read-only mirror volume serves release assets under `/releases/`. The site is at `http://localhost:8080/fdc-cli/`.
+From the repository root, build and run the docs container. Open `http://localhost:8080/fdc-cli/` to see the site. The optional read-only mount lets you serve release files under `/releases/`.
 
 ```sh
 docker build -f deploy/docs-container/Dockerfile -t fdc-docs .
 docker run --rm -p 8080:80 -v "$PWD/mirror:/srv/releases:ro" fdc-docs
 ```
 
-Under the mirror root, place the release's archives and `SHA256SUMS` in `download/v0.4.0/` and publish the current set at `latest/download/`. Point the installer at `https://your-mirror.example/releases` with `FDC_MIRROR`.
+In your mirror, put the archives and `SHA256SUMS` in `download/v0.4.0/`. Put the current set in `latest/download/`. To install from the mirror, set `FDC_MIRROR` to a URL such as `https://your-mirror.example/releases`.
 
-The core archive is `fdc-<target>.tar.gz` on macOS and Linux or `fdc-<target>.zip` on Windows. It contains the CLI and `plugins/` at the archive root. Optional component archives use `fdc-<component>-<target>` with the same extension and install under `components/<component>/` inside the install directory. The installers also place the selected gateway and relay executables beside the CLI so it can launch them. Both installers check each fetched archive against its entry in `SHA256SUMS`.
+The core download is `fdc-<target>.tar.gz` on macOS and Linux, or `fdc-<target>.zip` on Windows. Keep `plugins/` beside the CLI. Optional archives use `fdc-<component>-<target>` with the same extension. The installers check each archive against `SHA256SUMS` and place optional components under `components/<component>/`. They also put the selected gateway and relay executables beside the CLI.
 
-For release maintainers, stage the public archive names and their `SHA256SUMS` from the finalized `dist-release` outputs, then run `python3 scripts/dist_sync.py <assets-dir> --version 0.4.0` to stamp the release index, Homebrew formula, and Scoop manifest. Publish the signed updater manifests alongside the release assets.
+If you publish releases, copy the final archives and `SHA256SUMS` from `dist-release` into your release assets directory. Run `python3 scripts/dist_sync.py <assets-dir> --version 0.4.0` to update the release index, Homebrew formula, and Scoop manifest. Publish the signed updater manifests with the archives.
 
-See the [Kubernetes manifests](deploy/k8s/) for self-hosted gateway and relay deployments.
+You can also run your own gateway or relay with the [Kubernetes manifests](deploy/k8s/).
 
 ## License
 
-Licensed under either [Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
+Choose either the [Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT) license.

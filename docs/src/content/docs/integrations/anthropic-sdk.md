@@ -3,51 +3,49 @@ title: Anthropic SDK
 description: Configure and verify the Anthropic SDK integration for FDC.
 ---
 
-Install the `anthropic` module in your Python environment. Launch your existing application through FDC and select the Messages API. The injected base URL is the origin; the SDK adds its API path.
+Use the **Anthropic Python SDK** to send Messages API requests to your local or shared FDC models.
 
-| Manifest field | Value |
-| --- | --- |
-| ID | `anthropic-sdk` |
-| Category | `sdk` |
-| Protocol | `anthropic_messages` |
-| Detection | `module = "anthropic"` |
-| Live probe fixture | `claude-messages-tool-turn.json` |
-| Transform | `session_only` |
-| Config path | Session only |
+<a id="start-a-session"></a>
 
-## Child process environment
+## Quick start (zero config changes)
 
-| Variable | Manifest source |
-| --- | --- |
-| `ANTHROPIC_BASE_URL` | `loopback_origin` |
-| `ANTHROPIC_API_KEY` | `session_token` |
-
-FDC resolves these values per launch. See [integration setup](/fdc-cli/integrations/) for loopback and upstream credentials.
-
-## Start a session
-
-Select this SDK explicitly. Passive detection currently checks binaries on PATH; it does not test Python imports.
+Install the `anthropic` module in your Python environment and [connect FDC to your model API](/fdc-cli/integrations/#connect-the-active-context). In your app, use the SDK's Messages API methods and set the model to its public name in FDC. Let the SDK read the URL and key from the environment.
 
 ```sh
-fdc init --integration anthropic-sdk
 fdc run --integration anthropic-sdk -- python3 app.py
 ```
 
-## Config and rollback
+Replace `app.py` with your Python entry point. FDC starts the command after `--` and passes it a local API URL and a temporary key.
 
-The transform is `session_only` and `rollback_fields = []`. End the child process to end the session. `fdc init --integration anthropic-sdk --write-config` and `fdc integrations rollback anthropic-sdk` return the session-only setup error.
+<a id="config-and-rollback"></a>
 
-## Verify the protocol
+## Save it permanently (optional)
 
-After setting up the context’s API origin and credential, run a streaming tool-call probe using a model that supports tool calling.
+Your connection lasts until your app exits. Config writes (`fdc init --integration anthropic-sdk --write-config`) and rollback (`fdc integrations rollback anthropic-sdk`) are unavailable for this plugin.
+
+<a id="verify-the-protocol"></a>
+
+## Check that it works
+
+Use the public name of a model that can stream a tool call. The check sends a Messages API request directly to your model API.
 
 ```sh
 fdc doctor --integration anthropic-sdk --live --model my-model
 ```
 
-Success reports `Streaming tool call received`. This probes the upstream protocol independently of the client application.
+Look for `Streaming tool call received`. Run your app through FDC to check that the app picks up its session settings.
 
-## Shipped manifest
+<a id="child-process-environment"></a>
+
+## Details & plugin manifest
+
+To preview the integration without writing settings, run `fdc init --integration anthropic-sdk`.
+
+Choose the plugin by ID when you launch your app. Integration detection looks for executables on PATH and skips Python imports. FDC gives the SDK a local URL through `ANTHROPIC_BASE_URL` and a temporary key through `ANTHROPIC_API_KEY`. The SDK adds its API path.
+
+<a id="shipped-manifest"></a>
+
+<details><summary>View plugin manifest (integration.toml)</summary>
 
 ```toml
 schema_version = 1
@@ -68,3 +66,5 @@ ANTHROPIC_API_KEY = "session_token"
 [config_transform]
 kind = "session_only"
 ```
+
+</details>

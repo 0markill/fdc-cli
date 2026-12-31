@@ -3,71 +3,66 @@ title: Codex CLI
 description: Configure and verify the Codex CLI integration for FDC.
 ---
 
-Codex uses the OpenAI Responses API. Install the `codex` executable and choose the public model name from your FDC deployment.
+Use **Codex CLI** with your local or shared FDC models while keeping your usual OpenAI setup.
 
-| Manifest field | Value |
-| --- | --- |
-| ID | `codex` |
-| Category | `harness` |
-| Protocol | `openai_responses` |
-| Detection | `binary = "codex"` |
-| Live probe fixture | `codex-responses-turn.json` |
-| Transform | `codex_profile` |
-| Config path | `~/.codex/config.toml` |
+<a id="start-a-session"></a>
 
-## Child process environment
+## Quick start (zero config changes)
 
-| Variable | Manifest source |
-| --- | --- |
-| `OPENAI_BASE_URL` | `loopback_v1` |
-| `OPENAI_API_KEY` | `session_token` |
-
-FDC resolves these values per launch. See [integration setup](/fdc-cli/integrations/) for loopback and upstream credentials.
-
-## Start a session
+Install the `codex` executable and [connect FDC to your model API](/fdc-cli/integrations/#connect-the-active-context).
 
 ```sh
-fdc init --integration codex
 fdc run codex
 ```
 
-## Opt in to a config write
+FDC opens Codex with a local API URL and a temporary key for this session. Choose your deployed model by its public name in Codex.
 
-Replace `my-model` with your deployment’s public name. Use the same port for launch when the client connects over HTTP.
+<a id="opt-in-to-a-config-write"></a>
+
+## Save it permanently (optional)
+
+Save a named profile called `fdc` in `~/.codex/config.toml` so you can reuse your model and connection settings. Replace `my-model` with the model's public name. Use the same local port when you save the profile and when you launch Codex.
 
 ```sh
 fdc init --integration codex --write-config --model my-model --port 8765
 fdc run codex --port 8765 -- codex --profile fdc
 ```
 
-The opt-in transform creates the named profile `fdc`. Select it with `--profile fdc`. The profile reads the child session credential through `OPENAI_API_KEY`.
+The first command prints the settings FDC wrote. The second opens Codex with the saved profile and supplies its temporary key.
 
-## Roll back managed fields
+<a id="roll-back-managed-fields"></a>
+
+Undo the edit with this command.
 
 ```sh
 fdc integrations rollback codex
 ```
 
-The rollback plan compares these managed fields before restoring them.
+Look for `Managed settings restored`. If a setting changed after FDC wrote it, see [config recovery](/fdc-cli/integrations/#recover-a-config-edit).
 
-- `profiles.fdc.model_provider`
-- `profiles.fdc.model`
-- `model_providers.fdc.name`
-- `model_providers.fdc.base_url`
-- `model_providers.fdc.env_key`
-- `model_providers.fdc.wire_api`
+<a id="verify-the-protocol"></a>
 
-## Verify the protocol
+## Check that it works
 
-After setting up the context’s API origin and credential, run a streaming tool-call probe using a model that supports tool calling.
+Use the public name of a model that can stream a tool call. The check sends a request to your model API using the same format as Codex.
 
 ```sh
 fdc doctor --integration codex --live --model my-model
 ```
 
-Success reports `Streaming tool call received`. This probes the upstream protocol independently of the client application.
+Look for `Streaming tool call received`. To check Codex itself, send a prompt from the session you opened above.
 
-## Shipped manifest
+<a id="child-process-environment"></a>
+
+## Details & plugin manifest
+
+To preview the integration without writing settings, run `fdc init --integration codex`.
+
+Codex uses the OpenAI Responses API. FDC gives Codex a local URL ending in `/v1` through `OPENAI_BASE_URL` and a temporary key through `OPENAI_API_KEY`. The saved profile reads its key from that same variable.
+
+<a id="shipped-manifest"></a>
+
+<details><summary>View plugin manifest (integration.toml)</summary>
 
 ```toml
 schema_version = 1
@@ -98,3 +93,5 @@ path = "~/.codex/config.toml"
 provider = "fdc"
 wire_api = "responses"
 ```
+
+</details>

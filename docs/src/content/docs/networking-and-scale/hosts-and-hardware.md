@@ -1,28 +1,46 @@
 ---
 title: Hosts and hardware
-description: Inspect worker capacity, start and drain roles, and understand resource admission.
+description: See what hardware can run your models, start workers, and set resource limits.
 ---
+
+FDC can run models on a CPU and use GPU memory (VRAM) to speed things up when available. Use this guide to check which workers are connected and set limits for the machines they run on.
+
+## Start and check a host
+
+Start with a local hardware preview. It reports the number of logical processors. The `--compare` flag also tells you that FDC needs measurements from workers to compare backends.
 
 ```sh
 fdc host preview --compare
+```
+
+Start the services you set up in your host config. The supervisor runs in the foreground, so use a second terminal to list workers in your current context.
+
+```sh
 fdc host start --config ./config/host.toml
 fdc host status
+```
+
+Before stopping a worker, drain it to give active requests time to finish. Replace `WORKER_ID` with the ID from the worker list. This example gives the worker a 30-second grace period.
+
+```sh
 fdc host drain WORKER_ID --deadline-millis 30000
 ```
 
-`preview --compare` reports available logical CPU count and says measured worker reports are required for backend comparison. `start` runs the managed supervisor in the foreground. `status` queries workers in the selected context. Drain applies a grace period to the selected worker. When managed by systemd, launchd or the Windows Service Control Manager, stop the service through that manager after draining.
+If you run the worker through systemd, launchd, or the Windows Service Control Manager, stop it through that manager after draining.
 
 ## Placement and limits
 
-Worker discovery follows the installed ggml registry. CPU, Metal, CUDA and other supported backends contribute when discovered and permitted. Merit-based placement takes account of available resources, work shape and measured service or link characteristics. Multi-GPU and unified-memory devices are subject to physical pool identity and live budget validation. Several logical devices can share one physical pool.
+Workers discover the CPU and supported accelerators in your build, including Apple Metal and NVIDIA CUDA when available. FDC can spread work across devices and machines based on what each can handle and how fast they can communicate. Devices that share unified memory draw from the same pool.
 
-Default CLI host policy requests no operator cap. The worker, supervisor, OS and execution path still enforce budgets. The sample managed host and worker TOML files include explicit example ceilings.
+If a model is bigger than available RAM, check whether it can [stream weights from SSD](/fdc-cli/models/execution-and-tuning/). Leave room for the disk cache, data moving into memory, and the model's work on each request.
+
+To cap a worker's memory or disk use, set `[resources].max_memory_bytes` and `[resources].max_storage_bytes` in its config, then restart the role. The supervisor's role-specific `memory_bytes` sets a separate limit for the worker or control process. The CLI preview assumes you haven't asked for a cap. Workers, the supervisor, and the OS still enforce their budgets.
+
+:::note
+Changing limits and stopping a host directly from the CLI are coming in a future release. These are the CLI forms for those operations.
+:::
 
 ```sh
 fdc host limits --max-memory-bytes 17179869184 --max-storage-bytes 107374182400
 fdc host stop
 ```
-
-These parsed verbs currently return `host management endpoint required`. To set a persistent worker ceiling, use `[resources].max_memory_bytes` and `[resources].max_storage_bytes` in the worker configuration and restart the managed role. The supervisor’s role-specific `memory_bytes` settings define separate process budgets.
-
-Check whether the selected deployment can use [bounded SSD streaming](/fdc-cli/models/execution-and-tuning/) when its artifact exceeds available RAM. Include cache space, staging memory, KV and workload limits in that assessment.

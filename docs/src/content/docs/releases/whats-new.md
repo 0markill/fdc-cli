@@ -3,19 +3,32 @@ title: What's new in v0.4.0
 description: Unified CLI, client integrations, optional networking services and adapter workflows.
 ---
 
-v0.4.0 brings host operations, model deployment, client sessions and optional components under the same `fdc` entry point.
+FDC v0.4.0 brings model setup, client sessions, and updates together in one CLI. Start with a local model, then add more workers or connect clusters as your setup grows.
 
-| Area | What to try |
-| --- | --- |
-| Unified CLI | Create a managed host, deploy an immutable manifest and launch a client. See the [27-command reference](/fdc-cli/reference/cli/). |
-| Integrations | Eight discoverable manifests cover client CLIs, Antigravity, MCP stdio and Python SDKs. See [integrations](/fdc-cli/integrations/). |
-| Signed updates | Use `fdc update --check` or `--dry-run` to inspect an Ed25519-signed release manifest before installing. See [downloads](/fdc-cli/releases/downloads/). |
-| Self-hosted relay | Keep enrollment bootstrap and inference circuits under your control. The three logical link roles are covered in the [relay guide](/fdc-cli/networking-and-scale/self-hosted-relay/). |
-| Federated gateway | Use embedded loopback for clients or deploy the standalone gateway for cross-cell ingress and narrowed caller delegation. See [gateway and federation](/fdc-cli/networking-and-scale/federation-and-gateway/). |
-| LoRA and aLoRA | Manage adapter residency and opt in to T6 effective prefix reuse on supported workers. See [elastic residency](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/). |
-| Adapter Toolkit | The optional Python toolkit implements T0–T5 conversion, rank and merge operations, and qualified transfer workflows. See the [toolkit guide](/fdc-cli/adapters-and-routing/adapter-toolkit/) for the current CLI boundary. |
-| Hardware selection | Placement uses measured worker capabilities and available capacity across CPU, accelerators, host memory, storage and links. See [hosts and hardware](/fdc-cli/networking-and-scale/hosts-and-hardware/). |
+## Run a model from your coding tool
 
-The engine qualification ledger records automated coverage. WAN NAT behavior, physical heterogeneous multi-GPU, large SSD cold loads, gateway replica soak, object-store adapter soak, and multi-cell failure campaigns remain open physical qualification items. T6 remains opt-in pending matched real-model measurements. The CLI reference identifies command paths that currently stop at a missing service or client binding.
+You can set up a host, deploy a model under a name you choose, and launch your client from `fdc`. The release includes eight integrations across coding tools such as Codex CLI and Claude Code, Antigravity, MCP over standard input and output, and the OpenAI and Anthropic Python SDKs. For a supported client, FDC can set up the connection just for that session. [Explore integrations](/fdc-cli/integrations/)
+
+Start on a CPU or use Apple Metal or NVIDIA CUDA when available. FDC uses what your workers report about their hardware and available space to decide where a model can run. Compatible models and workers can read weights from an SSD as needed. GPU memory (VRAM) can improve speed. [See what your hardware can contribute](/fdc-cli/networking-and-scale/hosts-and-hardware/)
+
+## Connect your devices
+
+A self-hosted relay gives devices a way to connect when a firewall blocks a direct connection. Run the relay yourself to help new devices join and pass requests between connected devices. [Set up a relay](/fdc-cli/networking-and-scale/self-hosted-relay/)
+
+A gateway gives clients an address to send requests to. FDC starts a local gateway for supported client sessions. You can also run a standalone gateway to serve multiple clusters from one URL. It passes short-lived, single-request tokens to the selected destination. [Connect clusters through a gateway](/fdc-cli/networking-and-scale/federation-and-gateway/)
+
+## Reuse a base model for different tasks
+
+An adapter adds a specialty to a model, such as writing tests or reviewing a patch. You can keep an adapter cached on disk, load it into memory when needed, and free that memory when it’s idle. As a preview, compatible workers can opt in to fast prompt reuse for aLoRA adapters. [Use and cache adapters](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/)
+
+The optional Python Adapter Toolkit works offline. Use it to convert supported checkpoints to GGUF, make adapters smaller, merge compatible adapters, or evaluate a transfer to another base model. [Explore the Adapter Toolkit](/fdc-cli/adapters-and-routing/adapter-toolkit/)
+
+## Preview an update before you install
+
+Run `fdc update --check` to see your installed version and the latest signed release. To preview what would be installed, run `fdc update --dry-run`. Both verify the publisher’s signature before reporting what’s available. [Find downloads and update instructions](/fdc-cli/releases/downloads/)
+
+:::note
+Joining a cluster from the CLI and managing gateway routes from the CLI are coming in a future release. You can set gateway routes in its config file today. [Browse the CLI reference](/fdc-cli/reference/cli/)
+:::
 
 [View the v0.4.0 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.0).

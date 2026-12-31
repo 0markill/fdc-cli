@@ -3,59 +3,74 @@ title: Antigravity
 description: Configure and verify the Antigravity integration for FDC.
 ---
 
-Antigravity connects as an MCP client. For automatic server registration, use the opt-in config below. The IDE starts `fdc run mcp-stdio` for the server, so make `fdc` available on the IDE’s PATH.
+Use **Antigravity** to submit FDC background jobs from the IDE through the Model Context Protocol (MCP).
 
-| Manifest field | Value |
-| --- | --- |
-| ID | `antigravity` |
-| Category | `ide` |
-| Protocol | `mcp_stdio` |
-| Detection | `binary = "antigravity"` |
-| Live probe fixture | `mcp-initialize` |
-| Transform | `mcp_server` |
-| Config path | `~/.gemini/config/mcp_config.json` |
+<a id="start-a-session"></a>
 
-The manifest declares an empty `env_injection` table.
+## Quick start (zero config changes)
 
-## Start a session
+Make sure `antigravity` is on your PATH.
 
 ```sh
-fdc init --integration antigravity
 fdc run antigravity
 ```
 
-## Opt in to a config write
+This opens the IDE. If you already registered the FDC MCP server, Antigravity can start it when needed. To register it for the first time, follow the next step.
 
-Replace `my-model` with your deployment’s public name. Use the same port for launch when the client connects over HTTP.
+<a id="opt-in-to-a-config-write"></a>
+
+## Save it permanently (optional)
+
+Register the FDC server in `~/.gemini/config/mcp_config.json`. Make sure the IDE can find `fdc` on its PATH. FDC's config writer asks for a model and a nonzero port even though the server speaks over standard input and output. You can use the example values here.
 
 ```sh
 fdc init --integration antigravity --write-config --model my-model --port 8765
 fdc run antigravity
 ```
 
-The transform adds `mcpServers.fdc` and launches the stdio server with `fdc run mcp-stdio`. The init parser still requires a model and port for the config write. The MCP process uses stdio.
+FDC saves the `mcpServers.fdc` entry and prints the change. When Antigravity uses that entry, it starts the server with `fdc run mcp-stdio`.
 
-## Roll back managed fields
+<a id="roll-back-managed-fields"></a>
+
+Undo the registration with this command.
 
 ```sh
 fdc integrations rollback antigravity
 ```
 
-The rollback plan compares these managed fields before restoring them.
+Look for `Managed settings restored`. If you edited the server entry after FDC wrote it, see [config recovery](/fdc-cli/integrations/#recover-a-config-edit).
 
-- `mcpServers.fdc`
+<a id="verify-the-protocol"></a>
 
-## Verify the protocol
+## Check that it works
 
-`fdc doctor --integration antigravity` checks local configuration. The current `fdc doctor --integration antigravity --live --model my-model` path is HTTP-only and does not run the `mcp-initialize` fixture. Use the stdio handshake directly.
+Check whether FDC can load your local network settings and find the plugin.
+
+```sh
+fdc doctor --integration antigravity
+```
+
+Look for `antigravity · McpStdio` in the output. For a live check, send the server the same opening message an MCP client sends.
 
 ```sh
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' | fdc run mcp-stdio
 ```
 
-Expect a JSON-RPC result with `serverInfo.name` set to `fdc` and a `tools` capability.
+Look for `"name":"fdc"` under `serverInfo` and a `tools` entry under `capabilities`.
 
-## Shipped manifest
+:::note
+The live doctor check is for HTTP APIs. Use the handshake above in place of `fdc doctor --integration antigravity --live --model my-model`.
+:::
+
+## Details & plugin manifest
+
+To preview the integration without writing settings, run `fdc init --integration antigravity`.
+
+Antigravity talks to the server over standard input and output. You approve each job before FDC submits it. See [MCP stdio](/fdc-cli/integrations/mcp-stdio/) for how the server works.
+
+<a id="shipped-manifest"></a>
+
+<details><summary>View plugin manifest (integration.toml)</summary>
 
 ```toml
 schema_version = 1
@@ -75,3 +90,5 @@ binary = "antigravity"
 kind = "mcp_server"
 path = "~/.gemini/config/mcp_config.json"
 ```
+
+</details>

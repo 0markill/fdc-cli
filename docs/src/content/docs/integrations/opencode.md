@@ -3,69 +3,70 @@ title: OpenCode
 description: Configure and verify the OpenCode integration for FDC.
 ---
 
-OpenCode uses OpenAI Chat Completions. FDC injects `FDC_BASE_URL` and `FDC_API_KEY`; the client needs an OpenAI-compatible provider that reads those values.
+Use **OpenCode** with your FDC models through an OpenAI-compatible provider.
 
-| Manifest field | Value |
-| --- | --- |
-| ID | `opencode` |
-| Category | `harness` |
-| Protocol | `openai_chat` |
-| Detection | `binary = "opencode"` |
-| Live probe fixture | `opencode-provider-turn.json` |
-| Transform | `opencode_provider` |
-| Config path | `~/.config/opencode/opencode.json` |
+<a id="start-a-session"></a>
 
-## Child process environment
+## Quick start (zero config changes)
 
-| Variable | Manifest source |
-| --- | --- |
-| `FDC_BASE_URL` | `loopback_v1` |
-| `FDC_API_KEY` | `session_token` |
-
-FDC resolves these values per launch. See [integration setup](/fdc-cli/integrations/) for loopback and upstream credentials.
-
-## Start a session
+Install `opencode` and [connect FDC to your model API](/fdc-cli/integrations/#connect-the-active-context). To try it without config edits, use an existing OpenCode provider that reads `FDC_BASE_URL` and `FDC_API_KEY`.
 
 ```sh
-fdc init --integration opencode
 fdc run opencode
 ```
 
-## Opt in to a config write
+FDC opens OpenCode and supplies both values for this session. Select the provider and your deployed model in OpenCode.
 
-Replace `my-model` with your deployment’s public name. Use the same port for launch when the client connects over HTTP.
+:::tip
+If you need to add an FDC provider, use the saved setup below.
+:::
+
+<a id="opt-in-to-a-config-write"></a>
+
+## Save it permanently (optional)
+
+Add an `fdc` provider and a model to `~/.config/opencode/opencode.json`. Replace `my-model` with your model's public name. Use the same local port when you save the provider and when you launch OpenCode.
 
 ```sh
 fdc init --integration opencode --write-config --model my-model --port 8765
 fdc run opencode --port 8765
 ```
 
-The opt-in configuration writes the `fdc` provider and the supplied model entry. Select that provider and model in OpenCode. The manifest declares `model_sync = "client_catalog"`; the current transform writes the model passed to `--model`.
+The first command prints the settings FDC wrote. The second opens OpenCode with a temporary key. Select the `fdc` provider and the model you added.
 
-## Roll back managed fields
+<a id="roll-back-managed-fields"></a>
+
+Undo the provider edit with this command.
 
 ```sh
 fdc integrations rollback opencode
 ```
 
-The rollback plan compares these managed fields before restoring them.
+Look for `Managed settings restored`. If a setting changed after FDC wrote it, see [config recovery](/fdc-cli/integrations/#recover-a-config-edit).
 
-- `providers.fdc.package`
-- `providers.fdc.settings.baseURL`
-- `providers.fdc.settings.apiKey`
-- `providers.fdc.models`
+<a id="verify-the-protocol"></a>
 
-## Verify the protocol
+## Check that it works
 
-After setting up the context’s API origin and credential, run a streaming tool-call probe using a model that supports tool calling.
+Use the public name of a model that can stream a tool call. The check sends a Chat Completions request directly to your model API.
 
 ```sh
 fdc doctor --integration opencode --live --model my-model
 ```
 
-Success reports `Streaming tool call received`. This probes the upstream protocol independently of the client application.
+Look for `Streaming tool call received`. To check your OpenCode provider settings, select the model in OpenCode and send a prompt.
 
-## Shipped manifest
+<a id="child-process-environment"></a>
+
+## Details & plugin manifest
+
+To preview the integration without writing settings, run `fdc init --integration opencode`.
+
+FDC sets `FDC_BASE_URL` to a local URL ending in `/v1` and puts a temporary key in `FDC_API_KEY`. The manifest includes `model_sync = "client_catalog"`. The saved provider contains the single model you pass with `--model`.
+
+<a id="shipped-manifest"></a>
+
+<details><summary>View plugin manifest (integration.toml)</summary>
 
 ```toml
 schema_version = 1
@@ -95,3 +96,5 @@ provider = "fdc"
 package = "@opencode/ai/providers/openai-compatible"
 model_sync = "client_catalog"
 ```
+
+</details>

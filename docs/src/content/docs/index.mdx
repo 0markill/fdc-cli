@@ -3,13 +3,13 @@ title: Distributed Heterogeneous Inference Engine
 description: Run inference on one machine, pool workers on a LAN, or connect cells across the internet.
 template: splash
 hero:
-  tagline: 1 machine to internet scale
+  tagline: Run AI models on the hardware you already have. Start on one computer and add more when you need them.
   image:
     html: |
-      <div class="fdc-topology" role="group" aria-label="FDC deployment scales">
-        <div><strong>One machine</strong><span>CPU, GPU, RAM and SSD</span></div>
-        <div><strong>One cell</strong><span>Workers on a trusted LAN</span></div>
-        <div><strong>Connected cells</strong><span>Self-hosted relay and federated gateway</span></div>
+      <div class="fdc-topology" role="group" aria-label="Ways to run FDC">
+        <div><strong>One computer</strong><span>CPU, GPU, RAM, and SSD</span></div>
+        <div><strong>One cluster</strong><span>Workers on your local network</span></div>
+        <div><strong>Connected clusters</strong><span>A relay and gateway you can host</span></div>
       </div>
   actions:
     - text: Start on one machine
@@ -20,28 +20,34 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid, Code, Steps } from '@astrojs/starlight/components';
+import { Aside, Card, CardGrid, Code, Steps } from '@astrojs/starlight/components';
 
-<Code lang="sh" title="Install FDC on macOS or Linux" code="curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh" />
+Run this on macOS or Linux to install the FDC CLI and its integration plugins. The installer prints the install directory when it finishes.
+
+<Code lang="sh" title="Install the FDC CLI" code="curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh" />
+
+<Aside type="tip">
+  You can start with a CPU. GPU memory (VRAM) can speed things up when your hardware has it.
+</Aside>
 
 <CardGrid>
   <Card title="Quickstart" icon="rocket">
-    [Deploy a local model](/fdc-cli/getting-started/quickstart/) and run an inference client through FDC.
+    [Run your first model](/fdc-cli/getting-started/quickstart/) and try it from Codex CLI or Claude Code.
   </Card>
   <Card title="Integrations" icon="puzzle">
-    [Connect your CLI, IDE or SDK](/fdc-cli/integrations/) through a session-scoped adapter.
+    [Connect your CLI, IDE, or SDK](/fdc-cli/integrations/) with settings that last for just that session.
   </Card>
-  <Card title="Mixture-of-LoRAs" icon="random">
-    [Activate adapter sets and inspect routing](/fdc-cli/adapters-and-routing/mixture-of-loras/) before serving requests.
+  <Card title="Model adapters" icon="random">
+    [Use several adapters with one model](/fdc-cli/adapters-and-routing/mixture-of-loras/) to handle tasks such as writing tests or reviewing code.
   </Card>
   <Card title="Self-hosted relay" icon="external">
-    [Connect across network boundaries](/fdc-cli/networking-and-scale/self-hosted-relay/) with a relay you operate.
+    [Connect devices behind firewalls](/fdc-cli/networking-and-scale/self-hosted-relay/) through a relay you run.
   </Card>
   <Card title="Interactive simulator" icon="laptop">
-    [Explore heterogeneous pooling, SSD streaming, Mixture-of-LoRAs, and relay routing](/fdc-cli/interactive-simulator/) live in your browser.
+    [Explore the technical simulator](/fdc-cli/interactive-simulator/) to inspect layer splits, KV cache math, NVMe streaming, speculative verification, and failover fencing.
   </Card>
-  <Card title="v0.4.0 releases" icon="star">
-    [Read the release highlights](/fdc-cli/releases/whats-new/) and check qualification status.
+  <Card title="What’s new in v0.4.0" icon="star">
+    [See what you can try in this release](/fdc-cli/releases/whats-new/).
   </Card>
 </CardGrid>
 
@@ -49,8 +55,8 @@ import { Card, CardGrid, Code, Steps } from '@astrojs/starlight/components';
 
 <Steps>
 
-1. [Start a managed host](/fdc-cli/getting-started/quickstart/#2-start-the-cell) with a local control and worker.
-2. [Deploy a GGUF](/fdc-cli/models/deploying-models/) and wait for a ready group.
-3. [Launch a client session](/fdc-cli/integrations/) against the deployed model.
+1. [Start your host](/fdc-cli/getting-started/quickstart/#2-start-the-cell) so FDC can take requests and run a model on your computer.
+2. [Load a model from a GGUF file](/fdc-cli/models/deploying-models/) and wait for the workers to report that it’s ready.
+3. [Connect your coding tool](/fdc-cli/integrations/) and send it a prompt.
 
 </Steps>

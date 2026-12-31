@@ -3,15 +3,21 @@ title: Concepts
 description: Understand cells, workers, roles, admission and the network entry points.
 ---
 
-| Term | Meaning |
-| --- | --- |
-| Cell | An authority boundary for deployments, workers, identities and requests. A federated deployment retains an authoritative home cell. |
-| Control plane | Accepts client and operator calls, consults etcd for authoritative state and admits work on eligible worker groups. High-rate observations such as current device load are freshness-scoped soft state. |
-| Worker | Discovers permitted hardware, prepares artifacts and executes assigned stages. Compute, memory, storage and transport are accounted for when a group is prepared. |
-| Join key | An expiring, scoped `JoinKeyV1` ticket. Redemption binds credentials and roles to a durable device identity using a five-step protocol. |
-| Role | `client` may request inference, `worker` contributes resources, and `client+worker` requests both grants. |
-| Adapter | A versioned weight delta attached to a compatible base. Readiness applies to the exact active mixture. |
-| Gateway | Client-facing ingress and routing. Embedded loopback supports local integration sessions. Standalone ingress can route across cells under narrowed authority. |
-| Relay | An optional self-hosted transport hop for paths that cannot connect directly. It forwards opaque inference streams and separates bootstrap authority from inference authority. |
+FDC runs models with the computers you give it. Here’s what each piece does, from a single computer to several connected clusters.
 
-The control plane distinguishes an accepted deployment record from a live group. A group becomes ready after workers have prepared and admitted its resources. Use [model discovery](/fdc-cli/models/discovery-and-catalogs/) to find candidates, [deployment](/fdc-cli/models/deploying-models/) to record intent and [diagnostics](/fdc-cli/workloads-and-security/diagnostics-and-observability/) to check the live path.
+## What runs your model
+
+- **Host.** A computer running FDC services. You can start a control service and a worker together on the same host.
+- **Worker.** The program that loads models and does the math. It reports what CPU, GPU, memory, and disk space it can use.
+- **Control service.** The program that tracks workers and models and decides where to send requests. It stores shared cluster records in etcd, a separate service.
+- **Cluster (cell).** A group of workers managed by control. When several cells connect, each deployment still belongs to its home cell.
+- **Deployment.** A named version of a model you want to serve. A worker group is ready once it has prepared the model and can take requests.
+- **Adapter.** A small set of extra weights that gives a compatible base model a specialty, such as reviewing code. Workers prepare the specific adapters you want to use together.
+
+## How devices and clients connect
+
+- **Join key.** An invitation with an expiry date and a set of permissions. A device can join as a `client` to send requests, a `worker` to share resources, or `client+worker` for both. Joining with a key from the CLI is coming in a future release.
+- **Gateway.** The address your app sends requests to. FDC can start one for a local client session, or you can run a standalone gateway to reach multiple clusters from one URL.
+- **Relay.** A service you can run to connect devices that can’t reach one another directly. It passes encrypted inference traffic between them without reading its contents.
+
+[Find a model](/fdc-cli/models/discovery-and-catalogs/), [load it on your workers](/fdc-cli/models/deploying-models/), and [check that it can take requests](/fdc-cli/workloads-and-security/diagnostics-and-observability/).

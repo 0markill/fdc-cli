@@ -1,32 +1,47 @@
 ---
 title: Self-hosted relay
-description: Run an FDC relay when direct paths are unavailable.
+description: Connect FDC devices across home, office, or cloud networks through a relay you run.
 ---
 
-FDC starts with relay mode `off`. Use a direct connection on one machine or a reachable LAN. For peers behind network boundaries, provision and advertise a self-hosted relay through the relevant host role configuration. The current `fdc create` accepts only `--relay off`.
+Run a relay you control when your FDC devices can't reach each other directly. For example, a worker on your home Wi-Fi and a cloud machine can both reach a relay even when their firewalls block direct connections.
+
+FDC uses direct connections by default. The current `fdc create` accepts only `--relay off`. To use a relay, set and advertise its addresses in the host role configs.
 
 ## Understand the links
 
-| Link | Purpose |
-| --- | --- |
-| Enrolling device to bootstrap listener | The device connects via server-authenticated TLS with a bootstrap reservation for enrollment. |
-| Authority-side bootstrap peer | The authority-side peer attaches to the same bootstrap circuit so the enrollment exchange can cross the relay. |
-| Enrolled peer to enrolled peer | Both inference legs attach to the inference listener with mTLS and a matching inference reservation. End-to-end inference data remains opaque to the relay. |
+Your relay listens at one address for devices joining the cluster and another for model traffic. When a device joins, it checks the relay's TLS certificate. The cluster's control side connects to the same relay to complete the exchange.
 
-Bootstrap and inference use independent Ed25519 ticket issuers. Keep both legs of a circuit on the same relay instance. Use distinct relay endpoints and advertised identities when deploying multiple relays.
+For model requests, both ends present certificates and matching permission for the relay connection. Your devices encrypt model traffic end to end, so the relay passes it along without reading prompts or replies. Use separate ticket-signing keys for joining devices and for model traffic.
+
+If you run more than one relay, give each its own address and advertised identity. Both ends of any one connection must reach the same relay instance.
 
 ## Run the component
 
+Set up `relay.toml` on a machine your devices can reach.
+
+| Setting | What to put there |
+| --- | --- |
+| `relay_mode` | The advertised address for devices joining the cluster. Use `tls://` or `https://` and include the port. |
+| `bootstrap_listen` and `inference_listen` | The addresses to bind for joining devices and model traffic. |
+| `revocations_file` | The file that tracks all revoked permissions. On Unix, send `SIGHUP` to reload it. |
+| `[tls]` | Set `certificate_pem` and `private_key_pem` for the relay. Set `inference_client_ca_pem` to the CA that verifies client certificates for model traffic. |
+| `[issuers]` | Set separate `bootstrap` and `inference` public keys so the relay can verify each kind of ticket. |
+| `[ceilings]` | Limit active connections, reserved slots for devices joining, byte rate, per-connection buffers, and idle time. See the [relay config reference](/fdc-cli/reference/configuration/#relay) for the field names. |
+
+Start the relay in the foreground. The wrapper looks for `fdc-relay` beside the running `fdc` executable.
+
 ```sh
 fdc relay serve --config ./relay.toml
-# Or invoke the standalone component directly.
+```
+
+If your installer put the component in a subdirectory, call the standalone binary from that location. It starts the same service.
+
+```sh
 fdc-relay serve --config ./relay.toml
 ```
 
-The CLI wrapper resolves `fdc-relay` beside the running `fdc` executable. If your installer placed it in a component subdirectory, invoke the standalone binary from there.
+Check the service logs and confirm that both listeners accept connections from the networks that need them.
 
-The relay config expects `relay_mode`, `bootstrap_listen`, `inference_listen`, `revocations_file` and the `[ceilings]`, `[tls]` and `[issuers]` tables. The advertised URL in `relay_mode` uses `tls://` or `https://` with an explicit port. The TLS fields are `certificate_pem`, `private_key_pem`, `inference_client_ca_pem`. Set `bootstrap` and `inference` issuer public keys separately. Relay ceilings bound active circuits, bootstrap reservations, byte rate, per-circuit buffers and idle time. On Unix, `SIGHUP` reloads the cumulative revocation file.
-
-`fdc relay status` is exposed by the wrapper. The standalone parser currently supports serve only. Use supervisor logs and the bootstrap and inference socket checks to verify liveness and readiness.
-
-For Kubernetes, follow the [relay deployment steps](/fdc-cli/deployment/kubernetes/#deploy-the-relay). The qualification ledger records live loopback nested TLS and mTLS coverage. WAN throughput and jitter across double NAT and carrier-grade NAT remain open qualification items.
+:::note
+`fdc relay status` is coming in a future release. For Kubernetes, use the TCP health checks in the [relay deployment example](/fdc-cli/deployment/kubernetes/#deploy-the-relay).
+:::

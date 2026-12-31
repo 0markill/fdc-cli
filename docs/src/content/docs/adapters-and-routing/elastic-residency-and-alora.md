@@ -1,34 +1,49 @@
 ---
-title: Elastic residency and aLoRA
-description: Track adapter registration, disk cache, memory residency and effective prefix reuse.
+title: Automatic adapter loading and aLoRA
+description: See how FDC loads and caches adapters and how aLoRA can reuse the start of a prompt.
 ---
 
-| Desired state | Meaning |
+FDC can keep frequently used adapters in memory, cache verified copies on disk, and unload idle adapters to free memory. With activated LoRA, or aLoRA, it can also reuse the start of a prompt when you switch between compatible adapters.
+
+## How workers load and unload adapters
+
+| State | What it means for you |
 | --- | --- |
-| `Registered` | The catalog knows the adapter artifact. |
-| `Cached` | A worker keeps a verified disk copy for future preparation. |
-| `Elastic` | Memory residency can be reclaimed when eligible within policy and physical accounting. |
-| `Pinned` | An explicit residency commitment keeps the adapter loaded according to its assignment. |
+| `Registered` | FDC knows about the adapter and where workers can find it. |
+| `Cached` | A worker has a verified copy on disk that it can load later. |
+| `Elastic` | The worker can unload the adapter once it's idle and policy allows it to free the memory. |
+| `Pinned` | The adapter stays in memory as long as its assignment calls for it. |
 
-Disk cache, memory residency and readiness are independent observations. For example, an elastic load can stay ready after its separate disk copy is dropped. Dispatch requires the exact active mixture to be ready. Eviction withdraws readiness, waits for active use and physical cleanup, and then returns the backing capacity.
+By default, workers cache files when they're needed. You can also arrange for selected worker pools to cache them ahead of time. Workers can share authorized copies to avoid downloading the same file repeatedly. If a store limits downloads, a worker may have to wait for its copy.
 
-The default cache placement is lazy. Eager placement targets selected worker pools. Fleet cache coordination coalesces duplicate materialization and prefers authorized peer copies before origin. Object-store throttling can defer fetches. The storage ledger also funds etcd, downloads and recovery headroom.
+A disk copy and a loaded adapter have separate lifetimes. A worker can still serve an adapter in memory after its disk copy is gone. Before unloading an adapter, FDC stops sending it new work, waits for active requests to finish, and then frees the memory. Requests can run once a worker group has the exact set of adapters they need ready.
+
+Inspect the adapter to see its record and any available worker state.
 
 ```sh
-fdc adapter warm ADAPTER_ID --to-disk
 fdc adapter inspect ADAPTER_ID
 ```
 
-`warm --to-disk` parses but currently requires a compatible control client. Inspect reports the available adapter record and worker state.
+:::note
+Warming an adapter on disk from the CLI is coming in a future release. This command form asks a worker to cache the file ahead of time.
 
-## T6 effective prefix reuse
+```sh
+fdc adapter warm ADAPTER_ID --to-disk
+```
+:::
 
-Activated LoRA starts taking effect at a declared invocation boundary. On an eligible path, FDC can reuse prefix work before that boundary across compatible aLoRA requests. Reuse is scoped to the effective model state and the actual compatible prefix. The engine covers hot reuse, cold restore and prefill/decode handoff for eligible cases.
+## Reuse the start of a prompt with aLoRA
 
-Opt in at the top level of participating worker and control startup documents.
+An aLoRA adapter kicks in only after a trigger in the prompt. Until that point, the base model has done the same work for requests that share the same opening text and compatible model state. For example, if two requests start with the same instructions and document, FDC can reuse that work when they switch to different compatible aLoRA adapters.
+
+This reuse can use saved prompt state already in memory or restore it when available. On supported setups, that state can also pass from the machines reading prompts to the ones streaming replies.
+
+:::tip
+To try this preview, add the following name to `performance_enhancements` at the top level of each participating worker and control config, before any tables. If you already have a list, add it to that list.
+:::
 
 ```toml
 performance_enhancements = ["alora_effective_prefix_reuse"]
 ```
 
-T6 is distinct from `exact_prefix_reuse`. Match enabled and disabled runs on the same model and workload before attributing a TTFT or throughput change to T6. The real-model graduation campaign remains pending.
+The `exact_prefix_reuse` setting covers ordinary exact prompt reuse. The aLoRA setting adds reuse across compatible adapter requests before their triggers. To see what it changes for you, compare the same model and workload with the aLoRA setting enabled and disabled.

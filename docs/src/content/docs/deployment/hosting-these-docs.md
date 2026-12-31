@@ -3,9 +3,11 @@ title: Hosting these docs
 description: Build the static documentation site and operate an optional release mirror.
 ---
 
+Build these docs to preview your edits or host your own copy of the FDC site. If you also distribute FDC releases, the site container can serve them from a read-only directory.
+
 ## Build and verify
 
-From the distribution repository root, enter `docs/` and run the build with a Node version supported by the locked Astro release. GitHub Actions and the container use current Node 22.
+Start in the distribution repository root and use a Node version supported by the locked dependencies. The docs workflow and container use Node 22. See the minimum version in `docs/package.json`.
 
 ```sh
 cd docs
@@ -15,36 +17,44 @@ npm run check:links
 npm run preview
 ```
 
-The output is `docs/dist/`. Serve that directory under `/fdc-cli/`. Use the preview URL under that prefix. Pagefind indexes the rendered site during the build. Keep its search files with the generated pages and asset directories. To change the canonical deployment URL and prefix, update `site` and `base` in `astro.config.mjs` and the explicit internal links.
+The build writes the site to `docs/dist/`. The link check verifies pages and anchors. When preview starts, open the printed address under `/fdc-cli/`.
+
+Serve the entire output directory under `/fdc-cli/`. Keep the Pagefind search index and assets with the pages so search and styling work. If you change the site’s public URL or path, update `site` and `base` in `docs/astro.config.mjs` and update the explicit internal links.
 
 ## GitHub Pages
 
-The repository’s `.github/workflows/docs.yml` installs from the lockfile, builds the site, uploads `docs/dist` as a Pages artifact and deploys it. Set the Pages source to GitHub Actions for the repository. The configured canonical URL is [0markill.github.io/fdc-cli](https://0markill.github.io/fdc-cli/).
+In your repository’s Pages settings, choose **GitHub Actions** as the source. The workflow in `.github/workflows/docs.yml` installs the locked dependencies, builds the site, and publishes `docs/dist/`.
+
+Once the workflow finishes, open the deployment URL it reports. The configured public site is [0markill.github.io/fdc-cli](https://0markill.github.io/fdc-cli/).
 
 ## Self-hosted container
 
-From the repository root, build and launch the Caddy image.
+From the repository root, build the Caddy image and run it on port 8080.
 
 ```sh
 docker build -f deploy/docs-container/Dockerfile -t fdc-docs .
 docker run --rm -p 8080:80 fdc-docs
 ```
 
-Open `http://localhost:8080/fdc-cli/`. The container redirects `/` to the docs base and serves hashed assets separately from page content.
+Open `http://localhost:8080/fdc-cli/`. Visiting `/` redirects you there. Caddy serves the generated assets with longer cache lifetimes than the pages.
 
 ## Release mirror
 
-Mount a read-only volume containing `download/v0.4.0/`, `latest/download/` and optional `latest.json` beneath the mirror root.
+1. Create a `mirror/` directory with `download/v0.4.0/` for the pinned release and `latest/download/` for the latest release. You can also put `latest.json` at the top level.
+2. Put the platform archives and `SHA256SUMS` in each applicable download directory. For the updater, include the signed `release-<target>.json` files or `release.json`. Keep the original signed manifests and verified archives when mirroring a release.
+3. Mount the directory read-only in the site container.
 
-```sh
-docker run --rm -p 8080:80 -v "$PWD/mirror:/srv/releases:ro" fdc-docs
-```
+   ```sh
+   docker run --rm -p 8080:80 -v "$PWD/mirror:/srv/releases:ro" fdc-docs
+   ```
 
-Place the target archives and `SHA256SUMS` in each applicable download directory. Include signed `release-<target>.json` files or `release.json` for the updater. Preserve the signed manifest and verified archive bytes when mirroring an existing release. Publish the mirror through HTTPS for installer and updater use.
+   The container serves the files under `/releases/`. Publish the mirror through HTTPS for installers and updaters.
+
+Give the installer the release root in `FDC_MIRROR`. Give the updater a specific download directory in `FDC_RELEASE_URL`. Replace the example domain with your own.
 
 ```sh
 FDC_MIRROR=https://mirror.example.org/releases sh ./install.sh --version v0.4.0
 FDC_RELEASE_URL=https://mirror.example.org/releases/latest/download fdc update --check
 ```
 
-The installers expect a release root in `FDC_MIRROR`. The updater expects a download directory in `FDC_RELEASE_URL`. See [installation](/fdc-cli/getting-started/installation/#air-gapped-and-self-hosted-installs) and [release verification](/fdc-cli/releases/downloads/#verify-before-installing).
+The first command installs the pinned version. The second verifies the signed manifest and reports version information. See [offline and mirror installs](/fdc-cli/getting-started/installation/#air-gapped-and-self-hosted-installs) and [release verification](/fdc-cli/releases/downloads/#verify-before-installing).

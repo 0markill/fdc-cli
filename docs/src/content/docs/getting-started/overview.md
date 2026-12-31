@@ -3,14 +3,20 @@ title: Overview
 description: Run inference using the compute, memory, storage and network available to your fleet.
 ---
 
-FDC runs model inference across heterogeneous machines. The engine discovers permitted CPU and accelerator devices through the worker backend registry. Metal on Apple Silicon, CUDA on compatible NVIDIA hosts, other available ggml backends, CPU execution, system RAM, and local storage all contribute where the execution path supports them.
+FDC lets you run AI models on computers you already have. Start on one computer, then add workers to share the work across your network.
 
-GPU memory can improve placement and throughput. CPU and unified-memory execution are first-class options. Where the model and worker support bounded SSD streaming, the worker can keep selected weights on disk and stage them within its storage and memory budget. It still needs working memory for compute, staging and request state such as the KV cache.
+## Use the hardware you have
 
-| Topology | Use it when | Set up |
-| --- | --- | --- |
-| One machine | You want a local inference endpoint or a development cell. | Run control and worker on the same host. Use a [managed local configuration](/fdc-cli/getting-started/quickstart/). |
-| LAN | You want additional compute behind a trusted network boundary. | Configure worker and control endpoints that can reach one another and enroll authorized devices. See [networks and join keys](/fdc-cli/networking-and-scale/networks-and-join-keys/). |
-| Internet or multiple cells | Direct addresses are unreachable or you operate several cells. | Configure the [self-hosted relay](/fdc-cli/networking-and-scale/self-hosted-relay/) for the link or a [federated gateway](/fdc-cli/networking-and-scale/federation-and-gateway/) for cross-cell ingress. |
+You can start with a CPU and system RAM. FDC can also use Apple Metal and unified memory, NVIDIA CUDA and GPU memory, or other backends supported by your worker. GPU memory (VRAM) can speed up a model.
 
-Start with a small model and confirm a ready group before increasing context, concurrency or model size. Model discovery, host capacity and readiness describe different conditions. A catalog entry establishes that a model was found. Readiness establishes that a worker group is prepared for that deployment.
+With a compatible model and worker, FDC can read parts of the model from an SSD as it needs them. Leave enough memory for the math, the data coming off disk, and the conversation context the model is using.
+
+## Pick a setup
+
+| If you want to… | Start here |
+| --- | --- |
+| Run a model on your own computer | Start the control service and worker together. One takes requests and the other runs the model. [Follow the quickstart](/fdc-cli/getting-started/quickstart/) |
+| Share work across your local network | Connect authorized workers to the control service on a network where they can reach one another. [Learn about networks and join keys](/fdc-cli/networking-and-scale/networks-and-join-keys/) |
+| Connect devices or clusters across the internet | Run a [relay](/fdc-cli/networking-and-scale/self-hosted-relay/) when devices can’t connect directly. Use a [gateway](/fdc-cli/networking-and-scale/federation-and-gateway/) to give clients one address for multiple clusters. |
+
+Try a small model first. When you find one in a catalog, deploy it so your workers know which file to load. Wait until a worker group reports that it’s ready before sending a prompt. Once it works, you can try a larger model, longer prompts, or more requests at a time.

@@ -3,16 +3,36 @@ title: Sessions
 description: Save and resume inference state in its active network context.
 ---
 
-Session commands manage saved inference state. Use the same context and authority that owns the session. A saved engine session is independent of the short-lived credential created for `fdc run`.
+Save a session when you want to come back to a model’s working state later. Use the same FDC context and credentials that own the session when you return.
+
+## Find and save a session
+
+List your sessions, then inspect the one you want to keep. Replace `SESSION_ID` with its ID.
 
 ```sh
 fdc session list
 fdc session inspect SESSION_ID
+```
+
+To save the session, give FDC the ID of an existing request. The `--request` flag tells FDC which request’s state to save.
+
+```sh
 fdc session save SESSION_ID --request REQUEST_ID
+```
+
+## Restore or remove a session
+
+Check the saved session with `fdc session inspect SESSION_ID` before restoring it. When you’re done with a saved session, remove it from the network.
+
+```sh
 fdc session restore SESSION_ID
 fdc session remove SESSION_ID
 ```
 
-Save references an existing request ID. Restore uses the saved session identity. Inspect its status before reuse and remove state when its retention is no longer needed.
+:::note
+A saved session stores model state. The short-lived credential from `fdc run` gives a client access for one launch.
+:::
 
-`fdc session fork SESSION_ID NAME` is parsed, but the current handler returns `session fork RPC unavailable`. The supported save, restore and remove verbs delegate to the corresponding control operations.
+### Copy a session
+
+Coming in a future release. The command form is `fdc session fork SESSION_ID NAME`.

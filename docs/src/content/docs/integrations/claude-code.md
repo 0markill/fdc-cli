@@ -3,67 +3,66 @@ title: Claude Code
 description: Configure and verify the Claude Code integration for FDC.
 ---
 
-Claude Code uses the Anthropic Messages API. The executable is `claude`. The base URL is the loopback origin, without `/v1`.
+Use **Claude Code** with a model running on your machine or shared through FDC.
 
-| Manifest field | Value |
-| --- | --- |
-| ID | `claude-code` |
-| Category | `harness` |
-| Protocol | `anthropic_messages` |
-| Detection | `binary = "claude"` |
-| Live probe fixture | `claude-messages-tool-turn.json` |
-| Transform | `claude_settings` |
-| Config path | `~/.claude/settings.json` |
+<a id="start-a-session"></a>
 
-## Child process environment
+## Quick start (zero config changes)
 
-| Variable | Manifest source |
-| --- | --- |
-| `ANTHROPIC_BASE_URL` | `loopback_origin` |
-| `ANTHROPIC_API_KEY` | `session_token` |
-
-FDC resolves these values per launch. See [integration setup](/fdc-cli/integrations/) for loopback and upstream credentials.
-
-## Start a session
+Install the `claude` executable and [connect FDC to your model API](/fdc-cli/integrations/#connect-the-active-context).
 
 ```sh
-fdc init --integration claude-code
 fdc run claude-code
 ```
 
-## Opt in to a config write
+FDC opens Claude Code with a local API URL and a temporary key for the session. Select your deployed model by its public name.
 
-Replace `my-model` with your deployment’s public name. Use the same port for launch when the client connects over HTTP.
+<a id="opt-in-to-a-config-write"></a>
+
+## Save it permanently (optional)
+
+Save the model name and API address in `~/.claude/settings.json`. Replace `my-model` with your model's public name. Use the same local port when you save the settings and start Claude Code.
 
 ```sh
 fdc init --integration claude-code --write-config --model my-model --port 8765
 fdc run claude-code --port 8765
 ```
 
-The transform sets the model and Anthropic origin in Claude Code settings. The API key is injected in the child environment.
+The first command prints the settings FDC wrote. The second opens Claude Code with those settings and supplies a temporary key.
 
-## Roll back managed fields
+<a id="roll-back-managed-fields"></a>
+
+Use this command to restore the previous model and API address.
 
 ```sh
 fdc integrations rollback claude-code
 ```
 
-The rollback plan compares these managed fields before restoring them.
+Look for `Managed settings restored`. If a setting changed after FDC wrote it, see [config recovery](/fdc-cli/integrations/#recover-a-config-edit).
 
-- `env.ANTHROPIC_BASE_URL`
-- `model`
+<a id="verify-the-protocol"></a>
 
-## Verify the protocol
+## Check that it works
 
-After setting up the context’s API origin and credential, run a streaming tool-call probe using a model that supports tool calling.
+Use the public name of a model that can stream a tool call. The check sends a request to your model API using the same format as Claude Code.
 
 ```sh
 fdc doctor --integration claude-code --live --model my-model
 ```
 
-Success reports `Streaming tool call received`. This probes the upstream protocol independently of the client application.
+Look for `Streaming tool call received`. To check Claude Code itself, send a prompt from the session you opened above.
 
-## Shipped manifest
+<a id="child-process-environment"></a>
+
+## Details & plugin manifest
+
+To preview the integration without writing settings, run `fdc init --integration claude-code`.
+
+Claude Code uses the Anthropic Messages API. FDC gives Claude Code a local URL through `ANTHROPIC_BASE_URL` and a temporary key through `ANTHROPIC_API_KEY`. Claude Code adds the API path to the base URL.
+
+<a id="shipped-manifest"></a>
+
+<details><summary>View plugin manifest (integration.toml)</summary>
 
 ```toml
 schema_version = 1
@@ -85,3 +84,5 @@ ANTHROPIC_API_KEY = "session_token"
 kind = "claude_settings"
 path = "~/.claude/settings.json"
 ```
+
+</details>

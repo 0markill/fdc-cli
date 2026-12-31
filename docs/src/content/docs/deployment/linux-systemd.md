@@ -3,25 +3,58 @@ title: Linux systemd
 description: Install the engine payload and manage host, worker or control units on Linux.
 ---
 
-Use the Linux engine package for systemd. The lean [CLI installer](/fdc-cli/getting-started/installation/) installs binaries and selected components. The engine package includes service templates and an installer that renders the install path into them.
+Run FDC under systemd if you want it to start at boot and keep its logs in the system journal. The Linux engine package includes the installer and service files you need.
 
-From the extracted engine package, install the managed host unit into a root-owned destination. Ensure that etcd, model artifacts and role configuration are available before starting it.
+## 1. Install the host service
+
+Download and extract the Linux host package, then open a terminal in the extracted directory. Use the [CLI installer](/fdc-cli/getting-started/installation/) separately if you also need the `fdc` command.
 
 ```sh
 sudo sh ./scripts/install-linux.sh /opt/fdc host
+```
+
+The installer prints `installed /etc/systemd/system/fdc-host.service`. It sets up the `fdc` service account and gives it access to the state and model directories. Use a root-owned destination such as `/opt/fdc`.
+
+## 2. Configure your host
+
+Open `/opt/fdc/config/host.toml` to see which roles the service will start. Edit the role files next to it. Start etcd at the address in your control config, then supply the model files and identities referenced by the deployment config. The [configuration examples](/fdc-cli/reference/configuration/#roles-and-artifact-roots) explain where these settings go.
+
+## 3. Start FDC and check the logs
+
+Reload systemd so it sees the installed unit, then start FDC and enable it at boot.
+
+```sh
 sudo systemctl daemon-reload
 sudo systemctl enable --now fdc-host.service
 sudo systemctl status fdc-host.service
+```
+
+Look for `active (running)`. To follow the logs as FDC starts its roles, run:
+
+```sh
 sudo journalctl -u fdc-host.service -f
 ```
 
-| Installer mode | Unit | Config |
+If you kept the loopback development addresses, import the operator profile from the extracted package into a new context called `local`. The status command then reports your connected workers and ready deployments.
+
+```sh
+fdc --context local profile import --file ./config/fdcctl.toml
+fdc --context local status
+```
+
+For an authenticated deployment, use an [operator profile for that network](/fdc-cli/reference/configuration/#context-and-credentials).
+
+## Pick a different installer mode
+
+Use the managed host service to start the roles in one config. For separate services, choose the control or worker mode and use the corresponding unit in the commands above. Give each listener one service owner.
+
+| Installer mode | Unit | Config under the install directory |
 | --- | --- | --- |
 | `host` | `fdc-host.service` | `config/host.toml` |
 | `control` | `fdc-control.service` | `config/control.toml` |
 | `worker` | `fdc-worker.service` | `config/worker.toml` |
-| `none` | No unit installed | Run roles manually |
+| `none` | Run roles yourself | Choose the role config to pass to its binary. |
 
-The unit runs as the `fdc` service user. Use either the managed host unit or separate role units for a given role and listener. The installer makes the state and model directories usable by the service account. The control and worker units start their corresponding binaries with the role config file as a positional argument.
+The separate control and worker units pass the config file as the first argument to the corresponding binary.
 
-On a serving host, drain the worker with [host operations](/fdc-cli/networking-and-scale/hosts-and-hardware/) before stopping its unit. After a config change, restart the applicable service and verify `fdc status`. See [configuration](/fdc-cli/reference/configuration/) for the boundaries between supervisor and worker budgets.
+Before stopping or restarting a service that’s handling requests, [drain its worker](/fdc-cli/networking-and-scale/hosts-and-hardware/). After a config change, restart the service and check `fdc status` again.
