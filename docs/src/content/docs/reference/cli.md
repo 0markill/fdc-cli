@@ -537,7 +537,7 @@ FDC verifies the signed manifest and reports the current and available versions.
 | --- | --- |
 | `--check` | Read and verify the manifest and check versions. This takes precedence over `--dry-run` if you pass both. |
 | `--dry-run` | Verify the manifest and see the install directory and selected archives before changing files. |
-| `--version <vX.Y.Z>` | Choose a release tag such as `v0.4.0`. |
+| `--version <vX.Y.Z>` | Choose a release tag such as `v0.4.2`. |
 | `--components <list>` | Include available components, such as `gateway,relay,host,adapter-tools`, separated by commas. |
 | `--backends <list>` | Update the managed host too, and choose its GPU support. Takes the same values as [fdc create](#fdc-create). Without it, FDC keeps the backends you have. |
 | `--release-url <url>` | Use a particular release download directory. The environment fallback is `FDC_RELEASE_URL`. |

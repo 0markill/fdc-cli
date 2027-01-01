@@ -40,7 +40,7 @@ Open `http://localhost:8080/fdc-cli/`. Visiting `/` redirects you there. Caddy s
 
 ## Release mirror
 
-1. Create a `mirror/` directory with `download/v0.4.0/` for the pinned release and `latest/download/` for the latest release. You can also put `latest.json` at the top level.
+1. Create a `mirror/` directory with `download/v0.4.2/` for the pinned release and `latest/download/` for the latest release. You can also put `latest.json` at the top level.
 2. Put the platform archives and `SHA256SUMS` in each applicable download directory. For the updater, include the signed `release-<target>.json` files or `release.json`. Keep the original signed manifests and verified archives when mirroring a release.
 3. Mount the directory read-only in the site container.
 
@@ -53,7 +53,7 @@ Open `http://localhost:8080/fdc-cli/`. Visiting `/` redirects you there. Caddy s
 Give the installer the release root in `FDC_MIRROR`. Give the updater a specific download directory in `FDC_RELEASE_URL`. Replace the example domain with your own.
 
 ```sh
-FDC_MIRROR=https://mirror.example.org/releases sh ./install.sh --version v0.4.0
+FDC_MIRROR=https://mirror.example.org/releases sh ./install.sh --version v0.4.2
 FDC_RELEASE_URL=https://mirror.example.org/releases/latest/download fdc update --check
 ```
 

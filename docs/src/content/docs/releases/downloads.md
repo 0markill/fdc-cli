@@ -5,7 +5,7 @@ description: Choose an archive, verify its integrity and update a CLI or optiona
 
 Download FDC for your computer, or use the updater if you already have the CLI. For a local model, you’ll also want the host package, which includes the programs that load and run it.
 
-The latest release is **v0.4.1**. It lets you warm adapters ahead of traffic, serve an adapter set under its own model name, and prune old adapters from a manifest. [See what’s new](/fdc-cli/releases/whats-new/)
+The latest release is **v0.4.2**. It ships all five targets (including Linux ARM64), detached `metal`, `blas`, `vulkan`, and `cuda12` backend bundles, System One decision models, hosted gateway routing, and new opt-in speedups. [See what’s new](/fdc-cli/releases/whats-new/)
 
 ## Choose an archive
 
@@ -15,12 +15,13 @@ Find the published archives and checksums on [GitHub Releases](https://github.co
 | --- | --- | --- | --- |
 | macOS | Apple Silicon | `aarch64-apple-darwin` | `fdc-aarch64-apple-darwin.tar.gz` |
 | macOS | Intel | `x86_64-apple-darwin` | `fdc-x86_64-apple-darwin.tar.gz` |
+| Linux | ARM64, glibc | `aarch64-unknown-linux-gnu` | `fdc-aarch64-unknown-linux-gnu.tar.gz` |
 | Linux | x86-64, glibc | `x86_64-unknown-linux-gnu` | `fdc-x86_64-unknown-linux-gnu.tar.gz` |
 | Windows | x86-64, MSVC | `x86_64-pc-windows-msvc` | `fdc-x86_64-pc-windows-msvc.zip` |
 
 The core download includes `fdc` and its `plugins/` directory. Keep them together when you unpack the archive. You can use the CLI to connect to an existing host without Python or a local inference engine.
 
-To run models on this machine, add the host package. It includes `fdcctl`, the control service, and the worker. Use a matching `ggml-backends-*` bundle where available to add hardware support. You can also download `fdc-gateway` and `fdc-relay` as standalone services, or `fdc-adapter-tools` for Python tools that work with model adapters.
+To run models on this machine, add the host package. It includes `fdcctl`, the control service, the worker, and `etcd v3.7.1`. Add a matching detached backend bundle (`metal`, `blas`, `vulkan`, or `cuda12`, depending on your target) to enable GPU acceleration; NVIDIA drivers and Vulkan loaders remain host prerequisites. You can also download `fdc-gateway` and `fdc-relay` as standalone services, or `fdc-adapter-tools` for Python tools that work with model adapters.
 
 ## Verify before installing
 
@@ -30,7 +31,7 @@ To run models on this machine, add the host package. It includes `fdcctl`, the c
 
 ## Update
 
-If you run your own hosts on v0.4.0, [read what changes for your cluster](/fdc-cli/releases/whats-new/) before you move them to v0.4.1. Update all of them together.
+If you run your own hosts on v0.4.0 or v0.4.1, [read what changes for your cluster](/fdc-cli/releases/whats-new/) before you move them to v0.4.2. Update all of them together.
 
 To see what’s available, check the signed release. FDC prints your current version and the one it found.
 
@@ -41,7 +42,7 @@ fdc update --check
 To preview an exact version with optional components, name the release and components in a dry run. FDC prints where it would install the files and which components it would use. Both the check and the dry run verify the manifest without downloading the archives.
 
 ```sh
-fdc update --dry-run --version v0.4.1 --components gateway,relay
+fdc update --dry-run --version v0.4.2 --components gateway,relay
 ```
 
 To update from the latest signed release and include the gateway and relay, run the update without the dry-run option.

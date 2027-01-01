@@ -30,7 +30,7 @@ runtime_prefix_block_tokens = 64
 
 If you already have a `[process]` table, add the line to it. To add several features, put all their names in one list. You can add and remove in the same file, but don't combine either one with `performance_enhancements`. That stops the role from starting, and so does a misspelled name. See [performance settings](/fdc-cli/reference/configuration/#performance) for every name on this page and what it needs.
 
-The add and remove settings aren't in the v0.4.1 download. There, write the whole list in `performance_enhancements`, and include `exact_prefix_reuse` to keep prompt reuse. [See what came after v0.4.1](/fdc-cli/releases/whats-new/#on-the-engines-main-branch)
+These add and remove settings are included in v0.4.2. On older v0.4.1 downloads, write the whole list in `performance_enhancements` and include `exact_prefix_reuse` to keep prompt reuse. [See what's new in v0.4.2](/fdc-cli/releases/whats-new/)
 
 The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs/performance-configuration.md) list every name, where it goes, and the settings it reads.
 

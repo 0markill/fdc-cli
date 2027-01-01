@@ -1,47 +1,56 @@
 ---
-title: What's new in v0.4.1
-description: Warm adapters ahead of traffic, serve adapter sets under their own model name, and prune old adapters from a manifest.
+title: What's new in v0.4.2
+description: All 5 targets including Linux ARM64, detached CUDA 12 and Vulkan bundles, System One decision models, hosted gateway routing, and new opt-in speedups.
 ---
 
-FDC v0.4.1 gives you more control over adapters: load them before traffic arrives, call a set by name, and keep your cluster in step with a manifest.
+FDC v0.4.2 ships all five targets together — including Linux ARM64 and detached `cuda12` and `vulkan` bundles for Windows and Linux — along with System One decision models, hosted gateway routing, and new opt-in prompt and drafting features.
 
-:::caution[Updating a v0.4.0 cluster]
-A v0.4.1 cluster can't read v0.4.0 cluster records, and the two versions don't connect to each other. Update every host together and plan to start with an empty cluster store: deploy your models, register your adapters, and have your devices join again. Saved sessions and background jobs don't carry over, so collect any job results you need first.
-:::
+## All 5 targets and detached GPU bundles
 
-## Warm an adapter before you need it
+Every release download is verified and Ed25519-signed offline, and every archive stays under 2 GiB with no split parts:
 
-Run `fdc adapter warm` to load an adapter before the first request needs it. Add `--to-disk` to save a verified copy on a worker's disk and leave model memory free. [Warm an adapter](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#warm-an-adapter-before-you-need-it)
+- **macOS Apple Silicon** (`aarch64-apple-darwin`): host package + `metal` and `blas` bundles
+- **macOS Intel** (`x86_64-apple-darwin`): host package with 13 CPU SIMD modules
+- **Windows x86-64** (`x86_64-pc-windows-msvc`): host package + `vulkan` and `cuda12` bundles
+- **Linux ARM64** (`aarch64-unknown-linux-gnu`): host package + `vulkan` and `cuda12` bundles
+- **Linux x86-64** (`x86_64-unknown-linux-gnu`): host package + `vulkan` and `cuda12` bundles
 
-## Call an adapter set by name
+All three `cuda12` bundles include 174 `ggml-cuda` kernels compiled uncompressed for `sm_61` through `sm_120a`, plus bundled CUDA 12.8.1 runtime libraries (`libcudart`, `libcublas`, `libcublasLt`) and NVIDIA license notices. Your host's NVIDIA driver (`nvcuda.dll` / `libcuda.so.1`) and Vulkan loader (`vulkan-1.dll` / `libvulkan.so.1`) stay host prerequisites and aren't bundled.
 
-Activate a set with `--as code-reviewer`, and clients can ask for `code-reviewer` like any other model. The name stays tied to the exact adapter files you activated, so a replacement never slips in behind it. [Name an adapter set](/fdc-cli/adapters-and-routing/mixture-of-loras/#give-the-set-a-model-name)
+All archives passed architecture, export, linkage-closure, checksum, and signature verification. Physical GPU runtime qualification (`cuda12` on Windows/Linux and `vulkan`) runs separately from the build and remains open pending physical GPU test hosts.
 
-## Remove old adapters with one sync
+## Included in v0.4.2
 
-Run `fdc adapter sync --prune` to register what's missing from your manifest and remove the drained adapters you've dropped from it. If one of them isn't drained yet, prune stops and tells you which. [Sync a manifest](/fdc-cli/adapters-and-routing/adapter-lifecycle/#bulk-sync)
-
-[View the v0.4.1 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.1), or [download it](/fdc-cli/releases/downloads/).
-
-## On the engine's main branch
-
-These landed after v0.4.1. They're in the [engine source](https://github.com/0markill/fdc), not in the v0.4.1 download. They use a new wire protocol version, so update control and workers together.
+These use a new wire protocol version relative to v0.4.1, so update control and workers together.
 
 - **Gateway routing across clusters.** Route requests to your own clusters with `fdc run --gateway` and issue scoped gateway tokens with `fdc gateway delegate`. [Connect clusters through a gateway](/fdc-cli/networking-and-scale/federation-and-gateway/)
 - **Decision models.** Deploy a System One model and ask it to choose, score, or judge text through `POST /v1/systemone`. Every answer comes with probabilities. [Serve a decision model](/fdc-cli/models/deploying-models/#serve-a-decision-model)
 - **Decision models for routing.** Point a gateway route at a decision model on your own cluster with an `fdc://` address. It sees only the hints you allow, uses the caller's own permissions, and can say it doesn't know. [Host the decision model](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster)
 - **Stricter private routing.** A private request now skips every decision provider except an `fdc://` one or one on a loopback IP address. `local_decision_provider_id` has to name one of those too, or the gateway refuses the config. [Provider settings](/fdc-cli/reference/configuration/#gateway)
+- **Easier performance toggles.** Use `performance_enhancements_add` and `performance_enhancements_remove` to change individual features without rewriting the full default list. Check cluster-specific suggestions with `fdc advise`. [Execution and tuning](/fdc-cli/models/execution-and-tuning/)
 - **New prompt blocks saved to disk.** `kv_creation_tier_placement` writes a block to the SSD when it's made instead of waiting for it to be reused. [Save new prompt blocks](/fdc-cli/models/execution-and-tuning/#save-new-prompt-blocks-to-disk-right-away)
 - **Drafting on long prompts.** `bounded_draft_kv` keeps a small draft model working after the prompt outgrows its context. [Draft on long prompts](/fdc-cli/models/execution-and-tuning/#draft-on-prompts-longer-than-the-draft-models-context)
 - **Branched EAGLE-3.** `branched_eagle3` guesses several next tokens at once and checks them in one pass. [Try several next tokens](/fdc-cli/models/execution-and-tuning/#try-several-next-tokens-with-eagle-3)
-- **Change one feature, keep the defaults.** `performance_enhancements_add` and `performance_enhancements_remove` adjust the defaults, so you don't have to list everything you want to keep. [Turn features on](/fdc-cli/models/execution-and-tuning/#turn-features-on)
-- **Advice as you grow.** `fdc advise` measures your cluster and tells you what to change as you add machines or your traffic shifts. [Ask FDC what to change](/fdc-cli/models/execution-and-tuning/#ask-fdc-what-to-change)
-- **Easier second machine.** `fdc join --role worker` writes the worker's config, and hosts newly made with `fdc create --model` accept it and share requests between copies. [Start a worker after it joins](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins)
-- **Tests on live traffic.** Let FDC try a change within limits you set, and keep it only while it wins. Your current setup keeps running. [Let FDC test a change](/fdc-cli/models/execution-and-tuning/#let-fdc-test-a-change-on-live-traffic)
 
-`kv_creation_tier_placement`, `bounded_draft_kv`, and `branched_eagle3` are off until you name them in `worker.toml`. Tests on live traffic are off until you set them up in `control.toml`.
+The last three stay off until you name them in `worker.toml`.
 
-## Also in v0.4
+[View the v0.4.2 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.2), or [download it](/fdc-cli/releases/downloads/).
+
+## Also in v0.4.1
+
+FDC v0.4.1 gave you more control over adapters: load them before traffic arrives, call a set by name, and keep your cluster in step with a manifest.
+
+:::caution[Updating a v0.4.0 cluster]
+A v0.4.1+ cluster can't read v0.4.0 cluster records, and the two versions don't connect to each other. Update every host together and plan to start with an empty cluster store: deploy your models, register your adapters, and have your devices join again. Saved sessions and background jobs don't carry over, so collect any job results you need first.
+:::
+
+- **Warm an adapter before you need it.** Run `fdc adapter warm` to load an adapter before the first request needs it, or `--to-disk` to save a verified copy on disk. [Warm an adapter](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#warm-an-adapter-before-you-need-it)
+- **Call an adapter set by name.** Activate a set with `--as code-reviewer`, and clients can ask for `code-reviewer` like any other model. [Name an adapter set](/fdc-cli/adapters-and-routing/mixture-of-loras/#give-the-set-a-model-name)
+- **Remove old adapters with one sync.** Run `fdc adapter sync --prune` to register what's missing and remove drained adapters dropped from your manifest. [Sync a manifest](/fdc-cli/adapters-and-routing/adapter-lifecycle/#bulk-sync)
+
+[View the v0.4.1 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.1).
+
+## Also in v0.4.0
 
 v0.4.0 brought model setup, client sessions, and updates together in one CLI. Start with a local model, then add more workers or connect clusters as your setup grows.
 
@@ -59,13 +68,13 @@ A gateway gives clients an address to send requests to. FDC starts a local gatew
 
 ### Reuse a base model for different tasks
 
-An adapter adds a specialty to a model, such as writing tests or reviewing a patch. You can keep an adapter cached on disk, load it into memory when needed, and free that memory when it’s idle. Turn on `alora_effective_prefix_reuse` with `exact_prefix_reuse`, set a block size, and switching between compatible aLoRA adapters keeps the shared start of a prompt warm. [Use and cache adapters](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/)
+An adapter adds a specialty to a model, such as writing tests or reviewing a patch. You can keep an adapter cached on disk, load it into memory when needed, and free that memory when it's idle. Turn on `alora_effective_prefix_reuse` with `exact_prefix_reuse`, set a block size, and switching between compatible aLoRA adapters keeps the shared start of a prompt warm. [Use and cache adapters](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/)
 
 The optional Python Adapter Toolkit works offline. Use it to convert supported checkpoints to GGUF, make adapters smaller, merge compatible adapters, or evaluate a transfer to another base model. [Explore the Adapter Toolkit](/fdc-cli/adapters-and-routing/adapter-toolkit/)
 
 ### Check an update before you install
 
-Run `fdc update --check` to see your installed version and the latest signed release. Run `fdc update --dry-run` to list what would be installed. Both verify the publisher’s signature before reporting what’s available. [Find downloads and update instructions](/fdc-cli/releases/downloads/)
+Run `fdc update --check` to see your installed version and the latest signed release. Run `fdc update --dry-run` to list what would be installed. Both verify the publisher's signature before reporting what's available. [Find downloads and update instructions](/fdc-cli/releases/downloads/)
 
 Start with the [Quickstart](/fdc-cli/getting-started/quickstart/), add cheap capacity with [Spot Instances & Elastic Scaling](/fdc-cli/deployment/spot-and-elastic-scaling/), or look up a command in the [CLI reference](/fdc-cli/reference/cli/).
 

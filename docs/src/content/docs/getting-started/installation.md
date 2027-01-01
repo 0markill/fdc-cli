@@ -34,15 +34,15 @@ Next, [run a model on your computer](/fdc-cli/getting-started/quickstart/). If y
 
 If your computer can reach an internal server, you can download FDC from that server. Put the release files at your [mirror root](/fdc-cli/deployment/hosting-these-docs/#release-mirror) and bring a copy of the installer to the target machine.
 
-Point the installer to your mirror with `FDC_MIRROR`. These examples install the CLI and host package for v0.4.0. Replace the example URL with yours.
+Point the installer to your mirror with `FDC_MIRROR`. These examples install the CLI and host package for v0.4.2. Replace the example URL with yours.
 
 ```sh
-FDC_MIRROR=https://mirror.example.org/releases sh ./install.sh --version v0.4.0 --components host
+FDC_MIRROR=https://mirror.example.org/releases sh ./install.sh --version v0.4.2 --components host
 ```
 
 ```powershell
 $env:FDC_MIRROR = 'https://mirror.example.org/releases'
-.\install.ps1 -Version v0.4.0 -Components host
+.\install.ps1 -Version v0.4.2 -Components host
 ```
 
 If the computer has no network access, transfer the matching verified archives. Unpack them with the plugins and libraries in the same locations relative to their executables.
