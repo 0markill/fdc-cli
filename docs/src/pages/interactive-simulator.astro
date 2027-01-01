@@ -373,7 +373,7 @@ const machines = [
       $('ro-pass').textContent = seconds(pass.total);
       $('ro-rate').textContent = fmtRate(singleRate);
       $('ro-cluster').textContent = state.batch > 1 ? `${fmtRate(clusterRate)} (${state.batch}×)` : fmtRate(clusterRate);
-      $('ro-tokens').textContent = `${expected.toFixed(2)} / ${count ? (sum / count).toFixed(2) : '—'}`;
+      $('ro-tokens').textContent = `${expected.toFixed(2)} / ${count ? (sum / count).toFixed(2) : '-'}`;
       $('alpha-out').textContent = `${Math.round(state.alpha * 100)}%`;
       $('depth-out').textContent = state.k;
       $('tp-out').textContent = state.parallel === 'tp' ? `${state.tpWays}×` : 'PP';
@@ -433,7 +433,7 @@ const machines = [
           : pass.total > 1 ? `One pass every ${seconds(pass.total)}`
             : `${(1 / pass.total).toFixed(pass.total > 0.1 ? 1 : 0)} passes per second`;
       const expected = expectedTokensPerPass(state.alpha, depth());
-      $('ro-tokens').textContent = `${expected.toFixed(2)} / ${count ? (sum / count).toFixed(2) : '—'}`;
+      $('ro-tokens').textContent = `${expected.toFixed(2)} / ${count ? (sum / count).toFixed(2) : '-'}`;
     }
 
     let playing = true;

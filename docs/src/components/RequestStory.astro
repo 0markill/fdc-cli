@@ -40,7 +40,7 @@ fdc host start --config ./config/host.toml` },
   {
     name: 'Route',
     title: 'Mix and match specialists on one model',
-    text: 'An adapter (LoRA) is a small file that tunes a model for one job, such as Rust or security review. Activate one—or combine several together under one name, or blend them live per request with custom weights—all sharing one copy of the base model. Or let a gateway route pick across your specialists automatically.',
+    text: 'An adapter (LoRA) is a small file that tunes a model for one job, such as Rust or security review. You can activate one adapter, combine several under a single name, or blend them per request with custom weights, all sharing one copy of the base model. Or let a gateway route pick across your specialists automatically.',
     how: [
       { where: 'Activate one or multiple adapters together, then ask for them (or blend per request with "lora")', lang: 'sh', code: `fdc adapter activate --base DEPLOYMENT_ID \\
   --adapter RUST_ID --adapter REVIEW_ID --as code-reviewer
