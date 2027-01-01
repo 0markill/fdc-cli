@@ -13,9 +13,11 @@ REPOSITORY = "https://github.com/0markill/fdc-cli"
 TARGETS = {
     "aarch64-apple-darwin": "tar.gz",
     "x86_64-apple-darwin": "tar.gz",
-    "aarch64-unknown-linux-gnu": "tar.gz",
     "x86_64-unknown-linux-gnu": "tar.gz",
     "x86_64-pc-windows-msvc": "zip",
+}
+OPTIONAL_TARGETS = {
+    "aarch64-unknown-linux-gnu": "tar.gz",
 }
 COMPONENTS = {"gateway", "relay", "host", "adapter-tools"}
 VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
@@ -205,10 +207,15 @@ def verify_release():
             location, "invalid release, checksum, or changelog URL")
 
     targets = release["targets"]
-    require(targets.keys() == TARGETS.keys(), location, "unexpected release target inventory")
-    for triple, extension in TARGETS.items():
+    allowed_targets = {**TARGETS, **OPTIONAL_TARGETS}
+    require(
+        TARGETS.keys() <= targets.keys() <= allowed_targets.keys(),
+        location,
+        "unexpected release target inventory",
+    )
+    for triple, target in targets.items():
+        extension = allowed_targets[triple]
         target_location = f"{location}.targets.{triple}"
-        target = targets[triple]
         validate_asset(target, f"fdc-{triple}.{extension}", download, target_location)
         fields(target, target_location, components=dict)
         components = target["components"]
