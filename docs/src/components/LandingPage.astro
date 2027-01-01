@@ -83,7 +83,7 @@ const features = [
     title: 'Services and settings you add',
     intro: 'Each one is off until you set it up.',
     items: [
-      ['Specialists', '/fdc-cli/adapters-and-routing/mix-and-match-specialists/', 'Add LoRA adapters to one base model and give each its own model name. Each takes memory while it’s loaded.', 'fdc adapter activate --base DEPLOYMENT_ID --adapter ADAPTER_ID --as code-reviewer'],
+      ['Specialists', '/fdc-cli/adapters-and-routing/mix-and-match-specialists/', 'Activate one or several LoRA adapters together on one base model under a single name, or blend active adapters per request with custom weights. Each takes memory while it’s loaded.', 'fdc adapter activate --base DEPLOYMENT_ID --adapter RUST_ID --adapter REVIEW_ID --as code-reviewer'],
       ['Gateway', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'One HTTPS address that picks a specialist or cluster for each request. It’s another service to run.', 'fdc gateway serve --config ./gateway.toml'],
       ['Checkpoints', '/fdc-cli/deployment/spot-and-elastic-scaling/#turn-on-checkpoints', 'Save encrypted progress so another machine can finish a reply. Saving uses some bandwidth and storage. Set it in `worker.toml`.', '[state.checkpoint]'],
       ['Spot instances', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Run workers on cheap cloud GPUs that can be taken back. A worker stops taking requests when the notice arrives. Set it in `worker.toml`.', '[ephemeral]'],

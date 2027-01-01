@@ -39,16 +39,16 @@ fdc host start --config ./config/host.toml` },
   },
   {
     name: 'Route',
-    title: 'Add a specialist for each job',
-    text: 'An adapter (LoRA) is a small file that tunes a model for one job, such as code review. Your adapters share one copy of the big model, so each adds only its own memory. Your app asks for one by name, or a gateway picks one from a tag on the request.',
+    title: 'Mix and match specialists on one model',
+    text: 'An adapter (LoRA) is a small file that tunes a model for one job, such as Rust or security review. Activate one—or combine several together under one name, or blend them live per request with custom weights—all sharing one copy of the base model. Or let a gateway route pick across your specialists automatically.',
     how: [
-      { where: 'Name a registered adapter, then ask for it', lang: 'sh', code: `fdc adapter activate --base DEPLOYMENT_ID \\
-  --adapter ADAPTER_ID --as code-reviewer
+      { where: 'Activate one or multiple adapters together, then ask for them (or blend per request with "lora")', lang: 'sh', code: `fdc adapter activate --base DEPLOYMENT_ID \\
+  --adapter RUST_ID --adapter REVIEW_ID --as code-reviewer
 fdc run codex -- codex --model code-reviewer` },
-      { where: 'Or let a gateway pick: assistant-auto is a route you set up', lang: 'sh', code: `fdc run --gateway ./gateway-client.toml \\
+      { where: 'Or let a gateway route choose across specialists: assistant-auto is a route you set up', lang: 'sh', code: `fdc run --gateway ./gateway-client.toml \\
   codex -- codex --model assistant-auto` },
     ],
-    status: 'Opt-in. Only the second way needs a gateway.',
+    status: 'Opt-in. Only automatic routing needs a gateway.',
     href: '/fdc-cli/adapters-and-routing/mix-and-match-specialists/',
     link: 'Set up specialists',
   },
