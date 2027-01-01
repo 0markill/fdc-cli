@@ -5,6 +5,8 @@ description: Choose an archive, verify its integrity and update a CLI or optiona
 
 Download FDC for your computer, or use the updater if you already have the CLI. For a local model, you’ll also want the host package, which includes the programs that load and run it.
 
+The latest release is **v0.4.1**. It lets you warm adapters ahead of traffic, serve an adapter set under its own model name, and prune old adapters from a manifest. [See what’s new](/fdc-cli/releases/whats-new/)
+
 ## Choose an archive
 
 Find the published archives and checksums on [GitHub Releases](https://github.com/0markill/fdc-cli/releases). Match your operating system and processor to the filename.
@@ -28,6 +30,8 @@ To run models on this machine, add the host package. It includes `fdcctl`, the c
 
 ## Update
 
+If you run your own hosts on v0.4.0, [read what changes for your cluster](/fdc-cli/releases/whats-new/) before you move them to v0.4.1. Update all of them together.
+
 To see what’s available, check the signed release. FDC prints your current version and the one it found.
 
 ```sh
@@ -37,7 +41,7 @@ fdc update --check
 To preview an exact version with optional components, name the release and components in a dry run. FDC prints where it would install the files and which components it would use. Both the check and the dry run verify the manifest without downloading the archives.
 
 ```sh
-fdc update --dry-run --version v0.4.0 --components gateway,relay
+fdc update --dry-run --version v0.4.1 --components gateway,relay
 ```
 
 To update from the latest signed release and include the gateway and relay, run the update without the dry-run option.

@@ -51,6 +51,13 @@ fdc adapter sync ./adapters.toml
 
 FDC checks the whole manifest first, then registers the adapters that are missing. If one is already registered with a different revision, hash, or size, sync stops before registering anything. Use `fdc adapter replace` for that one.
 
-`fdc adapter sync --prune` isn't available yet; remove old adapters with `fdc adapter remove`.
+To make the manifest the full list, drain the adapters you've dropped from it, then sync with `--prune`:
+
+```sh
+fdc adapter drain OLD_ADAPTER_ID --deadline-millis 30000
+fdc adapter sync ./adapters.toml --prune
+```
+
+FDC registers what's missing, then removes every adapter the manifest leaves out and prints each ID it deleted. Prune only touches base deployments that appear in the manifest. If a leftover adapter isn't drained, prune stops before removing anything from that base and tells you which one to drain.
 
 Next, [tell your cluster which adapters to load](/fdc-cli/adapters-and-routing/mixture-of-loras/).

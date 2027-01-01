@@ -23,7 +23,18 @@ fdc adapter deactivate --base DEPLOYMENT_ID --adapter ADAPTER_A --adapter ADAPTE
   --revision ACTIVATION_REVISION
 ```
 
-`fdc adapter activate --as` isn't available yet; use the activation revision instead.
+### Give the set a model name
+
+Add `--as` to serve the set under a name of its own. Clients send that name as `model` and get the base model with every adapter in the set applied, with no adapter IDs in the request.
+
+```sh
+fdc adapter activate --base DEPLOYMENT_ID --adapter ADAPTER_A --adapter ADAPTER_B \
+  --as code-reviewer
+```
+
+Pick a name without spaces that no deployment or other adapter set is using. You can also name a set that's already active by running the command again with `--as`.
+
+The name always means the exact adapter files you activated. Deactivating the set or draining one of its adapters frees the name. So does [replacing an adapter](/fdc-cli/adapters-and-routing/adapter-lifecycle/#replace-or-remove), once workers switch to the new file. Run the command again to put the name on the new version.
 
 See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/) for how workers prepare and cache adapters.
 

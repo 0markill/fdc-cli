@@ -2,7 +2,7 @@
 
 **Run AI models on hardware you already have.** Start on one computer, add workers on your network, or connect clusters across the internet. FDC can run on a CPU. GPU memory (VRAM) can speed things up.
 
-[![Release v0.4.0](https://img.shields.io/badge/release-v0.4.0-blue)](https://github.com/0markill/fdc-cli/releases/tag/v0.4.0)
+[![Release v0.4.1](https://img.shields.io/badge/release-v0.4.1-blue)](https://github.com/0markill/fdc-cli/releases/tag/v0.4.1)
 [![Docs](https://img.shields.io/badge/docs-read-green)](https://0markill.github.io/fdc-cli/)
 [![License Apache-2.0 / MIT](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-green)](#license)
 
@@ -71,7 +71,14 @@ The core download is `fdc-<target>.tar.gz` on macOS and Linux, or `fdc-<target>.
 
 If you publish releases, copy the final archives and `SHA256SUMS` from `dist-release` into your release assets directory. Run `python3 scripts/dist_sync.py <assets-dir> --version 0.4.0` to update the release index, Homebrew formula, and Scoop manifest. Publish the signed updater manifests with the archives.
 
-You can also run your own gateway or relay with the [Kubernetes manifests](deploy/k8s/).
+You can also run your own gateway or relay with the [Kubernetes manifests](deploy/k8s/), or launch the loopback **3D Cluster Walk & Full Observability Showcase** (Apache SkyWalking 11 Horizon 3D + Grafana 34-metric Control Panel + Tempo + Loki) with Tilt:
+
+```sh
+tilt up -- --mode=demo   # turnkey multi-node showcase walkthrough
+tilt up                  # attach to your own local FDC cluster on 127.0.0.1:4317
+```
+
+See [Diagnostics and observability](https://0markill.github.io/fdc-cli/workloads-and-security/diagnostics-and-observability/#live-cluster-walk-and-full-observability-showcase-tilt) for stack flags (`--stack=skywalking`, `--stack=grafana`, `--node-cubes=false`) and credential paths.
 
 ## License
 

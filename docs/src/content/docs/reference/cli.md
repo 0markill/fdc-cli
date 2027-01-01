@@ -250,7 +250,11 @@ fdc adapter inspect ADAPTER_ID
 | --- | --- |
 | Register a file | `fdc adapter register ADAPTER_ID --base DEPLOYMENT_ID --revision adapter-r1 --digest-algorithm sha256 --digest ADAPTER_SHA256 --byte-length ADAPTER_BYTES --source models:adapters/adapter.gguf` |
 | Register every missing adapter in a manifest | `fdc adapter sync ./adapters.toml` |
+| Also remove drained adapters the manifest leaves out | `fdc adapter sync ./adapters.toml --prune` |
 | List registered adapters | `fdc adapter list` |
+| Load an adapter before traffic arrives | `fdc adapter warm ADAPTER_ID` |
+| Save a copy on a worker's disk without loading it | `fdc adapter warm ADAPTER_ID --to-disk` |
+| Serve a set under its own model name | `fdc adapter activate --base DEPLOYMENT_ID --adapter ADAPTER_ID --as code-reviewer` |
 | Deactivate a set | `fdc adapter deactivate --base DEPLOYMENT_ID --adapter ADAPTER_ID --revision ACTIVATION_REVISION` |
 | Replace an adapter | `fdc adapter replace ADAPTER_ID --expected-revision RECORD_REVISION --revision adapter-r2 --digest-algorithm sha256 --digest NEW_SHA256 --byte-length NEW_BYTES --source models:adapters/adapter-r2.gguf` |
 | Drain or remove an adapter | Run `fdc adapter drain ADAPTER_ID --deadline-millis 30000` to wait for workers to release it. Then use `fdc adapter remove ADAPTER_ID`. |
@@ -260,11 +264,9 @@ When registering or replacing a file, give the file’s revision, size, and dige
 
 When registering, repeat `--label KEY=VALUE` or `--annotation KEY=TEXT` for metadata. To identify the original base of a quantized model, supply all three of `--base-model-revision`, `--base-model-digest-algorithm`, and `--base-model-digest`. If you’re checking the vocabulary, supply `--expected-vocabulary-digest-algorithm` and `--expected-vocabulary-digest` together.
 
-Three options appear in `--help` and don't work yet:
-
-- `fdc adapter warm` isn't available yet and returns `Unimplemented`; activate the adapter to load it.
-- `fdc adapter activate --as` isn't available yet; use the activation revision instead.
-- `fdc adapter sync --prune` isn't available yet; remove old adapters with `fdc adapter remove`.
+- `fdc adapter warm` returns right away and prints the adapter's state from before the request. Run it again to check progress. [Warm an adapter](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#warm-an-adapter-before-you-need-it)
+- `fdc adapter activate --as` needs a name that no deployment or other adapter set is using. Clients send it as `model`. [Name an adapter set](/fdc-cli/adapters-and-routing/mixture-of-loras/#give-the-set-a-model-name)
+- `fdc adapter sync --prune` only touches base deployments that appear in the manifest, and each adapter it removes has to be drained first. [Sync a manifest](/fdc-cli/adapters-and-routing/adapter-lifecycle/#bulk-sync)
 
 See [adapter lifecycle](/fdc-cli/adapters-and-routing/adapter-lifecycle/) and [offline toolkit commands](/fdc-cli/adapters-and-routing/adapter-toolkit/).
 

@@ -3,7 +3,7 @@ title: Automatic adapter loading and aLoRA
 description: See how FDC loads and caches adapters and how aLoRA can reuse the start of a prompt.
 ---
 
-FDC loads an adapter when you activate it, keeps a verified copy on disk, and unloads idle adapters when policy lets it free the memory. With activated LoRA, or aLoRA, you can also keep the shared start of a prompt warm as you switch between compatible adapters.
+FDC loads an adapter when you activate or warm it, keeps a verified copy on disk, and unloads idle adapters when policy lets it free the memory. With activated LoRA, or aLoRA, you can also keep the shared start of a prompt warm as you switch between compatible adapters.
 
 ## How workers load and unload adapters
 
@@ -24,7 +24,20 @@ Inspect the adapter to see its record and the state each worker reports.
 fdc adapter inspect ADAPTER_ID
 ```
 
-`fdc adapter warm` isn't available yet and returns `Unimplemented`; [activate the adapter](/fdc-cli/adapters-and-routing/mixture-of-loras/#activate-an-adapter-set) to load it.
+## Warm an adapter before you need it
+
+Warm a registered adapter to get the download and load out of the way before traffic arrives. The base deployment has to be running.
+
+```sh
+fdc adapter warm ADAPTER_ID
+fdc adapter warm ADAPTER_ID --to-disk
+```
+
+The first command loads the adapter into memory. With `--to-disk`, a worker saves a verified copy on disk and leaves model memory alone, so a later load skips the download.
+
+Both return right away and print the state from before the request: `registered`, `cached`, `loaded`, or `ready`. Run the command again to check progress.
+
+A warm adapter isn't pinned, so FDC can unload it when memory is needed. To keep it serving, [activate it](/fdc-cli/adapters-and-routing/mixture-of-loras/#activate-an-adapter-set).
 
 ## Reuse the start of a prompt with aLoRA
 
