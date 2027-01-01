@@ -1,116 +1,143 @@
 {
   "schema_version": 1,
-  "version": "0.4.1",
-  "tag": "v0.4.1",
-  "release_url": "https://github.com/0markill/fdc-cli/releases/tag/v0.4.1",
-  "changelog_url": "https://github.com/0markill/fdc-cli/blob/v0.4.1/CHANGELOG.md",
-  "checksums_url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/SHA256SUMS",
+  "version": "0.4.2",
+  "tag": "v0.4.2",
+  "release_url": "https://github.com/0markill/fdc-cli/releases/tag/v0.4.2",
+  "changelog_url": "https://github.com/0markill/fdc-cli/blob/v0.4.2/CHANGELOG.md",
+  "checksums_url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/SHA256SUMS",
   "targets": {
     "aarch64-apple-darwin": {
       "archive": "fdc-aarch64-apple-darwin.tar.gz",
-      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-aarch64-apple-darwin.tar.gz",
-      "sha256": "a79bd61c5c2e3dcf23fcd58f3258b3fd41221cc58cfa6e9ade4f7ededaa907e6",
+      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-aarch64-apple-darwin.tar.gz",
+      "sha256": "784e0902800b249886bba8527b63b213460e777205436122d333f2d28e2d890b",
       "components": {
         "gateway": {
           "archive": "fdc-gateway-aarch64-apple-darwin.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-gateway-aarch64-apple-darwin.tar.gz",
-          "sha256": "5673746dec5950bb2f8beaa565be53cf1857980622da968016b19ff2af3eefa0"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-gateway-aarch64-apple-darwin.tar.gz",
+          "sha256": "bb884036ad6ec1df32d0bb980d41d8a1263e21df40452b3b4b9210edce6bd874"
         },
         "relay": {
           "archive": "fdc-relay-aarch64-apple-darwin.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-relay-aarch64-apple-darwin.tar.gz",
-          "sha256": "eefd927d0bfdc551c9779ab5c1a6c1a0f2601e94d8b83657554a5d9f40f36fda"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-relay-aarch64-apple-darwin.tar.gz",
+          "sha256": "32942ddbaedede25f5c3b9bb409ee56caa7f927aaea34209b1ae2e3a22781e91"
         },
         "host": {
           "archive": "fdc-host-aarch64-apple-darwin.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-host-aarch64-apple-darwin.tar.gz",
-          "sha256": "e5062956770f6778d9ce86698f10966f89f161a5d9fa17f07ff0e45989a79503"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-host-aarch64-apple-darwin.tar.gz",
+          "sha256": "d958293222192bd8d5ceeeeed0eb3d7cbf672285399bf3c7da9bcbb35d9d048a"
         },
         "adapter-tools": {
           "archive": "fdc-adapter-tools-aarch64-apple-darwin.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-adapter-tools-aarch64-apple-darwin.tar.gz",
-          "sha256": "88928757ed421227712ab962a52ba7e39870b3630ed3755f639dbff5317ac435"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-adapter-tools-aarch64-apple-darwin.tar.gz",
+          "sha256": "2f68d8fcd3a6d5083f2a466ebd28fa42eab17db913a3a648f9034811eb2c54e1"
         }
       }
     },
     "x86_64-apple-darwin": {
       "archive": "fdc-x86_64-apple-darwin.tar.gz",
-      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-x86_64-apple-darwin.tar.gz",
-      "sha256": "d278f62a120441f97081e2aa06513dfeeb5ebb40b8e441be372d86e4cc0a2902",
+      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-x86_64-apple-darwin.tar.gz",
+      "sha256": "febef9f15273053fe5fa70b4b0e5fbcf1438e95752473236c3985e2dd61d11b2",
       "components": {
         "gateway": {
           "archive": "fdc-gateway-x86_64-apple-darwin.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-gateway-x86_64-apple-darwin.tar.gz",
-          "sha256": "a863f41679a83dd8c30eb63c20cdacb3d7864d8700791f8dbeaff254fdc798d1"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-gateway-x86_64-apple-darwin.tar.gz",
+          "sha256": "e44858a8973eec527b7c6e7f16f18762de0705ec8724e775ab5061b6c862d3da"
         },
         "relay": {
           "archive": "fdc-relay-x86_64-apple-darwin.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-relay-x86_64-apple-darwin.tar.gz",
-          "sha256": "dc02cad92c2f50d46254a1c6622a88df7593eb0e3d9e314164b1def2c6175f90"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-relay-x86_64-apple-darwin.tar.gz",
+          "sha256": "2b1b65fb2ecd8065143dc125670d83a56cbc92b43c121bd1c41d6f80e16ff7d1"
         },
         "host": {
           "archive": "fdc-host-x86_64-apple-darwin.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-host-x86_64-apple-darwin.tar.gz",
-          "sha256": null
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-host-x86_64-apple-darwin.tar.gz",
+          "sha256": "a328610fd74a1a5a493717422cc3e09e583c935d5b90fc155ccc708470489076"
         },
         "adapter-tools": {
           "archive": "fdc-adapter-tools-x86_64-apple-darwin.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-adapter-tools-x86_64-apple-darwin.tar.gz",
-          "sha256": "3c547ff5b1ad94792664f3f64b4325112d4894c7362b9ee39f3092cd18240b0b"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-adapter-tools-x86_64-apple-darwin.tar.gz",
+          "sha256": "2f3e73f05cd66e4900a27ec9fc411fd2a75b94e7abf5322200e178965550b848"
+        }
+      }
+    },
+    "aarch64-unknown-linux-gnu": {
+      "archive": "fdc-aarch64-unknown-linux-gnu.tar.gz",
+      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-aarch64-unknown-linux-gnu.tar.gz",
+      "sha256": "028000729f29bbdcc5c7ca72a1d11ddfd9843d2be5c237f49b5e8208de402ca8",
+      "components": {
+        "gateway": {
+          "archive": "fdc-gateway-aarch64-unknown-linux-gnu.tar.gz",
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-gateway-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "48681a5c2516342bc22b99e7414ced54e30f7c8a20f68885055f5e65ccb995a8"
+        },
+        "relay": {
+          "archive": "fdc-relay-aarch64-unknown-linux-gnu.tar.gz",
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-relay-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "1ce926c21e36f79a2121f3243d5e1d09ccc7e2445cfbef3bcaf65313cdbfad1d"
+        },
+        "host": {
+          "archive": "fdc-host-aarch64-unknown-linux-gnu.tar.gz",
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-host-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "b88ce4e569ec1d78a74428d2fb4ce07c19cf2cd41061d84ca414907dfb1df71b"
+        },
+        "adapter-tools": {
+          "archive": "fdc-adapter-tools-aarch64-unknown-linux-gnu.tar.gz",
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-adapter-tools-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "b18e07cd9d3425fe090989a843c4c6b28e02f123d2ac9658422aeed1b9152bf0"
         }
       }
     },
     "x86_64-unknown-linux-gnu": {
       "archive": "fdc-x86_64-unknown-linux-gnu.tar.gz",
-      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "cd0d15cd59ac9a054d9e7e9e06740e054f3c679db896cbcd7d07a19b6f198b8b",
+      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "d7d04af21d4d7e659506671057558fa08bae645d95e0d24eeb6df03c56406210",
       "components": {
         "gateway": {
           "archive": "fdc-gateway-x86_64-unknown-linux-gnu.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-gateway-x86_64-unknown-linux-gnu.tar.gz",
-          "sha256": "c2323d0b08ae0609a7fd0af7f35798787dd70bbd4ee66763e85c31b3daac2b60"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-gateway-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "f4e22b3c85645b579ecae83503ff700a9c370d620a168c542e3a297aec66a6fd"
         },
         "relay": {
           "archive": "fdc-relay-x86_64-unknown-linux-gnu.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-relay-x86_64-unknown-linux-gnu.tar.gz",
-          "sha256": "96357ff57d8d5163f6bf87ff65efbee84f95ca6881ad9313f02fb17919dcbeb9"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-relay-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "51b99687c5ca620f39d108dfb1700f612828db7232d67e7938ef09583adc34eb"
         },
         "host": {
           "archive": "fdc-host-x86_64-unknown-linux-gnu.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-host-x86_64-unknown-linux-gnu.tar.gz",
-          "sha256": null
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-host-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "1399dca3af1f7ffb1f626fb6e4940d6c7203be32926076c62f2e74080f357415"
         },
         "adapter-tools": {
           "archive": "fdc-adapter-tools-x86_64-unknown-linux-gnu.tar.gz",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-adapter-tools-x86_64-unknown-linux-gnu.tar.gz",
-          "sha256": "830e669e76ac01f8d9c4826e661ee3cc14774ddda78b5b5b36666b1c45d51b81"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-adapter-tools-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "ead3a4fe541e6ab0eb73bab8bf1c57a4cd421fded243e664c804ea2760b61c10"
         }
       }
     },
     "x86_64-pc-windows-msvc": {
       "archive": "fdc-x86_64-pc-windows-msvc.zip",
-      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-x86_64-pc-windows-msvc.zip",
-      "sha256": "76af5ccc2f83d9e6401215bf79e5c50b422812e353d26326fa764c807c366a6f",
+      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-x86_64-pc-windows-msvc.zip",
+      "sha256": "b13eac2181f56c72cf38640fa84c4e41e1761e2b240a4555e42ec6629478bf02",
       "components": {
         "gateway": {
           "archive": "fdc-gateway-x86_64-pc-windows-msvc.zip",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-gateway-x86_64-pc-windows-msvc.zip",
-          "sha256": "90c608c8d595b545226b0d80030205bd0856326532b5c2cd755f820b4bf51dd5"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-gateway-x86_64-pc-windows-msvc.zip",
+          "sha256": "44cebf4aed9815e5f1dd022a3357d051998f898b0fc8a57a09079be100a79516"
         },
         "relay": {
           "archive": "fdc-relay-x86_64-pc-windows-msvc.zip",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-relay-x86_64-pc-windows-msvc.zip",
-          "sha256": "98aae25291cd388c883c7bb8b8ec81abffd27aaa90d4e7c4d88e1ccead166dcd"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-relay-x86_64-pc-windows-msvc.zip",
+          "sha256": "b20a4e4d1a60f5accc720b68321173b20f4bc5e4fc2684ace1fbab3d23d20733"
         },
         "host": {
           "archive": "fdc-host-x86_64-pc-windows-msvc.zip",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-host-x86_64-pc-windows-msvc.zip",
-          "sha256": null
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-host-x86_64-pc-windows-msvc.zip",
+          "sha256": "4ac9c78931cbe380f78237b7fb5f2d63bff923d455cfcde304c3d9a2655617ee"
         },
         "adapter-tools": {
           "archive": "fdc-adapter-tools-x86_64-pc-windows-msvc.zip",
-          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-adapter-tools-x86_64-pc-windows-msvc.zip",
-          "sha256": "d230d2e2b9b622201df3f398ffe1cc2fb7f1676b05690b5af86356ff202dc535"
+          "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-adapter-tools-x86_64-pc-windows-msvc.zip",
+          "sha256": "46469bf4951ef45d20919a1b3b593c20661941d75e44ef946bf397c03172800f"
         }
       }
     }
