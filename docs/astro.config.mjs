@@ -21,7 +21,7 @@ export default defineConfig({
         { label: 'Releases', items: ['releases/whats-new', 'releases/downloads'] },
         { label: 'Getting Started', items: [
           'getting-started/overview', 'getting-started/installation',
-          'getting-started/quickstart', 'getting-started/concepts',
+          'getting-started/quickstart', 'getting-started/use-cases', 'getting-started/concepts',
           { label: 'Interactive Simulator', link: '/interactive-simulator/' },
         ] },
         { label: 'Integrations', items: [

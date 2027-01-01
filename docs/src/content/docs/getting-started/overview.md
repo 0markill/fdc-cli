@@ -47,4 +47,6 @@ flowchart LR
 | Share work across your local network | Connect authorized workers to the control service on a network where they can reach one another. [Learn about networks and join keys](/fdc-cli/networking-and-scale/networks-and-join-keys/) |
 | Connect devices or clusters across the internet | Run a [relay](/fdc-cli/networking-and-scale/self-hosted-relay/) when devices can’t connect directly. Use a [gateway](/fdc-cli/networking-and-scale/federation-and-gateway/) to give clients one address for multiple clusters. |
 
+[Use cases](/fdc-cli/getting-started/use-cases/) walks through six setups, including home automation, a shared office, and an air-gapped financial desk.
+
 Start with a small model. When you find one in a catalog, deploy it so your workers know which file to load. Wait until a worker group reports that it’s ready before sending a prompt. Once it replies, move up to a larger model, longer prompts, or more requests at a time. Your machines' combined memory limits how large a model you can run at full speed.

@@ -27,6 +27,7 @@ Run `fdc adapter sync --prune` to register what's missing from your manifest and
 
 These landed after v0.4.1. They're in the [engine source](https://github.com/0markill/fdc), not in the v0.4.1 download. They use a new wire protocol version, so update control and workers together.
 
+- **Gateway routing across clusters.** Route requests to your own clusters with `fdc run --gateway` and issue scoped gateway tokens with `fdc gateway delegate`. [Connect clusters through a gateway](/fdc-cli/networking-and-scale/federation-and-gateway/)
 - **Decision models.** Deploy a System One model and ask it to choose, score, or judge text through `POST /v1/systemone`. Every answer comes with probabilities. [Serve a decision model](/fdc-cli/models/deploying-models/#serve-a-decision-model)
 - **Decision models for routing.** Point a gateway route at a decision model on your own cluster with an `fdc://` address. It sees only the hints you allow, uses the caller's own permissions, and can say it doesn't know. [Host the decision model](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster)
 - **Stricter private routing.** A private request now skips every decision provider except an `fdc://` one or one on a loopback IP address. `local_decision_provider_id` has to name one of those too, or the gateway refuses the config. [Provider settings](/fdc-cli/reference/configuration/#gateway)
