@@ -8,6 +8,10 @@
   min-inline-size: 0;
 }
 
+.fdc-lp :where(p, dd) {
+  text-wrap: pretty;
+}
+
 .lp-head {
   display: grid;
   gap: 0.75rem;
@@ -50,8 +54,8 @@
 
 .lp-pitch p {
   color: var(--fdc-muted);
-  font-size: 1.1rem;
-  max-inline-size: 58ch;
+  font-size: 1.15rem;
+  max-inline-size: 56ch;
 }
 
 .lp-actions {
@@ -237,32 +241,15 @@
   content: '▌';
 }
 
-.story-nav {
-  display: none;
-}
-
-.story-nav a {
-  padding: 0.3rem 0.55rem;
-  border-radius: 4px;
-  color: var(--fdc-muted);
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.story-nav a:hover {
-  color: var(--fdc-ink);
-}
-
-.story-nav [aria-current] {
-  background: var(--fdc-ink);
-  color: var(--fdc-ink-inv);
-}
-
 .story-foot .fdc-toggle {
   min-block-size: 2rem;
   padding: 0.2rem 0.7rem;
   font-size: 0.8rem;
+}
+
+.story-nav,
+.story-count {
+  display: none;
 }
 
 /* Equal rows keep scroll distance and story time in step. */
@@ -273,7 +260,7 @@
 
 .story-beats li {
   display: grid;
-  gap: 0.75rem;
+  gap: 1rem;
   align-content: center;
   min-block-size: 72vh;
   max-inline-size: 34rem;
@@ -281,43 +268,77 @@
 }
 
 .story-beats h3 {
-  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.8rem);
-  font-stretch: 108%;
-  letter-spacing: -0.015em;
+  font-size: clamp(1.6rem, 1.05rem + 1.5vw, 2.4rem);
+  font-stretch: 112%;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
   text-wrap: balance;
 }
 
-.story-beats p {
+.story-beats h3 span {
+  display: block;
+}
+
+.story-beats li > p {
   color: var(--fdc-muted);
+  font-size: clamp(1.05rem, 0.8rem + 0.4vw, 1.15rem);
+  line-height: 1.6;
 }
 
-.story-beats .story-mode {
-  color: var(--fdc-ink);
-  font-size: 0.9rem;
+.story-more {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.story-more a {
   font-weight: 600;
 }
 
-.story-beats a {
-  justify-self: start;
-  font-weight: 600;
+/* Availability, said quietly. A filled dot is on, a ring is waiting for you. */
+.story-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.75rem 0.2rem 0.6rem;
+  border: 1px solid var(--fdc-edge);
+  border-radius: 1rem;
+  color: var(--fdc-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.story-status::before {
+  content: '';
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border: 1.5px solid var(--fdc-ink);
+  border-radius: 50%;
+}
+
+.story-status[data-on]::before {
+  background: var(--fdc-ink);
 }
 
 @media (min-width: 60rem) {
-  .story-grid {
+  .story-theater {
     display: grid;
     grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
     gap: clamp(2rem, 4vw, 4rem);
   }
 
   .story-stage {
-    /* Sit mid-screen, without sliding under the header on short windows. */
-    inset-block-start: max(calc(var(--sl-nav-height) + 1.5rem), calc(50vh - 15rem));
+    inset-block-start: calc(var(--sl-nav-height) + 1.5rem);
     margin-inline: 0;
     border: 1px solid var(--fdc-edge);
     border-radius: 4px;
     overflow: hidden;
   }
 
+  /* Short windows crop the empty margin above and below, never the page. */
+  #story-svg { max-block-size: calc(100svh - var(--sl-nav-height) - 9.5rem); }
   #story-svg .st-l { font-size: 16px; }
   #story-svg .st-s { font-size: 14px; }
   #story-svg .st-c { font-size: 14px; }
@@ -326,21 +347,134 @@
   .story-foot {
     padding: 0.55rem 1rem;
   }
+}
 
+/* The pinned theater. Picture and words hold still in one frame while the
+ * track scrolls behind them. Without the room or the script for it, the words
+ * flow past the picture instead. */
+@media (min-width: 60rem) and (min-height: 36rem) and (scripting: enabled) {
+  .story-track {
+    --frame: calc(100svh - var(--sl-nav-height));
+    block-size: calc(var(--frame) + 6 * 80svh);
+  }
+
+  .story-theater {
+    position: sticky;
+    inset-block-start: var(--sl-nav-height);
+    block-size: var(--frame);
+    align-content: center;
+  }
+
+  .story-stage {
+    position: static;
+  }
+
+  .story-copy {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: clamp(1.25rem, 5svh, 3rem);
+  }
+
+  /* One hairline, cut into six like the layers of a model. Each cut is a link. */
   .story-nav {
-    display: flex;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    margin-inline-end: -6px; /* the gap after the last cut */
+  }
+
+  .story-nav a {
+    padding-block: 0.75rem 0.5rem;
+    color: var(--fdc-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .story-nav :is(a:hover, [aria-current]) {
+    color: var(--fdc-ink);
+  }
+
+  .story-meter {
+    position: absolute;
+    inset: 0 0 auto;
+    block-size: 2px;
+    background: var(--fdc-edge);
+    mask: repeating-linear-gradient(90deg, #000 0 calc(100% / 6 - 6px), transparent 0 calc(100% / 6));
+    pointer-events: none;
+  }
+
+  .story-meter i {
+    display: block;
+    block-size: 100%;
+    background: var(--fdc-ink);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+
+  .story-count {
+    display: block;
+    position: absolute;
+    inset: auto 0 0 auto;
+    color: var(--fdc-muted);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .story-count b {
+    color: var(--fdc-ink);
   }
 
   .story-beats li {
-    scroll-margin-block-start: 30vh;
-    border-inline-start: 3px solid var(--fdc-edge);
-    padding-inline-start: 1.5rem;
-    transition: border-color 0.3s;
+    grid-area: 1 / 1;
+    grid-template-rows: auto auto 1fr;
+    align-content: stretch;
+    min-block-size: 0;
+    pointer-events: none;
   }
 
   .story-beats li[data-active] {
-    border-color: var(--fdc-ink);
+    pointer-events: auto;
   }
+
+  .story-more {
+    align-self: end;
+  }
+
+  /* Faded, not hidden: every beat stays in reading and Tab order. */
+  .story-beats li > * {
+    opacity: 0;
+    transition: opacity 0.16s ease-in;
+  }
+
+  .story-beats li[data-active] > * {
+    opacity: 1;
+    transition: opacity 0.45s ease-out 0.14s;
+  }
+}
+
+/* Words leave first, then the next ones settle in the direction of travel. */
+@media (min-width: 60rem) and (min-height: 36rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .story-beats li > * {
+    translate: 0 12px;
+    transition: opacity 0.16s ease-in, translate 0.2s ease-in;
+  }
+
+  .story-beats li:has(~ [data-active]) > * {
+    translate: 0 -12px;
+  }
+
+  .story-beats li[data-active] > * {
+    --wait: 0.14s;
+    translate: none;
+    transition: opacity 0.45s ease-out var(--wait), translate 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) var(--wait);
+  }
+
+  .story-beats li[data-active] > :nth-child(2) { --wait: 0.2s; }
+  .story-beats li[data-active] > :nth-child(3) { --wait: 0.26s; }
 }
 
 /* --- Ownership pillars ----------------------------------------------------- */
@@ -434,6 +568,12 @@
     grid-row: span 3;
     grid-template-rows: subgrid;
   }
+}
+
+.lp-note {
+  margin-block-start: 2rem;
+  color: var(--fdc-muted);
+  font-size: 0.85rem;
 }
 
 /* --- Workflow -------------------------------------------------------------- */

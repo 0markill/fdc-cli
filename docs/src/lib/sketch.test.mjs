@@ -13,7 +13,7 @@ import {
   place,
   samplePass,
 } from './placement.mjs';
-import { POSTERS, SCENARIOS, frame, reply, storySvg } from './story.mjs';
+import { POSTERS, SCENARIOS, cue, frame, reply, storySvg } from './story.mjs';
 
 test('placement keeps every layer and never overfills a machine', () => {
   for (const model of Object.values(MODELS)) {
@@ -84,6 +84,19 @@ test('every 6-beat story frame is finite and the visible packet never jumps', ()
       }
       last = opacity > 0 ? [x, y] : undefined;
     }
+  }
+});
+
+test('the words follow the picture, and the meter only moves forward', () => {
+  POSTERS.forEach((P, i) => assert.equal(cue(P).beat, i, `poster ${i}`));
+  assert.deepEqual(cue(0), { beat: 0, progress: 0 });
+  assert.deepEqual(cue(6), { beat: 5, progress: 1 });
+  let last = 0;
+  for (let step = 0; step <= 1200; step++) {
+    const { beat, progress } = cue(step / 200);
+    assert.ok(progress >= 0 && progress <= 1);
+    assert.ok(beat + progress >= last - 1e-9 && beat + progress - last < 0.02, `meter jumps at P=${step / 200}`);
+    last = beat + progress;
   }
 });
 

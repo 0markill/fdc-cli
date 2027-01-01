@@ -8,6 +8,8 @@ import { BANDWIDTH, MODELS, TIERS, place } from './placement.mjs';
 export const VIEW = { w: 640, h: 400 };
 /** Resting frame for each of the 6 beats, used when reduced motion is on. */
 export const POSTERS = [0.58, 1.72, 2.66, 3.71, 4.73, 5.97];
+/** The camera pans between beats over the last stretch of each one. */
+const PAN = [0.76, 1];
 
 export const SCENARIOS = {
   everyday: {
@@ -350,7 +352,7 @@ export function frame(P, t = 0, scenarioName = 'everyday') {
 
   // Camera: rest on each station, then pan smoothly to the next.
   const beat = Math.min(5, Math.floor(P));
-  const pan = beat < 5 ? move(P - beat, 0.76, 1) : 0;
+  const pan = beat < 5 ? move(P - beat, ...PAN) : 0;
   const next = Math.min(5, beat + 1);
   const cx = lerp(ORIGIN[beat][0], ORIGIN[next][0], pan) + VIEW.w / 2;
   const cy = lerp(ORIGIN[beat][1] + FOCUS[beat], ORIGIN[next][1] + FOCUS[next], pan);
@@ -536,6 +538,16 @@ export function frame(P, t = 0, scenarioName = 'everyday') {
     set('st-hit', { r: r(lerp(6, 54, rebound)), opacity: rebound > 0 ? r(1 - rebound) : 0 });
   }
   return out;
+}
+
+/**
+ * Which beat's words belong on screen at P, and how far through them we are.
+ * Words change halfway through the camera pan, so they arrive with the picture.
+ */
+export function cue(P) {
+  const early = 1 - (PAN[0] + PAN[1]) / 2;
+  const beat = Math.min(5, Math.floor(P + early));
+  return { beat, progress: seg(P, beat ? beat - early : 0, beat < 5 ? beat + 1 - early : 6) };
 }
 
 /** What the client has received at scroll position P. */
