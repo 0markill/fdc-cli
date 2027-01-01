@@ -1,0 +1,439 @@
+.fdc-lp {
+  display: grid;
+  gap: clamp(4.5rem, 9vw, 8rem);
+  padding-block: clamp(2rem, 5vw, 4rem);
+}
+
+.fdc-lp > * {
+  min-inline-size: 0;
+}
+
+.lp-head {
+  display: grid;
+  gap: 0.75rem;
+  max-inline-size: 46rem;
+}
+
+.lp-head h2 {
+  font-size: clamp(1.8rem, 1.2rem + 2.4vw, 3.25rem);
+}
+
+.lp-head p {
+  color: var(--fdc-muted);
+  font-size: 1.1rem;
+  max-inline-size: 60ch;
+}
+
+/* --- Hero ------------------------------------------------------------------ */
+
+.lp-hero {
+  display: grid;
+  gap: 1.75rem clamp(2rem, 5vw, 5rem);
+}
+
+.lp-hero > * {
+  min-inline-size: 0;
+}
+
+.lp-hero h1 {
+  font-size: clamp(2.3rem, 1.1rem + 4.6vw, 5rem);
+  font-stretch: 122%;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+}
+
+.lp-pitch {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+}
+
+.lp-pitch p {
+  color: var(--fdc-muted);
+  font-size: 1.1rem;
+  max-inline-size: 58ch;
+}
+
+.lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (min-width: 60rem) {
+  .lp-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .lp-hero h1,
+  .lp-strip {
+    grid-column: 1 / -1;
+  }
+}
+
+.lp-strip {
+  display: grid;
+  gap: 1rem;
+  padding-block-start: 0.5rem;
+}
+
+.lp-strip .lane {
+  display: flex;
+  block-size: clamp(3.5rem, 7vw, 5.5rem);
+}
+
+.lp-strip .lane span {
+  flex: 0 1 0;
+}
+
+.lp-strip figcaption {
+  display: grid;
+  gap: 0.75rem clamp(1.5rem, 4vw, 4rem);
+  align-items: center;
+  color: var(--fdc-muted);
+  font-size: 0.95rem;
+}
+
+.lp-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+.lp-key li {
+  border-block-start: 3px solid var(--tier);
+  padding-block-start: 0.35rem;
+}
+
+.lp-key [data-tier='ssd'] {
+  border-block-start-style: dashed;
+}
+
+.lp-key b {
+  color: var(--fdc-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-cut {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 3.5rem;
+  gap: 1rem;
+  align-items: center;
+}
+
+.lp-cut :is(label, output) {
+  color: var(--fdc-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 60rem) {
+  .lp-strip figcaption {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .lp-strip #lp-read {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-strip .lane {
+    animation: lp-draw 1s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  }
+
+  .lp-strip .lane span {
+    transition: flex-grow 0.35s cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+}
+
+@keyframes lp-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+/* --- Story ----------------------------------------------------------------- */
+
+.story {
+  display: grid;
+  gap: 2rem;
+}
+
+.story-stage {
+  position: sticky;
+  inset-block-start: var(--sl-nav-height);
+  z-index: 1;
+  align-self: start;
+  margin-inline: calc(-1 * var(--sl-content-pad-x));
+  background: var(--fdc-ground-alt);
+  border-block: 1px solid var(--fdc-edge);
+}
+
+#story-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+#story-svg text {
+  font-family: var(--sl-font);
+}
+
+#story-svg .st-l { font-size: 18px; font-weight: 700; }
+#story-svg .st-s { font-size: 16px; font-weight: 500; }
+#story-svg .st-c { font: 600 15px var(--sl-font-mono); }
+
+.story-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem var(--sl-content-pad-x);
+  border-block-start: 1px solid var(--fdc-edge);
+}
+
+.story-reply {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  min-inline-size: 0;
+  color: var(--fdc-muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.story-reply code {
+  overflow: hidden;
+  color: var(--fdc-ink);
+  font: 600 0.8rem/1.6 var(--sl-font-mono);
+}
+
+.story-reply code::after {
+  content: '▌';
+}
+
+.story-nav {
+  display: none;
+}
+
+.story-nav a {
+  padding: 0.3rem 0.55rem;
+  border-radius: 4px;
+  color: var(--fdc-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.story-nav a:hover {
+  color: var(--fdc-ink);
+}
+
+.story-nav [aria-current] {
+  background: var(--fdc-ink);
+  color: var(--fdc-ink-inv);
+}
+
+.story-foot .fdc-toggle {
+  min-block-size: 2rem;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+/* Equal rows keep scroll distance and story time in step. */
+.story-beats {
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+
+.story-beats li {
+  display: grid;
+  gap: 0.75rem;
+  align-content: center;
+  min-block-size: 72vh;
+  max-inline-size: 34rem;
+  scroll-margin-block-start: 45vh;
+}
+
+.story-beats h3 {
+  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.8rem);
+  font-stretch: 108%;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.story-beats p {
+  color: var(--fdc-muted);
+}
+
+.story-beats .story-mode {
+  color: var(--fdc-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.story-beats a {
+  justify-self: start;
+  font-weight: 600;
+}
+
+@media (min-width: 60rem) {
+  .story-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 4rem);
+  }
+
+  .story-stage {
+    /* Sit mid-screen, without sliding under the header on short windows. */
+    inset-block-start: max(calc(var(--sl-nav-height) + 1.5rem), calc(50vh - 15rem));
+    margin-inline: 0;
+    border: 1px solid var(--fdc-edge);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  #story-svg .st-l { font-size: 16px; }
+  #story-svg .st-s { font-size: 14px; }
+  #story-svg .st-c { font-size: 14px; }
+
+  .story-foot {
+    padding: 0.6rem 1rem;
+  }
+
+  .story-nav {
+    display: flex;
+  }
+
+  .story-beats li {
+    scroll-margin-block-start: 30vh;
+    border-inline-start: 3px solid var(--fdc-edge);
+    padding-inline-start: 1.5rem;
+    transition: border-color 0.3s;
+  }
+
+  .story-beats li[data-active] {
+    border-color: var(--fdc-ink);
+  }
+}
+
+/* --- Features -------------------------------------------------------------- */
+
+.lp-features {
+  display: grid;
+  gap: 3rem clamp(2rem, 4vw, 4rem);
+  margin-block-start: 2.5rem;
+}
+
+@media (min-width: 50rem) {
+  .lp-features {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.lp-features h3 {
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.lp-features > div > p {
+  margin-block: 0.4rem 1.25rem;
+  color: var(--fdc-muted);
+}
+
+.lp-features dl {
+  border-block-start: 2px solid var(--fdc-ink);
+}
+
+.lp-features dl > div {
+  padding-block: 0.85rem;
+  border-block-end: 1px solid var(--fdc-edge);
+}
+
+.lp-features dt {
+  font-weight: 700;
+}
+
+.lp-features dd {
+  color: var(--fdc-muted);
+  font-size: 0.95rem;
+}
+
+@media (min-width: 50rem) {
+  /* Headings wrap to different depths. Start every list on the same line. */
+  .lp-features {
+    grid-template-rows: auto auto 1fr;
+    row-gap: 0;
+  }
+
+  .lp-features > div {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+}
+
+/* --- Workflow -------------------------------------------------------------- */
+
+.lp-workflow {
+  display: grid;
+  gap: 2rem clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+
+.lp-workflow > * {
+  min-inline-size: 0;
+}
+
+@media (min-width: 60rem) {
+  .lp-workflow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+}
+
+.lp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-block-start: 1.5rem;
+  font-weight: 600;
+}
+
+/* --- Next ------------------------------------------------------------------ */
+
+.lp-next {
+  display: grid;
+  border-block-start: 2px solid var(--fdc-ink);
+}
+
+.fdc-wide .lp-next a {
+  display: grid;
+  gap: 0.25rem 2rem;
+  padding-block: 1.25rem;
+  border-block-end: 1px solid var(--fdc-edge);
+  text-decoration: none;
+}
+
+.lp-next strong {
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.lp-next span {
+  color: var(--fdc-muted);
+}
+
+.lp-next a:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.15em;
+}
+
+@media (min-width: 50rem) {
+  .fdc-wide .lp-next a {
+    grid-template-columns: 1fr 2fr;
+    align-items: baseline;
+  }
+}

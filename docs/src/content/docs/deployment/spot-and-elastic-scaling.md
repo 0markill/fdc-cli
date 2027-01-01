@@ -1,107 +1,139 @@
 ---
 title: Spot Instances & Elastic Scaling
-description: Run FDC across AWS EC2 Spot, GCP Spot VMs, Kubernetes preemptible node pools, and home hardware — and scale compute safely as demand changes.
+description: Serve models on AWS EC2 Spot, GCP Spot VMs, Kubernetes spot pools, and your own machines, and keep replies going when a node is reclaimed.
 ---
 
-FDC is built for heterogeneous, churn-prone compute. You do **not** need a matched cluster of expensive on-demand GPUs: keep one small, stable control plane (with durable `etcd`), and attach cheap **spot, preemptible, or spare owned machines** as workers.
+Keep one small, stable machine for control. Do the heavy work on spot instances and machines you already own. When the cloud takes a node back, its replies continue on another worker.
 
-## Why spot instances work well with FDC
+## What happens when a node is reclaimed
 
-- **Preemption-safe workers (`[ephemeral]`):** Opt-in ephemeral worker mode lets short-lived nodes join, serve, and vanish cleanly without poisoning placement.
-- **No dropped turns on drain/migration:** Encrypted incremental KV checkpoints, pre-copy live migration, and graceful drain hand active requests off to healthy workers before a reclaimed instance terminates.
-- **Epoch fencing:** Reconnecting or stale nodes carry an older epoch and are fenced out immediately — they cannot corrupt an in-flight answer.
-- **Serverless-style idle scaling:** `SleepDeployment` and `WakeDeployment` release idle memory residency when traffic drops and wake on demand.
-- **Async overflow with optional fallback:** Durable deadline jobs queue batch work with explicit deadlines and retention, with optional policy-gated external API fallback when provisioned capacity cannot finish in time.
-- **Oversized models without huge VRAM:** Bounded NVMe/SSD streaming lets smaller nodes run models larger than RAM/VRAM (clearly trading throughput for fit — sequential SSD read bandwidth governs cold-layer token latency).
+1. **The worker gets its notice.** It stops taking new requests and starts to drain.
+2. **Active replies move.** FDC has been saving encrypted KV checkpoints as each reply streams. A healthy worker restores the latest one and carries on from there.
+3. **The old node stays out.** Every recovery starts a new epoch. Packets that arrive late from the reclaimed node carry the old epoch, and the fence rejects them.
 
-## Architecture pattern
+A node that vanishes with no warning skips step 1. Its replies resume from the last checkpoint, so you pay for the few tokens after it again.
 
-Keep **stateful authority** on a small, stable instance (or HA trio), and run **stateless/ephemeral workers** on spot capacity:
+Recovery needs somewhere to go. Keep enough spare capacity to hold the model without your largest spot node, or let the displaced layers [stream from NVMe](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) at a slower pace until a replacement joins.
 
-```text
-[ Stable Control + etcd ]  <-- mTLS -->  [ Spot GPU / CPU Worker Pool (Target + Prefill) ]
-         (small, on-demand)               [ Spot Small-GPU / CPU Workers (Optional Drafters) ]
-                                          [ Owned Home / Office Machines (via Relay if NAT) ]
+## Plan the cluster
+
+| Part | Where to run it | Why |
+| --- | --- | --- |
+| Control and etcd | A small on-demand machine, or three for high availability | It holds cluster state, so it has to stay up. |
+| Target workers | Spot GPUs in one region | They share layers, so they need fast links to each other. |
+| Prefill workers and drafters | The cheapest spot capacity nearby | They speed up the target, which carries on without them. |
+| Home and office machines | Wherever they are, through a [relay](/fdc-cli/networking-and-scale/self-hosted-relay/) if they sit behind NAT | You already paid for them. |
+
+## Prepare the worker image
+
+Build one image and use it in every example below. It needs:
+
+- FDC with the host components.
+- `/etc/fdc/host.toml` with a `[worker]` section and no `[control]` section, so the node starts only a worker.
+- The `worker.toml` it points to, with `[control].endpoints` set to your control machine and `[security]` set to the credentials that `fdc join` saves.
+- A boot step that writes a unique `worker_id` into `worker.toml` before the host starts. Nodes built from one image would otherwise share an ID.
+- An `[ephemeral]` section in `worker.toml`. The worker then watches for its reclaim notice and drains by itself. It's opt-in, and the [engine docs](https://github.com/0markill/fdc/tree/main/docs) list its settings.
+
+The [configuration reference](/fdc-cli/reference/configuration/) covers the rest of both files.
+
+## Create a join key
+
+Pick the kind of key that matches how your nodes start.
+
+**One key for each node.** A single-use worker key enrolls without waiting for approval, which suits an autoscaler that can request a key for each new instance.
+
+```sh
+fdc invite create --ttl 3600 --max-uses 1 --role worker --pool spot-gpu
 ```
 
-Mint a reusable, approval-gated or TTL-bounded worker invite on control:
+**One key for the whole group.** A reusable key lasts until its TTL runs out, and you approve each worker that uses it.
 
 ```sh
 fdc invite create --ttl 86400 --role worker --pool spot-gpu
+fdc devices list
+fdc devices approve DEVICE_ID
 ```
 
-Store the resulting join key in your cloud secret manager (never bake it into a public VM image).
+Store the key in your cloud's secret manager and replace it before the TTL ends. Keep it out of the image.
 
-## Example 1: AWS EC2 Spot (Auto Scaling Group + graceful drain)
+## AWS EC2 Spot
 
-Launch a mixed-instance Auto Scaling Group (`c7i`/`g5`/`g6` spot) with an instance startup script that enrolls the node automatically, plus a termination-notice watcher using **IMDSv2** so FDC drains cleanly inside the 2-minute EC2 Spot interruption window.
+Use an Auto Scaling group with several instance types, such as `g5` and `g6`, so a shortage of one doesn't stop you scaling. Give the instance profile permission to read the secret.
 
-**User data (cloud-init / boot script):**
+**User data.** The node joins the network, then starts its worker.
 
 ```sh
 #!/usr/bin/env bash
 set -euo pipefail
-
-curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh -s -- --components host
+export HOME=/root
 export PATH="$HOME/.local/bin:$PATH"
 
-# Fetch your short-lived or rotated join key from AWS Secrets Manager
-aws secretsmanager get-secret-value \
+(umask 077; aws secretsmanager get-secret-value \
   --secret-id fdc/spot-worker-join-key \
-  --query SecretString --output text > /run/fdc-join-key
-chmod 600 /run/fdc-join-key
+  --query SecretString --output text > /run/fdc-join-key)
 
 fdc join --key-file /run/fdc-join-key --role worker
 rm -f /run/fdc-join-key
+
+systemd-run --unit=fdc-worker --setenv=HOME=/root \
+  "$(command -v fdc)" host start --config /etc/fdc/host.toml
 ```
 
-**Spot interruption drain hook (systemd timer or lightweight background loop):**
+**Interruption watcher.** EC2 gives two minutes of notice. This script polls for it through IMDSv2, then drains the whole host. Run it as a service beside the worker, as the same user.
 
 ```sh
 #!/usr/bin/env bash
 set -euo pipefail
+export HOME=/root
+export PATH="$HOME/.local/bin:$PATH"
+IMDS=http://169.254.169.254/latest
 
-TOKEN="$(curl -fsS -X PUT "http://169.254.169.254/latest/api/token" \
-  -H "X-aws-ec2-metadata-token-ttl-seconds: 60")"
+reclaimed() {
+  local token
+  token="$(curl -fsS -X PUT "$IMDS/api/token" \
+    -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')" &&
+    curl -fsS -H "X-aws-ec2-metadata-token: $token" \
+      "$IMDS/meta-data/spot/instance-action"
+}
 
-if curl -fsS -H "X-aws-ec2-metadata-token: $TOKEN" \
-  "http://169.254.169.254/latest/meta-data/spot/instance-action" >/dev/null 2>&1; then
-  # Drain gracefully before EC2 terminates the node (within 2 minutes)
-  fdc host stop
-fi
+until reclaimed >/dev/null 2>&1; do sleep 5; done
+fdc host stop
 ```
 
-## Example 2: GCP Spot VMs (Managed Instance Group + shutdown script)
+## GCP Spot VMs
 
-Use a GCP Managed Instance Group running **Spot VMs** with a startup script fetching the join key from Secret Manager and a **shutdown script** that drains FDC gracefully during GCP's preemption notice (~30s window).
+Use a managed instance group with a Spot instance template. Give its service account access to the secret.
 
-**Startup script:**
+**Startup script.**
 
 ```sh
 #!/usr/bin/env bash
 set -euo pipefail
-
-curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh -s -- --components host
+export HOME=/root
 export PATH="$HOME/.local/bin:$PATH"
 
-gcloud secrets versions access latest --secret=fdc-spot-worker-join-key > /run/fdc-join-key
-chmod 600 /run/fdc-join-key
+(umask 077; gcloud secrets versions access latest \
+  --secret=fdc-spot-worker-join-key > /run/fdc-join-key)
+
 fdc join --key-file /run/fdc-join-key --role worker
 rm -f /run/fdc-join-key
+
+systemd-run --unit=fdc-worker --setenv=HOME=/root \
+  "$(command -v fdc)" host start --config /etc/fdc/host.toml
 ```
 
-**Shutdown script (`metadata: shutdown-script`):**
+**Shutdown script.** Set it as the `shutdown-script` metadata key. GCP allows about 30 seconds, so a long reply is likely to finish on another worker.
 
 ```sh
 #!/usr/bin/env bash
-set -euo pipefail
+export HOME=/root
 export PATH="$HOME/.local/bin:$PATH"
 fdc host stop
 ```
 
-## Example 3: Kubernetes Spot / Preemptible node pools
+## Kubernetes spot pools
 
-Run control + `etcd` on an on-demand node pool, and schedule FDC workers onto a tainted spot node pool with enough `terminationGracePeriodSeconds` for graceful drain and checkpoint handoff:
+Run control and etcd on an on-demand pool, and the workers on a spot pool. Put `host.toml` and `worker.toml` in a ConfigMap called `fdc-worker-config`.
 
 ```yaml
 apiVersion: apps/v1
@@ -119,15 +151,15 @@ spec:
         app: fdc-spot-worker
     spec:
       terminationGracePeriodSeconds: 90
-      tolerations:
-        - key: "node.kubernetes.io/spot"
-          operator: "Exists"
-          effect: "NoSchedule"
       nodeSelector:
-        workload: fdc-spot
+        cloud.google.com/gke-spot: "true"
+        # On EKS: eks.amazonaws.com/capacityType: SPOT
       containers:
         - name: worker
-          image: ghcr.io/your-org/fdc-worker:latest
+          image: registry.example.org/fdc-worker:latest
+          command: ["sh", "-c"]
+          args:
+            - fdc join --role worker && exec fdc host start --config /etc/fdc/host.toml
           env:
             - name: FDC_JOIN_KEY
               valueFrom:
@@ -137,37 +169,70 @@ spec:
           lifecycle:
             preStop:
               exec:
-                command: ["sh", "-c", "fdc host stop"]
+                command: ["fdc", "host", "stop"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/fdc
+              readOnly: true
           resources:
             requests:
               cpu: "4"
-              memory: "16Gi"
+              memory: 16Gi
+      volumes:
+        - name: config
+          configMap:
+            name: fdc-worker-config
 ```
 
-Pair this with the relay and gateway manifests in [Kubernetes deployment](/fdc-cli/deployment/kubernetes/) when bridging multiple clusters or serving external clients.
+The Pods share one ConfigMap, so have your image copy the config to a writable folder, set that Pod's `worker_id`, and start from the copy. Each new Pod also joins as a new device. With a reusable key, approve it with `fdc devices approve`.
 
-## Example 4: Hybrid home + cloud spot (across NAT)
+Replace the image with your own. Add a toleration if your spot pool has a taint, and a GPU limit if its nodes have GPUs.
 
-If your control plane or spare Apple Silicon / desktop GPU sits behind home or office NAT, run a self-hosted [`fdc-relay`](/fdc-cli/networking-and-scale/self-hosted-relay/) on one tiny public VPS (or Kubernetes LoadBalancer). Both home nodes and cloud spot workers dial out to the relay with end-to-end mTLS ciphertext — the relay never sees prompts, outputs, or keys.
+`terminationGracePeriodSeconds` covers rollouts and scale-downs in full. When the cloud reclaims the node itself, its own notice is the limit: about two minutes on EC2 and 30 seconds on GCP.
+
+To connect clusters or serve clients from outside, add the [relay and gateway manifests](/fdc-cli/deployment/kubernetes/).
+
+## Home machines with cloud spot
+
+Run a [self-hosted relay](/fdc-cli/networking-and-scale/self-hosted-relay/) on a small public VPS. Home machines and cloud workers both dial out to it, so you open no ports at home. Traffic stays encrypted end to end, and the relay only ever sees ciphertext.
+
+Check it from the relay machine:
 
 ```sh
-# Check live aggregate relay health (serving / disabled / configured_unreachable)
 fdc relay status
 ```
 
-## How to scale as traffic grows
+A relayed hop takes two trips across the internet. Keep the layers of one model on one side, and give the other side its own replica group or prefill work.
 
-1. **Add capacity horizontally:** Scale the spot ASG/MIG/Deployment up — each new node joins with `fdc join`, reports real measured memory/accelerators, and becomes eligible for pooling or replica groups. Use `fdc host limits --max-memory-bytes ... --max-storage-bytes ...` when sharing a host with other workloads.
-2. **Scale down to zero idle memory:** Use `SleepDeployment` / `WakeDeployment` for low-traffic deployments instead of paying for hot idle VRAM.
-3. **Use cheaper extra nodes for speedups (opt-in):**
-   - Enable **elastic leased drafters** (`performance_enhancements`) so smaller/cheaper spot workers draft tokens ahead while the larger target verifies in one parallel pass.
-   - Enable **Prefill / Decode splitting** and **ring context parallelism** (`performance_enhancements`) to dedicate burst spot nodes to heavy prompts while keeping interactive decode smooth.
-   - Enable **cache-affine routing** (`prompt_cache_key`) to keep warm prefix KV hits on the same worker group.
-   - Keep **exact prefix reuse** on (it is default-on).
-4. **Absorb spikes with deadline jobs:** Route non-interactive batch work through [`fdc job submit`](/fdc-cli/workloads-and-security/deadline-jobs/) with explicit deadlines and optional external API fallback (`--allow-external-fallback`) rather than over-provisioning peak spot GPUs.
+## Scale as traffic changes
 
-## Honest tradeoffs
+**Busier? Add nodes.** Raise the size of the Auto Scaling group, instance group, or Deployment. Each node reports its real memory and accelerators when it joins. FDC then uses it to hold more layers or to run another replica group. More replicas serve more requests at once, while more memory in a group makes each token faster until every layer is resident.
 
-- **Match opt-in tuning to your workload:** Speculative drafters reduce decode latency when a fast drafter predicts the target accurately over a low-RTT link. P/D split and ring context keep interactive token streaming smooth when large prompts arrive alongside active chats. Enable them under `performance_enhancements = [...]` and tune against your actual model and hardware.
-- **Cross-cloud bandwidth & RTT:** Multi-region layer pooling adds network latency per pipeline cut. Prefer keeping layers of one replica group in the same LAN/region, and use separate replica groups or the gateway across regions.
-- **SSD streaming pace:** Running an oversized model from NVMe avoids OOM crashes, but token latency tracks sequential disk read speed.
+**Quieter? Drain nodes.** Scale the group down and let the shutdown hook move active replies. To take out one worker by hand:
+
+```sh
+fdc host drain WORKER_ID --deadline-millis 30000
+```
+
+**Idle? Sleep the deployment.** `SleepDeployment` in the control API gives the model's memory back, and `WakeDeployment` loads it again. The first request after a wake waits for that load.
+
+**Spiky batch work? Queue it.** [Deadline jobs](/fdc-cli/workloads-and-security/deadline-jobs/) run when capacity frees up. Add `--allow-external-fallback` to let your policy send a job to an external API when the cluster can't finish it in time.
+
+**Sharing a machine? Cap it.** This example keeps FDC to 16 GiB of memory and 100 GiB of disk:
+
+```sh
+fdc host limits --max-memory-bytes 17179869184 --max-storage-bytes 107374182400
+```
+
+## Put cheap nodes to work
+
+These features turn small spot machines into faster replies. They're opt-in through [`performance_enhancements`](/fdc-cli/models/execution-and-tuning/#turn-features-on).
+
+| Spare capacity | Use it for | What you get | What governs it |
+| --- | --- | --- | --- |
+| Small GPUs and CPU nodes | [Elastic leased drafters](/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify) | Several tokens from one pass of the target | Acceptance rate and round trip to the target |
+| Mid-size GPUs | [Prefill and decode split](/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies) | Long prompts stop interrupting active replies | Bandwidth for the KV handoff |
+| A few matched GPUs in one zone | [Ring context parallelism](/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies) | A sooner first token on very long prompts | Bandwidth around the ring |
+| More replica groups | [Cache-affine routing](/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work) | Repeat prompts land where their prefix is warm | How much of each prompt repeats |
+
+Keep all of them in the same region as the target.

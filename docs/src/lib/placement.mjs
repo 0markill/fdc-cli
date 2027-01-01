@@ -1,68 +1,56 @@
-// Shared first-principles placement sketch for the FDC docs & simulator.
-// This is an illustrative model (Q4_K_M weights, FP16 KV pages), not FDC's
-// runtime scheduler.
+// First-principles placement sketch shared by the landing page and the bench.
+// Illustrative maths (Q4_K_M weights), separate from FDC's runtime scheduler.
 
 export const MODELS = {
-  '8b': { id: '8b', label: '8B', layers: 32, weightGB: 5.2, kvPer4kGB: 0.5 },
-  '32b': { id: '32b', label: '32B', layers: 64, weightGB: 19.8, kvPer4kGB: 1.6 },
-  '70b': { id: '70b', label: '70B', layers: 80, weightGB: 42.5, kvPer4kGB: 2.5 },
-  '405b': { id: '405b', label: '405B', layers: 126, weightGB: 243.0, kvPer4kGB: 6.4 },
+  '8b': { label: '8B', layers: 32, weightGB: 5.2 },
+  '32b': { label: '32B', layers: 64, weightGB: 19.8 },
+  '70b': { label: '70B', layers: 80, weightGB: 42.5 },
+  '405b': { label: '405B', layers: 126, weightGB: 243 },
 };
 
-export const MEMORY_COLORS = {
-  vram: 'var(--fdc-vram)',
-  unified: 'var(--fdc-unified)',
-  ram: 'var(--fdc-ram)',
-  ssd: 'url(#fdc-ssd-hatch)',
-};
+export const TIERS = ['vram', 'unified', 'ram', 'ssd'];
+
+/** Assumed read bandwidth in GB/s. The bench prints these beside its results. */
+export const BANDWIDTH = { vram: 600, unified: 400, ram: 80, ssd: 7 };
 
 /**
- * Place layers greedily across ordered machines (fastest tier first).
- * Any layer that does not fit in machine memory streams from SSD.
- * @param {{ layers: number, weightGB: number, kvPer4kGB: number }} model
- * @param {Array<{ id: string, label: string, tier: 'vram'|'unified'|'ram', capacityGB: number }>} machines
- * @param {number} reserveGB
+ * Fill machines in order with contiguous layers. The rest stream from SSD.
+ * @param {{ layers: number, weightGB: number }} model
+ * @param {Array<{ tier: string, capacityGB: number }>} machines one per tier
+ * @param {number} reserveGB memory each machine keeps back for KV and scratch
  */
 export function place(model, machines, reserveGB = 2) {
   const layerGB = model.weightGB / model.layers;
-  const assignments = machines.map((m) => ({
-    ...m,
-    usableGB: Math.max(0, m.capacityGB - reserveGB),
-    usedGB: 0,
-    layers: [],
-  }));
-  const ssdLayers = [];
-
-  for (let i = 0; i < model.layers; i++) {
-    const slot = assignments.find((m) => m.usedGB + layerGB <= m.usableGB + 1e-6);
-    if (slot) {
-      slot.layers.push(i);
-      slot.usedGB += layerGB;
-    } else {
-      ssdLayers.push(i);
-    }
+  const counts = { vram: 0, unified: 0, ram: 0, ssd: model.layers };
+  for (const { tier, capacityGB } of machines) {
+    const fit = Math.floor(Math.max(0, capacityGB - reserveGB) / layerGB + 1e-6);
+    counts[tier] = Math.min(counts.ssd, fit);
+    counts.ssd -= counts[tier];
   }
-
-  const ssdGB = ssdLayers.length * layerGB;
-  // Illustrative single-token read time assuming 7 GB/s NVMe sequential read.
-  const estSsdSecPerToken = ssdGB > 0 ? ssdGB / 7.0 : 0;
-
-  return {
-    layerGB,
-    assignments,
-    ssdLayers,
-    ssdGB,
-    estSsdSecPerToken,
-    residentLayers: model.layers - ssdLayers.length,
-  };
+  return { layerGB, counts };
 }
 
 /**
- * Exact geometric expected tokens verified per target forward pass:
- * E[tokens/pass] = (1 - alpha^(k+1)) / (1 - alpha)
+ * Floor on one forward pass: each layer is read once from where it lives, and
+ * each machine boundary adds a network hop. Result is in seconds.
  */
-export function expectedTokensPerPass(alpha, k = 4) {
-  const a = Math.min(0.9999, Math.max(0, alpha));
-  if (Math.abs(1 - a) < 1e-6) return k + 1;
-  return (1 - Math.pow(a, k + 1)) / (1 - a);
+export function passTime({ layerGB, counts }, hopSeconds = 0) {
+  const read = Object.fromEntries(TIERS.map((tier) => [tier, (counts[tier] * layerGB) / BANDWIDTH[tier]]));
+  // RAM and SSD layers run on the same server. The last machine replies to the first.
+  const machines = [counts.vram, counts.unified, counts.ram + counts.ssd].filter(Boolean).length;
+  const hops = machines > 1 ? machines : 0;
+  const link = hops * hopSeconds;
+  return { read, hops, link, total: TIERS.reduce((sum, tier) => sum + read[tier], link) };
+}
+
+/** Expected tokens per verify pass: (1 - alpha^(k+1)) / (1 - alpha). */
+export function expectedTokensPerPass(alpha, k) {
+  return alpha >= 1 ? k + 1 : (1 - alpha ** (k + 1)) / (1 - alpha);
+}
+
+/** One random pass: accept drafts until the first miss, then add the target's own token. */
+export function samplePass(alpha, k, random = Math.random) {
+  let accepted = 0;
+  while (accepted < k && random() < alpha) accepted++;
+  return accepted + 1;
 }

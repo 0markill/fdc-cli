@@ -1,706 +1,177 @@
 ---
-// FDC Landing Page — Solder Mask & Silkscreen.
-// Features a compact scroll-driven SVG story ("One request, end to end")
-// powered by GSAP ScrollTrigger (with IntersectionObserver fallback),
-// strictly verified Default-on vs Opt-in feature matrix, OS install tabs,
-// real CLI flow, and links to Quickstart, Simulator, and Spot Scaling.
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { MODELS, TIERS, place } from '../lib/placement.mjs';
+import RequestStory from './RequestStory.astro';
+import '../styles/landing.css';
+
+const { counts } = place(MODELS['70b'], [
+  { tier: 'vram', capacityGB: 16 },
+  { tier: 'unified', capacityGB: 16 },
+  { tier: 'ram', capacityGB: 8 },
+]);
+const tierName = { vram: 'GPU memory', unified: 'Mac unified memory', ram: 'RAM', ssd: 'NVMe' };
+
+const unixInstall = 'curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh';
+const windowsInstall = 'irm https://raw.githubusercontent.com/0markill/fdc-cli/main/install.ps1 | iex';
+
+const workflow = `# Start a network and serve a model. The file name becomes the model name.
+fdc create --model /path/to/my-model.gguf
+
+# In a second terminal, wait for a ready group.
+fdc status
+
+# Open your coding tool against it. Your own config stays untouched.
+fdc run codex -- codex --model my-model
+
+# Add a machine: mint a single-use key here, redeem it there.
+fdc invite create --ttl 3600 --max-uses 1 --role worker
+fdc join --key-file ./join-key.txt --role worker`;
+
+const features = [
+  {
+    title: 'On by default',
+    intro: 'These work as soon as your network is up.',
+    items: [
+      ['Mixed-hardware pooling', '/fdc-cli/networking-and-scale/hosts-and-hardware/', 'NVIDIA CUDA, Apple Metal and CPU workers serve one model together. Each extra machine in the chain adds a network hop, so keep a group on one LAN.'],
+      ['SSD streaming', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'A model bigger than memory runs anyway. Token speed follows disk read speed for the layers that stream.'],
+      ['Exact prefix reuse', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Requests that share a system prompt or repo context skip recomputing it.'],
+      ['Checkpoints and drain', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Replies move to a healthy worker when a node drains or disappears. Epoch fencing keeps the old node out.'],
+      ['Sleep and wake', '/fdc-cli/deployment/spot-and-elastic-scaling/#scale-as-traffic-changes', 'Idle deployments give their memory back and load again on demand.'],
+    ],
+  },
+  {
+    title: 'Opt in with performance_enhancements',
+    intro: 'Each one trades something for speed. Turn on the ones that fit your traffic.',
+    items: [
+      ['Speculative drafters', '/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify', 'Spare machines, n-gram, SuffixDecoding, MTP or EAGLE-3 drafts ahead. Gains rise with acceptance rate and fall with round-trip time.'],
+      ['Prefill and decode split', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Long prompts run on their own workers, so active replies keep their pace. Costs one KV transfer per request.'],
+      ['Ring context parallelism', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Several workers read one very long prompt together.'],
+      ['Cache-affine routing', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Requests with the same prompt_cache_key land where their prefix is warm.'],
+      ['MoE offload', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'Experts load into GPU memory as tokens need them. Speed follows the expert cache hit rate.'],
+      ['aLoRA prefix reuse', '/fdc-cli/adapters-and-routing/elastic-residency-and-alora/', 'Switch adapters mid-conversation and keep the shared prefix warm.'],
+    ],
+  },
+  {
+    title: 'Add when you need them',
+    intro: 'Separate components and settings, off until you configure them.',
+    items: [
+      ['Spot workers', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Set [ephemeral] and a worker watches for its reclaim notice, then drains.'],
+      ['Self-hosted relay', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Connects machines behind NAT. The relay only ever sees ciphertext.'],
+      ['Gateway', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'One HTTPS address for models across several clusters.'],
+      ['Deadline jobs', '/fdc-cli/workloads-and-security/deadline-jobs/', 'Queue work with a due date, with external API fallback where your policy allows it.'],
+    ],
+  },
+];
+
+const integrations = [
+  ['Codex CLI', 'codex'], ['Claude Code', 'claude-code'], ['OpenCode', 'opencode'], ['DeepSeek TUI', 'deepseek-cli'],
+  ['Antigravity', 'antigravity'], ['MCP stdio', 'mcp-stdio'], ['OpenAI SDK', 'openai-sdk'], ['Anthropic SDK', 'anthropic-sdk'],
+];
 ---
 
-<div class="fdc-lp not-content">
-  <!-- HERO -->
-  <section class="fdc-hero" aria-labelledby="fdc-hero-title">
-    <div class="fdc-hero-copy">
-      <a class="fdc-kicker" href="/fdc-cli/releases/whats-new/">
-        <span>v0.4 · Rust · Apache-2.0 / MIT</span>
-        <span aria-hidden="true">→</span>
-      </a>
+<div class="fdc-lp fdc-wide not-content">
+  <section class="lp-hero" aria-labelledby="lp-title">
+    <h1 id="lp-title">Pool every machine you own into one inference engine.</h1>
 
-      <h1 id="fdc-hero-title">Pool every machine you own into one inference engine.</h1>
-
-      <p class="fdc-hero-lead">
-        Run open-weight LLMs on a single laptop, pool spare desktops over your LAN, or mix cheap cloud spot instances with hardware at home. GPU memory speeds things up — it never locks you out.
+    <div class="lp-pitch">
+      <p>
+        FDC runs open-weight models across GPUs, Macs, CPU servers and cheap spot instances. Start on one laptop and add machines as you need them. More GPU memory makes it faster, and you can start with none.
       </p>
-
-      <div class="fdc-install-box" aria-label="Install FDC">
-        <div class="fdc-install-tabs" role="tablist" aria-label="Operating system">
-          <button type="button" role="tab" id="lp-tab-unix" aria-selected="true" tabindex="0" data-os="unix">macOS / Linux</button>
-          <button type="button" role="tab" id="lp-tab-win" aria-selected="false" tabindex="-1" data-os="win">Windows (PowerShell)</button>
-        </div>
-
-        <div role="tabpanel" id="lp-panel-unix" aria-labelledby="lp-tab-unix">
-          <div class="fdc-cmd-row">
-            <code id="lp-cmd-unix">curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh</code>
-            <button type="button" class="fdc-copy-btn" data-copy="lp-cmd-unix" aria-label="Copy macOS and Linux install command">Copy</button>
-          </div>
-        </div>
-
-        <div role="tabpanel" id="lp-panel-win" aria-labelledby="lp-tab-win" hidden="until-found">
-          <div class="fdc-cmd-row">
-            <code id="lp-cmd-win">irm https://raw.githubusercontent.com/0markill/fdc-cli/main/install.ps1 | iex</code>
-            <button type="button" class="fdc-copy-btn" data-copy="lp-cmd-win" aria-label="Copy Windows install command">Copy</button>
-          </div>
-        </div>
-        <p id="lp-copy-status" class="fdc-sr-only" aria-live="polite" aria-atomic="true"></p>
-      </div>
-
-      <div class="fdc-actions">
-        <a class="fdc-btn-primary" href="/fdc-cli/getting-started/quickstart/">Run your first model</a>
-        <a class="fdc-btn-secondary" href="/fdc-cli/interactive-simulator/">Open simulator</a>
-        <a class="fdc-btn-secondary" href="/fdc-cli/deployment/spot-and-elastic-scaling/">Spot scaling guide</a>
+      <div class="lp-actions">
+        <a class="fdc-button is-primary" href="/fdc-cli/getting-started/quickstart/">Run your first model</a>
+        <a class="fdc-button" href="/fdc-cli/interactive-simulator/">Open the simulator</a>
       </div>
     </div>
 
-    <figure class="fdc-hero-board" aria-label="Model layer strip split across heterogeneous memory">
-      <svg viewBox="0 0 520 265" role="img" aria-label="70B model layers distributed across GPU VRAM, Apple unified memory, system RAM, and SSD overflow">
-        <defs>
-          <pattern id="fdc-hero-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="7" stroke="var(--fdc-ssd)" stroke-width="2" stroke-opacity="0.7" />
-          </pattern>
-        </defs>
-        <!-- Top Silkscreen Header -->
-        <text x="16" y="26" fill="var(--fdc-muted)" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">70B · Q4_K_M · 80 LAYERS</text>
-        <text x="504" y="26" text-anchor="end" fill="var(--fdc-muted)" font-family="JetBrains Mono, monospace" font-size="11">DIRECT mTLS QUIC</text>
+    <div class="lp-install">
+      <Tabs>
+        <TabItem label="macOS and Linux"><Code lang="sh" code={unixInstall} /></TabItem>
+        <TabItem label="Windows"><Code lang="powershell" code={windowsInstall} /></TabItem>
+      </Tabs>
+    </div>
 
-        <!-- Layer Strip -->
-        <g id="hero-strip">
-          <rect x="16" y="42" width="180" height="22" rx="2" fill="var(--fdc-vram)" />
-          <rect x="200" y="42" width="140" height="22" rx="2" fill="var(--fdc-unified)" />
-          <rect x="344" y="42" width="110" height="22" rx="2" fill="var(--fdc-ram)" />
-          <rect x="458" y="42" width="46" height="22" rx="2" fill="url(#fdc-hero-hatch)" stroke="var(--fdc-ssd)" stroke-width="1" />
-          <text x="106" y="57" text-anchor="middle" fill="var(--fdc-ink-inv)" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">L0–L29</text>
-          <text x="270" y="57" text-anchor="middle" fill="var(--fdc-ink-inv)" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">L30–L52</text>
-          <text x="399" y="57" text-anchor="middle" fill="var(--fdc-ink-inv)" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">L53–L71</text>
-          <text x="481" y="57" text-anchor="middle" fill="var(--fdc-ink)" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700">NVMe</text>
-        </g>
-
-        <!-- Flow Connectors -->
-        <g stroke="var(--fdc-edge-strong)" stroke-width="1.5" fill="none">
-          <path d="M106 64 L106 106" />
-          <path d="M270 64 L270 106" />
-          <path d="M399 64 L415 106" />
-          <path d="M180 154 L208 154" stroke="var(--fdc-ink)" stroke-dasharray="5 4" />
-          <path d="M342 154 L368 154" stroke="var(--fdc-ink)" stroke-dasharray="5 4" />
-        </g>
-
-        <!-- Machines drawn to relative memory scale -->
-        <g font-family="JetBrains Mono, monospace">
-          <rect x="16" y="106" width="164" height="96" rx="2" fill="var(--fdc-raised)" stroke="var(--fdc-vram)" stroke-width="1.5" />
-          <text x="28" y="128" fill="var(--fdc-ink)" font-size="11" font-weight="700">CUDA SPOT RIG</text>
-          <text x="28" y="146" fill="var(--fdc-muted)" font-size="10">24 GB VRAM</text>
-          <rect x="28" y="164" width="140" height="8" rx="1" fill="var(--fdc-vram)" />
-          <text x="28" y="190" fill="var(--fdc-muted)" font-size="9">layers 0–29</text>
-
-          <rect x="208" y="106" width="134" height="96" rx="2" fill="var(--fdc-raised)" stroke="var(--fdc-unified)" stroke-width="1.5" />
-          <text x="220" y="128" fill="var(--fdc-ink)" font-size="11" font-weight="700">MAC STUDIO</text>
-          <text x="220" y="146" fill="var(--fdc-muted)" font-size="10">32 GB Unified</text>
-          <rect x="220" y="164" width="110" height="8" rx="1" fill="var(--fdc-unified)" />
-          <text x="220" y="190" fill="var(--fdc-muted)" font-size="9">layers 30–52</text>
-
-          <rect x="368" y="106" width="136" height="96" rx="2" fill="var(--fdc-raised)" stroke="var(--fdc-ram)" stroke-width="1.5" />
-          <text x="380" y="128" fill="var(--fdc-ink)" font-size="11" font-weight="700">CPU + NVMe</text>
-          <text x="380" y="146" fill="var(--fdc-muted)" font-size="10">RAM + SSD ring</text>
-          <rect x="380" y="164" width="84" height="8" rx="1" fill="var(--fdc-ram)" />
-          <rect x="466" y="164" width="26" height="8" rx="1" fill="url(#fdc-hero-hatch)" stroke="var(--fdc-ssd)" stroke-width="0.7" />
-          <text x="380" y="190" fill="var(--fdc-muted)" font-size="9">layers 53–79</text>
-        </g>
-
-        <!-- Control line bottom -->
-        <rect x="16" y="220" width="488" height="30" rx="2" fill="var(--fdc-raised)" stroke="var(--fdc-edge)" stroke-width="1" />
-        <text x="28" y="239" fill="var(--fdc-muted)" font-family="JetBrains Mono, monospace" font-size="10">
-          control plane: admits once · 0 hot-path RPCs per token
-        </text>
-      </svg>
-      <div class="fdc-legend" aria-hidden="true">
-        <span><i class="sw-vram"></i>GPU VRAM</span>
-        <span><i class="sw-unified"></i>Unified RAM</span>
-        <span><i class="sw-ram"></i>System RAM</span>
-        <span><i class="sw-ssd"></i>SSD stream</span>
-        <span><i class="sw-fault"></i>Preemption / fence</span>
+    <figure class="lp-strip">
+      <div class="lane" id="lp-lane" style={`--layers:${MODELS['70b'].layers}`} aria-hidden="true">
+        {TIERS.map((tier) => <span data-tier={tier} style={`flex-grow:${counts[tier]}`} />)}
       </div>
+      <figcaption>
+        <ul class="lp-key">
+          {TIERS.map((tier) => <li data-tier={tier}><b id={`lp-${tier}`}>{counts[tier]}</b> {tierName[tier]}</li>)}
+        </ul>
+        <div class="lp-cut">
+          <label for="lp-gpu">GPU memory</label>
+          <input id="lp-gpu" type="range" min="0" max="48" step="2" value="16" />
+          <output id="lp-gpu-out" for="lp-gpu">16 GB</output>
+        </div>
+        <p id="lp-read" aria-live="polite"></p>
+      </figcaption>
     </figure>
   </section>
 
-  <!-- SCROLL-DRIVEN STORY: ONE REQUEST, FIVE BEATS -->
-  <section class="fdc-story-sec" aria-labelledby="fdc-story-title">
-    <header class="fdc-sec-head">
-      <p class="fdc-eyebrow">One request, end to end</p>
-      <h2 id="fdc-story-title">Watch a single prompt cross the network as you scroll.</h2>
-      <p>Five short stops — from admission and layer pooling to prefill/decode splitting, speculative drafters, and surviving a spot preemption mid-sentence.</p>
+  <RequestStory />
+
+  <section aria-labelledby="lp-features">
+    <header class="lp-head">
+      <h2 id="lp-features">What you get, and what it costs</h2>
     </header>
-
-    <div class="fdc-story-layout" id="fdc-story">
-      <!-- Sticky Animated SVG Stage -->
-      <div class="fdc-stage-wrap">
-        <div class="fdc-stage-bar">
-          <strong id="stage-label">01 · Enter &amp; admit</strong>
-          <div class="fdc-beat-pills" role="navigation" aria-label="Story steps">
-            <button type="button" class="fdc-beat-pill" data-jump="0" aria-current="step">01</button>
-            <button type="button" class="fdc-beat-pill" data-jump="1">02</button>
-            <button type="button" class="fdc-beat-pill" data-jump="2">03</button>
-            <button type="button" class="fdc-beat-pill" data-jump="3">04</button>
-            <button type="button" class="fdc-beat-pill" data-jump="4">05</button>
-          </div>
+    <div class="lp-features">
+      {features.map(({ title, intro, items }) => (
+        <div>
+          <h3>{title}</h3>
+          <p>{intro}</p>
+          <dl>
+            {items.map(([name, href, text]) => <div><dt><a href={href}>{name}</a></dt><dd>{text}</dd></div>)}
+          </dl>
         </div>
-
-        <svg id="fdc-stage-svg" class="fdc-stage-svg" data-beat="0" viewBox="0 0 680 390" role="img" aria-label="Animated diagram following a request through FDC">
-          <defs>
-            <pattern id="fdc-ssd-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="8" stroke="var(--fdc-ssd)" stroke-width="2" stroke-opacity="0.72" />
-            </pattern>
-            <marker id="fdc-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M0 1 L9 5 L0 9 z" fill="var(--fdc-ink)" />
-            </marker>
-            <marker id="fdc-arrow-fault" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M0 1 L9 5 L0 9 z" fill="var(--fdc-fault)" />
-            </marker>
-          </defs>
-
-          <!-- Subtle solder-mask board grid -->
-          <g stroke="var(--fdc-edge)" stroke-opacity="0.22" stroke-width="1">
-            <line x1="40" y1="60" x2="640" y2="60" />
-            <line x1="40" y1="195" x2="640" y2="195" />
-            <line x1="40" y1="330" x2="640" y2="330" />
-            <line x1="170" y1="30" x2="170" y2="360" />
-            <line x1="340" y1="30" x2="340" y2="360" />
-            <line x1="510" y1="30" x2="510" y2="360" />
-          </g>
-
-          <!-- BEAT 0: ENTER & ADMIT -->
-          <g class="beat-group beat-0" font-family="JetBrains Mono, monospace">
-            <rect x="34" y="138" width="134" height="84" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-ink)" stroke-width="1.5" />
-            <text x="50" y="164" fill="var(--fdc-muted)" font-size="10">CLIENT</text>
-            <text x="50" y="184" fill="var(--fdc-ink)" font-size="12" font-weight="700">Codex / IDE</text>
-            <text x="50" y="204" fill="var(--fdc-muted)" font-size="9">HTTPS loopback</text>
-
-            <rect x="228" y="88" width="166" height="68" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-edge-strong)" stroke-dasharray="4 3" stroke-width="1.5" />
-            <text x="244" y="112" fill="var(--fdc-muted)" font-size="10">OPTIONAL GATEWAY</text>
-            <text x="244" y="132" fill="var(--fdc-ink)" font-size="11" font-weight="700">Route / LoRA pick</text>
-            <text x="244" y="146" fill="var(--fdc-muted)" font-size="9">direct models bypass</text>
-
-            <rect x="228" y="218" width="166" height="68" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-edge-strong)" stroke-width="1.5" />
-            <text x="244" y="242" fill="var(--fdc-muted)" font-size="10">CONTROL</text>
-            <text x="244" y="262" fill="var(--fdc-ink)" font-size="11" font-weight="700">Admits once</text>
-            <text x="244" y="276" fill="var(--fdc-muted)" font-size="9">0 RPCs during decode</text>
-
-            <rect x="466" y="128" width="178" height="106" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-vram)" stroke-width="1.8" />
-            <text x="482" y="156" fill="var(--fdc-muted)" font-size="10">WORKER GROUP</text>
-            <text x="482" y="178" fill="var(--fdc-ink)" font-size="12" font-weight="700">Direct mTLS QUIC</text>
-            <text x="482" y="198" fill="var(--fdc-muted)" font-size="9">scoped request grant</text>
-            <rect x="482" y="210" width="144" height="8" rx="1" fill="var(--fdc-vram)" />
-
-            <path class="anim-dash" d="M168 164 L228 122" stroke="var(--fdc-ink)" stroke-width="2" stroke-dasharray="7 5" fill="none" marker-end="url(#fdc-arrow)" />
-            <path class="anim-dash" d="M311 156 L311 218" stroke="var(--fdc-muted)" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#fdc-arrow)" />
-            <path class="anim-dash-fast" d="M168 184 L466 184" stroke="var(--fdc-ink)" stroke-width="2.2" stroke-dasharray="8 6" fill="none" marker-end="url(#fdc-arrow)" />
-            <text x="316" y="176" text-anchor="middle" fill="var(--fdc-ink)" font-size="9" font-weight="700">direct token stream</text>
-          </g>
-
-          <!-- BEAT 1: POOL & SSD STREAM -->
-          <g class="beat-group beat-1" font-family="JetBrains Mono, monospace">
-            <text x="36" y="56" fill="var(--fdc-muted)" font-size="10" font-weight="700">LAYER STRIP · 80 LAYERS ACROSS MIXED MEMORY</text>
-            <!-- Full strip -->
-            <rect x="36" y="70" width="192" height="28" rx="2" fill="var(--fdc-vram)" />
-            <rect x="232" y="70" width="160" height="28" rx="2" fill="var(--fdc-unified)" />
-            <rect x="396" y="70" width="136" height="28" rx="2" fill="var(--fdc-ram)" />
-            <rect x="536" y="70" width="108" height="28" rx="2" fill="url(#fdc-ssd-hatch)" stroke="var(--fdc-ssd)" stroke-width="1.2" />
-            <text x="132" y="88" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="11" font-weight="700">VRAM · L0–25</text>
-            <text x="312" y="88" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="11" font-weight="700">UNIFIED · L26–47</text>
-            <text x="464" y="88" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="11" font-weight="700">RAM · L48–66</text>
-            <text x="590" y="88" text-anchor="middle" fill="var(--fdc-ink)" font-size="10" font-weight="700">NVMe · L67–79</text>
-
-            <!-- Connectors down to machines -->
-            <path d="M132 98 L132 162" stroke="var(--fdc-vram)" stroke-width="2" />
-            <path d="M312 98 L312 162" stroke="var(--fdc-unified)" stroke-width="2" />
-            <path d="M464 98 L496 162" stroke="var(--fdc-ram)" stroke-width="2" />
-            <path class="anim-dash" d="M590 98 L590 282" stroke="var(--fdc-ssd)" stroke-width="2" stroke-dasharray="6 4" fill="none" />
-
-            <!-- Machine blocks -->
-            <rect x="36" y="162" width="192" height="104" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-vram)" stroke-width="1.8" />
-            <text x="52" y="188" fill="var(--fdc-ink)" font-size="12" font-weight="700">GPU Spot Node</text>
-            <text x="52" y="208" fill="var(--fdc-muted)" font-size="10">CUDA 24 GB VRAM</text>
-            <text x="52" y="246" fill="var(--fdc-vram)" font-size="10">resident · fast</text>
-
-            <rect x="242" y="162" width="150" height="104" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-unified)" stroke-width="1.8" />
-            <text x="256" y="188" fill="var(--fdc-ink)" font-size="12" font-weight="700">Apple Silicon</text>
-            <text x="256" y="208" fill="var(--fdc-muted)" font-size="10">Metal 32 GB Unified</text>
-            <text x="256" y="246" fill="var(--fdc-unified)" font-size="10">resident · zero copy</text>
-
-            <rect x="406" y="162" width="238" height="104" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-ram)" stroke-width="1.8" />
-            <text x="422" y="188" fill="var(--fdc-ink)" font-size="12" font-weight="700">CPU + NVMe Server</text>
-            <text x="422" y="208" fill="var(--fdc-muted)" font-size="10">64 GB RAM + bounded ring</text>
-            <text x="422" y="246" fill="var(--fdc-ram)" font-size="10">streams overflow layers</text>
-
-            <!-- NVMe ring bar -->
-            <rect x="406" y="282" width="238" height="44" rx="3" fill="url(#fdc-ssd-hatch)" stroke="var(--fdc-ssd)" stroke-width="1.5" />
-            <rect x="416" y="292" width="218" height="24" rx="2" fill="var(--fdc-ground)" fill-opacity="0.88" />
-            <text x="525" y="308" text-anchor="middle" fill="var(--fdc-ink)" font-size="10" font-weight="700">BOUNDED NVMe STREAM · FITS ANY MODEL</text>
-
-            <!-- Inter-worker tensor arrows -->
-            <path class="anim-dash-fast" d="M228 214 L242 214" stroke="var(--fdc-ink)" stroke-width="2" fill="none" marker-end="url(#fdc-arrow)" />
-            <path class="anim-dash-fast" d="M392 214 L406 214" stroke="var(--fdc-ink)" stroke-width="2" fill="none" marker-end="url(#fdc-arrow)" />
-          </g>
-
-          <!-- BEAT 2: PREFILL / DECODE SPLIT + PREFIX REUSE -->
-          <g class="beat-group beat-2" font-family="JetBrains Mono, monospace">
-            <text x="36" y="56" fill="var(--fdc-muted)" font-size="10" font-weight="700">EXACT PREFIX REUSE + P/D SPLIT (OPT-IN)</text>
-
-            <!-- Burst Prefill Node -->
-            <rect x="36" y="92" width="256" height="196" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-unified)" stroke-width="1.8" />
-            <text x="54" y="118" fill="var(--fdc-ink)" font-size="13" font-weight="700">PREFILL BURST NODE</text>
-            <text x="54" y="138" fill="var(--fdc-muted)" font-size="10">32K prompt · compute bound</text>
-
-            <!-- Prefix KV blocks -->
-            <text x="54" y="170" fill="var(--fdc-muted)" font-size="9">SYSTEM PROMPT (CACHED HIT)</text>
-            <rect x="54" y="178" width="44" height="24" rx="2" fill="var(--fdc-ram)" />
-            <rect x="102" y="178" width="44" height="24" rx="2" fill="var(--fdc-ram)" />
-            <rect x="150" y="178" width="44" height="24" rx="2" fill="var(--fdc-ram)" />
-            <rect class="anim-pulse" x="198" y="178" width="76" height="24" rx="2" fill="var(--fdc-unified)" />
-            <text x="236" y="194" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="9" font-weight="700">NEW 2K</text>
-
-            <text x="54" y="232" fill="var(--fdc-muted)" font-size="10">Ring context splits long</text>
-            <text x="54" y="248" fill="var(--fdc-muted)" font-size="10">prompts across stages</text>
-            <text x="54" y="272" fill="var(--fdc-unified)" font-size="10" font-weight="700">zero decode stalls</text>
-
-            <!-- Direct KV transfer pipe -->
-            <path class="anim-dash-fast" d="M292 190 L388 190" stroke="var(--fdc-ink)" stroke-width="2.5" stroke-dasharray="8 5" fill="none" marker-end="url(#fdc-arrow)" />
-            <text x="340" y="178" text-anchor="middle" fill="var(--fdc-ink)" font-size="9" font-weight="700">KV HANDOFF</text>
-            <text x="340" y="208" text-anchor="middle" fill="var(--fdc-muted)" font-size="8">bulk / layer-window</text>
-
-            <!-- Interactive Decode Node -->
-            <rect x="388" y="92" width="256" height="196" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-vram)" stroke-width="1.8" />
-            <text x="406" y="118" fill="var(--fdc-ink)" font-size="13" font-weight="700">DECODE POOL</text>
-            <text x="406" y="138" fill="var(--fdc-muted)" font-size="10">bandwidth bound · smooth ITL</text>
-
-            <g class="anim-token">
-              <rect x="406" y="168" width="44" height="26" rx="2" fill="var(--fdc-vram)" />
-              <text x="428" y="185" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="9" font-weight="700">chat1</text>
-            </g>
-            <g class="anim-token anim-token-d1">
-              <rect x="456" y="168" width="44" height="26" rx="2" fill="var(--fdc-vram)" />
-              <text x="478" y="185" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="9" font-weight="700">chat2</text>
-            </g>
-            <g class="anim-token anim-token-d2">
-              <rect x="506" y="168" width="44" height="26" rx="2" fill="var(--fdc-vram)" />
-              <text x="528" y="185" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="9" font-weight="700">chat3</text>
-            </g>
-            <g class="anim-token anim-token-d3">
-              <rect x="556" y="168" width="44" height="26" rx="2" fill="var(--fdc-vram)" />
-              <text x="578" y="185" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="9" font-weight="700">chat4</text>
-            </g>
-            <text x="406" y="232" fill="var(--fdc-muted)" font-size="10">Active replies keep streaming</text>
-            <text x="406" y="248" fill="var(--fdc-muted)" font-size="10">while burst prefill runs separately</text>
-            <text x="406" y="272" fill="var(--fdc-ram)" font-size="10" font-weight="700">prompt_cache_key affinity</text>
-          </g>
-
-          <!-- BEAT 3: DRAFTERS KICK IN -->
-          <g class="beat-group beat-3" font-family="JetBrains Mono, monospace">
-            <text x="36" y="56" fill="var(--fdc-muted)" font-size="10" font-weight="700">SPECULATIVE DECODING · ELASTIC LEASED DRAFTER (OPT-IN)</text>
-
-            <!-- Small Spot Drafter -->
-            <rect x="36" y="88" width="212" height="106" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-ram)" stroke-width="1.8" />
-            <text x="52" y="114" fill="var(--fdc-ink)" font-size="12" font-weight="700">CHEAP DRAFTER NODE</text>
-            <text x="52" y="134" fill="var(--fdc-muted)" font-size="10">small model / n-gram / MTP</text>
-            <text x="52" y="152" fill="var(--fdc-muted)" font-size="10">SuffixDecoding · EAGLE-3</text>
-            <text x="52" y="176" fill="var(--fdc-ram)" font-size="10" font-weight="700">guesses k = 4 tokens fast</text>
-
-            <!-- Arrow carrying 4 drafts -->
-            <path class="anim-dash-fast" d="M248 140 L328 140" stroke="var(--fdc-ink)" stroke-width="2.2" stroke-dasharray="6 4" fill="none" marker-end="url(#fdc-arrow)" />
-
-            <!-- Target Verifier -->
-            <rect x="328" y="88" width="316" height="106" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-vram)" stroke-width="1.8" />
-            <text x="346" y="114" fill="var(--fdc-ink)" font-size="12" font-weight="700">TARGET VERIFIER · 1 FORWARD PASS</text>
-            <text x="346" y="134" fill="var(--fdc-muted)" font-size="10">checks all k + 1 positions together</text>
-            <text x="346" y="154" fill="var(--fdc-muted)" font-size="10">adaptive DSD / SPD RTT windows</text>
-            <text x="346" y="176" fill="var(--fdc-vram)" font-size="10" font-weight="700">output stays identical to target alone</text>
-
-            <!-- Parallel token burst strip -->
-            <text x="36" y="232" fill="var(--fdc-muted)" font-size="10" font-weight="700">ONE VERIFY PASS RESULT</text>
-            <g class="anim-token">
-              <rect x="36" y="246" width="108" height="44" rx="2" fill="var(--fdc-ram)" />
-              <text x="90" y="266" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="11" font-weight="700">fn</text>
-              <text x="90" y="281" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="8">ACCEPTED</text>
-            </g>
-            <g class="anim-token anim-token-d1">
-              <rect x="152" y="246" width="108" height="44" rx="2" fill="var(--fdc-ram)" />
-              <text x="206" y="266" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="11" font-weight="700">parse_</text>
-              <text x="206" y="281" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="8">ACCEPTED</text>
-            </g>
-            <g class="anim-token anim-token-d2">
-              <rect x="268" y="246" width="108" height="44" rx="2" fill="var(--fdc-ram)" />
-              <text x="322" y="266" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="11" font-weight="700">header</text>
-              <text x="322" y="281" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="8">ACCEPTED</text>
-            </g>
-            <g class="anim-token anim-token-d3">
-              <rect x="384" y="246" width="122" height="44" rx="2" fill="var(--fdc-fault)" />
-              <text x="445" y="266" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="11" font-weight="700">slice</text>
-              <text x="445" y="281" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="8">REJECTED DRAFT</text>
-            </g>
-            <g class="anim-token anim-token-d4">
-              <rect x="514" y="246" width="130" height="44" rx="2" fill="var(--fdc-unified)" />
-              <text x="579" y="266" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="11" font-weight="700">(buf:</text>
-              <text x="579" y="281" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="8">TARGET CORRECTION</text>
-            </g>
-          </g>
-
-          <!-- BEAT 4: SPOT PREEMPTION & EPOCH FENCE -->
-          <g class="beat-group beat-4" font-family="JetBrains Mono, monospace">
-            <text x="36" y="56" fill="var(--fdc-muted)" font-size="10" font-weight="700">SPOT PREEMPTION · EPOCH FENCING &amp; CHECKPOINT HANDOFF</text>
-
-            <!-- Preempted Spot Node -->
-            <rect x="36" y="96" width="188" height="114" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-fault)" stroke-width="2" stroke-dasharray="6 4" />
-            <text x="52" y="124" fill="var(--fdc-fault)" font-size="11" font-weight="700">SPOT NODE · EPOCH 4</text>
-            <text x="52" y="144" fill="var(--fdc-muted)" font-size="10">reclaimed mid-answer</text>
-            <text x="52" y="164" fill="var(--fdc-muted)" font-size="10">[ephemeral] safe exit</text>
-            <text x="52" y="192" fill="var(--fdc-fault)" font-size="9" font-weight="700">stale packets fenced out</text>
-
-            <!-- Epoch Fence Gate -->
-            <line x1="306" y1="86" x2="306" y2="226" stroke="var(--fdc-fault)" stroke-width="4" />
-            <text x="306" y="244" text-anchor="middle" fill="var(--fdc-fault)" font-size="10" font-weight="700">EPOCH FENCE (v5)</text>
-
-            <!-- Bouncing stale packet -->
-            <g class="anim-bounce">
-              <rect x="232" y="142" width="44" height="20" rx="2" fill="var(--fdc-fault)" />
-              <text x="254" y="156" text-anchor="middle" fill="var(--fdc-ink-inv)" font-size="8" font-weight="700">ep.4</text>
-            </g>
-
-            <!-- Healthy replacement worker -->
-            <rect x="372" y="96" width="272" height="114" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-ram)" stroke-width="2" />
-            <text x="390" y="124" fill="var(--fdc-ram)" font-size="11" font-weight="700">HEALTHY WORKER · EPOCH 5</text>
-            <text x="390" y="144" fill="var(--fdc-ink)" font-size="11" font-weight="700">Resumes from checkpoint</text>
-            <text x="390" y="164" fill="var(--fdc-muted)" font-size="10">encrypted incremental KV</text>
-            <text x="390" y="192" fill="var(--fdc-ram)" font-size="10" font-weight="700">reply finishes uninterrupted</text>
-
-            <!-- Checkpoint Store -->
-            <rect x="190" y="268" width="300" height="58" rx="3" fill="var(--fdc-raised)" stroke="var(--fdc-edge-strong)" stroke-width="1.5" />
-            <text x="340" y="294" text-anchor="middle" fill="var(--fdc-ink)" font-size="11" font-weight="700">ENCRYPTED CHECKPOINT STORE</text>
-            <text x="340" y="312" text-anchor="middle" fill="var(--fdc-muted)" font-size="9">pre-copy migration · graceful drain · zero lost turn</text>
-            <path class="anim-dash" d="M130 210 L190 288" stroke="var(--fdc-muted)" stroke-width="1.5" stroke-dasharray="5 4" fill="none" />
-            <path class="anim-dash-fast" d="M490 288 L508 210" stroke="var(--fdc-ram)" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#fdc-arrow)" />
-          </g>
-        </svg>
-
-        <div class="fdc-stage-foot">
-          <span class="fdc-reply-stream" id="stage-reply">Reply: admitting request over mTLS…</span>
-          <button type="button" class="fdc-pause-btn" id="fdc-pause-btn" aria-pressed="false">Pause motion</button>
-        </div>
-      </div>
-
-      <!-- Five Scroll Beats -->
-      <div class="fdc-beats" id="fdc-beats">
-        <article class="fdc-beat" data-beat="0" data-active="true" tabindex="0">
-          <div class="fdc-beat-meta"><span>Beat 01</span><span class="fdc-tag-default">Default-on</span></div>
-          <h3>Enter once. Control steps out of the way.</h3>
-          <p>Codex, Claude Code, Antigravity, or any OpenAI/Anthropic SDK hits FDC over TLS. Optional gateway routing selects a dynamic LoRA route (direct models bypass). After admission, control makes zero hot-path RPCs per token.</p>
-          <a href="/fdc-cli/networking-and-scale/federation-and-gateway/">Gateway &amp; routing →</a>
-        </article>
-
-        <article class="fdc-beat" data-beat="1" tabindex="0">
-          <div class="fdc-beat-meta"><span>Beat 02</span><span class="fdc-tag-default">Default-on</span></div>
-          <h3>Pool mixed memory. Stream overflow from SSD.</h3>
-          <p>The model splits across GPU VRAM, Apple unified memory, and system RAM. When weights exceed RAM, bounded NVMe streaming pages inactive layers from disk so oversized models still run instead of crashing OOM.</p>
-          <a href="/fdc-cli/networking-and-scale/hosts-and-hardware/">Hosts &amp; hardware →</a>
-        </article>
-
-        <article class="fdc-beat" data-beat="2" tabindex="0">
-          <div class="fdc-beat-meta"><span>Beat 03</span><span class="fdc-tag-optin">Opt-in · Default prefix reuse</span></div>
-          <h3>Split heavy prefill from smooth interactive decode.</h3>
-          <p>Exact prefix reuse is default-on so shared system prompts skip recompute. Opt in to prefill/decode splitting and ring context parallelism so huge prompts run on burst nodes while active chats keep streaming smoothly.</p>
-          <a href="/fdc-cli/models/execution-and-tuning/">Execution &amp; tuning →</a>
-        </article>
-
-        <article class="fdc-beat" data-beat="3" tabindex="0">
-          <div class="fdc-beat-meta"><span>Beat 04</span><span class="fdc-tag-optin">Opt-in · performance_enhancements</span></div>
-          <h3>Extra hardware drafts ahead. One pass verifies.</h3>
-          <p>Assign smaller, cheaper spot workers as elastic leased drafters — or enable n-gram, SuffixDecoding/REST, MTP, or local EAGLE-3. The target verifies all k + 1 tokens together so output stays identical to running the target alone.</p>
-          <a href="/fdc-cli/deployment/spot-and-elastic-scaling/">Spot &amp; drafter scaling →</a>
-        </article>
-
-        <article class="fdc-beat" data-beat="4" tabindex="0">
-          <div class="fdc-beat-meta"><span>Beat 05</span><span class="fdc-tag-default">Default-on</span></div>
-          <h3>Lose a spot instance mid-sentence. Keep the answer.</h3>
-          <p>Workers run safely with <code>[ephemeral]</code> mode for preemption and churn. Encrypted incremental KV checkpoints and graceful drain migrate live work, while epoch fencing drops stale packets from vanished nodes.</p>
-          <a href="/fdc-cli/deployment/spot-and-elastic-scaling/">Spot deployment guide →</a>
-        </article>
-      </div>
+      ))}
     </div>
   </section>
 
-  <!-- VERIFIED FEATURE MATRIX -->
-  <section class="fdc-story-sec" aria-labelledby="fdc-matrix-title">
-    <header class="fdc-sec-head">
-      <p class="fdc-eyebrow">What FDC actually ships</p>
-      <h2 id="fdc-matrix-title">Verified capabilities — clearly labeled default-on vs opt-in.</h2>
-      <p>Default-on capabilities work out of the box. Enable opt-in optimizations under <code>performance_enhancements = [...]</code> to match your hardware, link speed, and workload.</p>
-    </header>
-
-    <div class="fdc-matrix-wrap">
-      <table class="fdc-matrix">
-        <thead>
-          <tr>
-            <th>Capability</th>
-            <th>Mode</th>
-            <th>What it does</th>
-            <th>Docs</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Heterogeneous layer pooling</strong></td>
-            <td><span class="fdc-tag-default">Default-on</span></td>
-            <td>Combine NVIDIA CUDA, Apple Metal unified RAM, and CPU servers in one cluster with zero hot-path control RPCs over direct mTLS QUIC / TCP mux.</td>
-            <td><a href="/fdc-cli/networking-and-scale/hosts-and-hardware/">Hosts →</a></td>
-          </tr>
-          <tr>
-            <td><strong>Bounded NVMe/SSD streaming</strong></td>
-            <td><span class="fdc-tag-default">Default-on</span></td>
-            <td>Run models larger than combined RAM/VRAM by capping memory and streaming inactive weight/KV slices from local SSD (trading speed for fit).</td>
-            <td><a href="/fdc-cli/models/execution-and-tuning/">Tuning →</a></td>
-          </tr>
-          <tr>
-            <td><strong>Exact prefix KV reuse</strong></td>
-            <td><span class="fdc-tag-default">Default-on</span></td>
-            <td>Reuse cached KV blocks across matching prompt prefixes (system prompts, repo context) without recomputing.</td>
-            <td><a href="/fdc-cli/models/execution-and-tuning/">Tuning →</a></td>
-          </tr>
-          <tr>
-            <td><strong>Spot &amp; preemption resilience</strong></td>
-            <td><span class="fdc-tag-default">Default-on</span></td>
-            <td><code>[ephemeral]</code> worker safety, encrypted incremental KV checkpoints, graceful drain migration, and epoch fencing against stale nodes.</td>
-            <td><a href="/fdc-cli/deployment/spot-and-elastic-scaling/">Spot →</a></td>
-          </tr>
-          <tr>
-            <td><strong>Serverless sleep / wake &amp; jobs</strong></td>
-            <td><span class="fdc-tag-default">Default-on</span></td>
-            <td><code>SleepDeployment</code> / <code>WakeDeployment</code> releases idle residency. Durable deadline jobs queue async work with optional external API fallback.</td>
-            <td><a href="/fdc-cli/workloads-and-security/deadline-jobs/">Jobs →</a></td>
-          </tr>
-          <tr>
-            <td><strong>Speculative decoding &amp; drafters</strong></td>
-            <td><span class="fdc-tag-optin">Opt-in</span></td>
-            <td>Elastic leased drafter workers, n-gram, path-compressed SuffixDecoding/REST, MTP, and local target-attached EAGLE-3 with target-authoritative verification.</td>
-            <td><a href="/fdc-cli/models/execution-and-tuning/">Tuning →</a></td>
-          </tr>
-          <tr>
-            <td><strong>Prefill / Decode split &amp; ring context</strong></td>
-            <td><span class="fdc-tag-optin">Opt-in</span></td>
-            <td>Isolate long prompt prefills on burst nodes with bulk/layer-window KV handoff and multi-stage ring context parallelism.</td>
-            <td><a href="/fdc-cli/models/execution-and-tuning/">Tuning →</a></td>
-          </tr>
-          <tr>
-            <td><strong>Cache-affine routing &amp; MoE offload</strong></td>
-            <td><span class="fdc-tag-optin">Opt-in</span></td>
-            <td><code>prompt_cache_key</code> rendezvous routing, CPU-GPU MoE offloading, dense TP subgroups, and <code>aLoRA</code> prefix reuse across adapter switches.</td>
-            <td><a href="/fdc-cli/adapters-and-routing/elastic-residency-and-alora/">aLoRA →</a></td>
-          </tr>
-          <tr>
-            <td><strong>Join keys, gateway &amp; self-hosted relay</strong></td>
-            <td><span class="fdc-tag-default">Default-on</span></td>
-            <td>Pinned-TLS <code>fdc create</code> / <code>invite</code> / <code>join</code>, durable Mixture-of-LoRAs gateway with decision providers, and owner-only <code>fdc-relay</code> for NAT traversal.</td>
-            <td><a href="/fdc-cli/networking-and-scale/networks-and-join-keys/">Networks →</a></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- INTEGRATIONS + REAL TERMINAL -->
-  <section class="fdc-split" aria-labelledby="fdc-int-title">
-    <div style="display:grid;gap:1.1rem;">
-      <header class="fdc-sec-head">
-        <p class="fdc-eyebrow">Integrations &amp; zero-edit sessions</p>
-        <h2 id="fdc-int-title">Plug straight into your coding tools.</h2>
-        <p>FDC injects session-only credentials over a local loopback bridge so your existing OpenAI or Anthropic configs never get overwritten. Plugin categories are discovered dynamically.</p>
+  <section class="lp-workflow" aria-labelledby="lp-workflow">
+    <div>
+      <header class="lp-head">
+        <h2 id="lp-workflow">From one laptop to a pool</h2>
+        <p>
+          <code>fdc run</code> opens your tool with session-only settings and a short-lived local key. When you quit, both are gone.
+        </p>
       </header>
-
-      <ul class="fdc-int-list" aria-label="Supported integrations">
-        <li><a href="/fdc-cli/integrations/codex/">Codex CLI <span>Responses</span></a></li>
-        <li><a href="/fdc-cli/integrations/claude-code/">Claude Code <span>Messages</span></a></li>
-        <li><a href="/fdc-cli/integrations/opencode/">OpenCode <span>Chat</span></a></li>
-        <li><a href="/fdc-cli/integrations/deepseek-cli/">DeepSeek TUI <span>Chat</span></a></li>
-        <li><a href="/fdc-cli/integrations/antigravity/">Antigravity <span>MCP stdio</span></a></li>
-        <li><a href="/fdc-cli/integrations/mcp-stdio/">MCP stdio <span>Tools</span></a></li>
-        <li><a href="/fdc-cli/integrations/openai-sdk/">OpenAI SDK <span>Responses</span></a></li>
-        <li><a href="/fdc-cli/integrations/anthropic-sdk/">Anthropic SDK <span>Messages</span></a></li>
+      <ul class="lp-tools" aria-label="Integrations">
+        {integrations.map(([name, id]) => <li><a href={`/fdc-cli/integrations/${id}/`}>{name}</a></li>)}
       </ul>
     </div>
-
-    <div class="fdc-terminal" aria-label="FDC workflow commands">
-      <div class="fdc-term-bar">
-        <span>fdc · create → discover → join → run</span>
-        <span>CLI workflow</span>
-      </div>
-      <pre><code><span class="t-c"># 1. Start a local network on this machine</span>
-<span class="t-p">$</span> fdc create --config ./config/host.toml
-
-<span class="t-c"># 2. Check live model fit &amp; readiness</span>
-<span class="t-p">$</span> fdc discover
-<span class="t-p">$</span> fdc status
-
-<span class="t-c"># 3. Invite a second machine or cloud spot node</span>
-<span class="t-p">$</span> fdc invite create --ttl 3600 --role worker
-<span class="t-p">$</span> fdc join --key-file ./join-key.txt --role worker
-
-<span class="t-c"># 4. Launch Codex or Claude Code (session-only env)</span>
-<span class="t-p">$</span> fdc run codex -- codex --model my-model
-<span class="t-g">Streaming tool call received via fdc doctor --live</span></code></pre>
-    </div>
+    <Code lang="sh" code={workflow} />
   </section>
 
-  <!-- SCALE PROGRESSION -->
-  <section class="fdc-scale-strip" aria-label="Choose your deployment path">
-    <div class="fdc-scale-item">
-      <span class="fdc-eyebrow">01 · Start local</span>
-      <h3>One laptop, zero vendor lock-in</h3>
-      <p>Follow the step-by-step quickstart to spin up control + worker, deploy a local GGUF, and test tool calling.</p>
-      <a href="/fdc-cli/getting-started/quickstart/">Quickstart guide →</a>
-    </div>
-    <div class="fdc-scale-item">
-      <span class="fdc-eyebrow">02 · Explore hands-on</span>
-      <h3>Interactive Layer Bench</h3>
-      <p>Drag memory splits across machines, watch SSD streaming speed drop, tune drafter acceptance, and unplug a spot worker.</p>
-      <a href="/fdc-cli/interactive-simulator/">Open simulator →</a>
-    </div>
-    <div class="fdc-scale-item">
-      <span class="fdc-eyebrow">03 · Scale cheap</span>
-      <h3>Spot instances &amp; hybrid fleets</h3>
-      <p>Copy-paste AWS EC2 Spot, GCP Spot VMs, and Kubernetes spot node-pool patterns with graceful drain and relay wiring.</p>
-      <a href="/fdc-cli/deployment/spot-and-elastic-scaling/">Spot scaling guide →</a>
-    </div>
-  </section>
+  <nav class="lp-next" aria-label="Next steps">
+    <a href="/fdc-cli/getting-started/quickstart/"><strong>Quickstart</strong><span>Serve a model on this machine and connect your coding tool.</span></a>
+    <a href="/fdc-cli/interactive-simulator/"><strong>Simulator</strong><span>Move memory around and watch what it does to every token.</span></a>
+    <a href="/fdc-cli/deployment/spot-and-elastic-scaling/"><strong>Spot scaling</strong><span>Add AWS, GCP or Kubernetes spot workers, and keep replies when they go.</span></a>
+  </nav>
 </div>
 
 <script>
-  // Accessible OS install tabs
-  const lpTabs = [...document.querySelectorAll('.fdc-install-tabs [role="tab"]')];
-  const lpPanels = lpTabs.map((t) => document.getElementById(t.dataset.os === 'unix' ? 'lp-panel-unix' : 'lp-panel-win'));
+  import { BANDWIDTH, MODELS, TIERS, place } from '../lib/placement.mjs';
 
-  function selectInstallTab(active, focus = false) {
-    lpTabs.forEach((t, i) => {
-      const on = t === active;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      if (lpPanels[i]) lpPanels[i].hidden = on ? false : 'until-found';
+  const $ = (id) => document.getElementById(id);
+  const input = $('lp-gpu');
+  const segments = [...$('lp-lane').children];
+
+  function cut() {
+    const { counts, layerGB } = place(MODELS['70b'], [
+      { tier: 'vram', capacityGB: Number(input.value) },
+      { tier: 'unified', capacityGB: 16 },
+      { tier: 'ram', capacityGB: 8 },
+    ]);
+    TIERS.forEach((tier, i) => {
+      segments[i].style.flexGrow = counts[tier];
+      $(`lp-${tier}`).textContent = counts[tier];
     });
-    if (focus) active.focus();
+    $('lp-gpu-out').textContent = `${input.value} GB`;
+    const gb = counts.ssd * layerGB;
+    $('lp-read').textContent = gb
+      ? `An 80-layer 70B model. Every token waits for ${gb.toFixed(1)} GB from NVMe, about ${(gb / BANDWIDTH.ssd).toFixed(1)} s at ${BANDWIDTH.ssd} GB/s.`
+      : 'An 80-layer 70B model. Every layer is in memory, so no token waits for the disk.';
   }
-
-  lpTabs.forEach((tab, idx) => {
-    tab.addEventListener('click', () => selectInstallTab(tab));
-    tab.addEventListener('keydown', (e) => {
-      let next = idx;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') next = (idx + 1) % lpTabs.length;
-      else if (e.key === 'Home') next = 0;
-      else if (e.key === 'End') next = lpTabs.length - 1;
-      else return;
-      e.preventDefault();
-      selectInstallTab(lpTabs[next], true);
-    });
-  });
-
-  lpPanels.forEach((panel, idx) => {
-    panel?.addEventListener('beforematch', () => selectInstallTab(lpTabs[idx]));
-  });
-
-  // Copy button
-  const copyStatus = document.getElementById('lp-copy-status');
-  for (const btn of document.querySelectorAll('.fdc-copy-btn')) {
-    btn.addEventListener('click', async () => {
-      const code = document.getElementById(btn.dataset.copy)?.textContent?.trim() || '';
-      if (!code) return;
-      try {
-        await navigator.clipboard.writeText(code);
-        btn.textContent = 'Copied';
-        if (copyStatus) copyStatus.textContent = 'Install command copied to clipboard.';
-      } catch {
-        btn.textContent = 'Select text';
-        if (copyStatus) copyStatus.textContent = 'Clipboard unavailable. Copy manually.';
-      }
-      setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
-    });
-  }
-
-  // Scroll-driven request story (5 beats)
-  const BEAT_LABELS = [
-    ['01 · Enter & admit', 'Reply: admitted over mTLS · 0 hot-path control RPCs'],
-    ['02 · Pool & stream', 'Reply: 67 layers resident · 13 streaming from NVMe'],
-    ['03 · Prefill / Decode split', 'Reply: prefix KV hit · active chats stay smooth'],
-    ['04 · Drafters kick in', 'Reply: 3 accepted + target correction in 1 pass'],
-    ['05 · Preempt & survive', 'Reply: epoch 4 fenced · resumed from checkpoint'],
-  ];
-
-  const stageSvg = document.getElementById('fdc-stage-svg');
-  const stageLabel = document.getElementById('stage-label');
-  const stageReply = document.getElementById('stage-reply');
-  const beats = [...document.querySelectorAll('.fdc-beat')];
-  const pills = [...document.querySelectorAll('.fdc-beat-pill')];
-  const pauseBtn = document.getElementById('fdc-pause-btn');
-
-  let currentBeat = 0;
-  function setBeat(index) {
-    const i = Math.max(0, Math.min(4, index));
-    if (i === currentBeat && stageSvg?.dataset.beat === String(i)) return;
-    currentBeat = i;
-    if (stageSvg) stageSvg.dataset.beat = String(i);
-    if (stageLabel) stageLabel.textContent = BEAT_LABELS[i][0];
-    if (stageReply) stageReply.textContent = BEAT_LABELS[i][1];
-    beats.forEach((b, idx) => { b.dataset.active = String(idx === i); });
-    pills.forEach((p, idx) => {
-      if (idx === i) p.setAttribute('aria-current', 'step');
-      else p.removeAttribute('aria-current');
-    });
-  }
-
-  // Click / keyboard jump
-  beats.forEach((b, i) => {
-    b.addEventListener('click', () => setBeat(i));
-    b.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setBeat(i); }
-    });
-  });
-  pills.forEach((p, i) => p.addEventListener('click', () => {
-    setBeat(i);
-    beats[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }));
-
-  // Pause motion toggle
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    stageSvg?.classList.add('is-paused');
-    pauseBtn?.setAttribute('aria-pressed', 'true');
-    if (pauseBtn) pauseBtn.textContent = 'Resume motion';
-  }
-  pauseBtn?.addEventListener('click', () => {
-    const paused = stageSvg?.classList.toggle('is-paused');
-    pauseBtn.setAttribute('aria-pressed', String(Boolean(paused)));
-    pauseBtn.textContent = paused ? 'Resume motion' : 'Pause motion';
-  });
-
-  // Drive beat switching smoothly via GSAP ScrollTrigger if loaded, else IntersectionObserver
-  function initScrollStory() {
-    const gsap = window.gsap;
-    const ScrollTrigger = window.ScrollTrigger;
-    if (gsap && ScrollTrigger) {
-      gsap.registerPlugin(ScrollTrigger);
-      beats.forEach((beat, i) => {
-        ScrollTrigger.create({
-          trigger: beat,
-          start: 'top 58%',
-          end: 'bottom 42%',
-          onEnter: () => setBeat(i),
-          onEnterBack: () => setBeat(i),
-        });
-      });
-      return;
-    }
-    if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(
-        (entries) => {
-          const hit = entries.find((e) => e.isIntersecting);
-          if (hit) setBeat(Number(hit.target.dataset.beat || 0));
-        },
-        { rootMargin: '-38% 0px -42% 0px', threshold: 0 }
-      );
-      beats.forEach((b) => io.observe(b));
-    }
-  }
-  if (document.readyState === 'complete') initScrollStory();
-  else window.addEventListener('load', initScrollStory, { once: true });
+  input.addEventListener('input', cut);
+  cut();
 </script>

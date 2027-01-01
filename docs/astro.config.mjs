@@ -15,6 +15,7 @@ export default defineConfig({
       components: {
         Head: './src/components/Head.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',
+        PageTitle: './src/components/PageTitle.astro',
       },
       sidebar: [
         { label: 'Releases', items: ['releases/whats-new', 'releases/downloads'] },

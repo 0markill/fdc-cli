@@ -1,30 +1,101 @@
 ---
 title: Execution and tuning
-description: Learn how FDC runs models across devices and what to measure on your hardware.
+description: What each FDC execution feature does when you turn it on, and the tradeoff that decides whether it pays off.
 ---
 
-FDC can use CPU, RAM, GPUs, and SSDs to run a model across one or more machines. Use this guide to understand the available ways to run a model and see what changes for your workload.
+FDC runs well with no tuning. Pooling, SSD streaming, and exact prefix reuse are already on. This page covers what they do for you, then the features you opt in to when your traffic calls for them.
 
-## Share work across machines
+## Turn features on
 
-- **Split a model across devices.** Give each worker a section of a large model. Each worker passes its results to the next one. If replies pause between tokens, check the network links between workers.
-- **Read the prompt and stream the reply on different machines.** One worker or group reads the prompt, then hands its work to another group that generates the reply. For long prompts, check how long requests wait for the first group and how long the handoff takes.
-- **Share a long prompt across workers.** With ring context parallelism, workers handle different parts of the prompt and share the information they need to read it together. Check which workers are in the group and whether the model and prompt shape are supported.
+Name opt-in features in `performance_enhancements`, at the top of your worker and control configs and before any table. Restart the roles to apply the change.
 
-## Run a model that needs more memory
+```toml
+performance_enhancements = ["alora_effective_prefix_reuse"]
+```
 
-**Stream weights from SSD.** When a compatible model is bigger than available RAM, workers can read some model weights from disk as needed. You still need memory for the data being read, the prompt and reply state, and the work the model is doing. A placement preview can report `Resident` when the model fits in memory, `SsdStreamed` when it can run from SSD, or `CannotFit` when the available resources are too small. When streaming, check SSD activity and how long the first load takes.
+The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs/performance-configuration.md) list every name, where it goes, and the settings it reads.
 
-**Load experts as needed.** Some models use different parts of the model for different tokens. On compatible mixture-of-experts models, FDC can load those parts as needed and reuse cached weights. Check how often workers have to read expert weights from storage.
+| Your problem | Turn on | What governs the gain |
+| --- | --- | --- |
+| Replies stream too slowly | [Drafting](#draft-ahead-and-verify) | How often the target accepts a draft, and the round trip to the drafter |
+| Long prompts stall active chats | [Prefill and decode split](#split-prompt-reading-from-replies) | Bandwidth between the two groups |
+| One prompt is too long for one worker to read quickly | [Ring context parallelism](#split-prompt-reading-from-replies) | Bandwidth between the workers in the ring |
+| Repeat prompts land on cold workers | [Cache-affine routing](#skip-repeated-prompt-work) | How much of each prompt repeats |
+| A mixture-of-experts model is bigger than your GPU | [MoE offload](#run-a-model-bigger-than-memory) | Expert cache hit rate |
 
-## Draft and verify replies
+## Pool layers across machines
 
-Speculative decoding asks a draft model or draft path to suggest the next few tokens. The main model checks the suggestions and keeps the tokens it accepts. If you try it, check how many suggestions the main model accepts and whether the full setup serves more output with the resources you have.
+Each worker holds a run of layers and passes its result straight to the next worker. GPUs, Macs, and CPU servers can hold different amounts of the same model, and control stays out of the token path.
 
-## Experiment with configuration
+Every boundary between machines adds one network hop per pass. Keep the workers that share a model on one LAN, and use separate replica groups across regions.
 
-Start with the default settings and send requests like the ones you expect to serve. Measure how long it takes to see the first token, the gaps between tokens, and the time to finish. Check how much total work the setup completes, too. If you try a preview feature, repeat the same workload and check output and resource use before rolling it out.
+## Run a model bigger than memory
 
-Set named preview features with `performance_enhancements` at the top level of your config. The [performance config reference](/fdc-cli/reference/configuration/#performance) shows where to opt in, and the [observability guide](/fdc-cli/workloads-and-security/diagnostics-and-observability/) shows where to check measurements.
+**SSD streaming** is on by default. Workers keep as many layers in memory as they can and read the rest from NVMe for every pass. The model runs instead of failing to load, and disk read speed sets the pace of the streamed layers. Each layer you move into memory makes every token faster.
 
-The worker and control `[network]` tables also let you tune how traffic moves between machines. You can choose a congestion controller with `congestion_controller` (`cubic`, `new_reno`, or `bbr`). Set a starting send window with `initial_congestion_window_bytes` or an initial round-trip estimate with `initial_rtt_micros`. The `segmentation_offload` setting controls whether the transport hands off packet splitting. A custom starting window needs an explicit controller. Omit these settings to keep the transport defaults.
+`fdc discover` tells you what to expect before you deploy:
+
+| Result | What happens |
+| --- | --- |
+| `Resident` | The whole model fits in memory and runs at full speed. |
+| `SsdStreamed` | The model runs, and some layers stream from disk. |
+| `CannotFit` | The connected workers are too small. Add a worker or choose a smaller quantization. |
+
+**MoE offload** is opt-in. Mixture-of-experts models use a few experts per token, so FDC keeps the busy ones in GPU memory and fetches the others as tokens need them. Speed follows the cache hit rate: steady topics reuse the same experts, and mixed traffic fetches more.
+
+## Skip repeated prompt work
+
+**Exact prefix reuse** is on by default. When a request starts with the same tokens as an earlier one, FDC loads the saved KV blocks and reads only what's new. Coding agents gain the most, because they send the same system prompt and repo context on every turn. Put the stable text first, since reuse stops at the first token that differs.
+
+**Cache-affine routing** is opt-in. Requests that carry the same `prompt_cache_key` go to the worker group that already holds their prefix. When several arrive together, prefix coalescing computes the shared part once. The tradeoff is balance: a popular key concentrates load on one group.
+
+**aLoRA prefix reuse** is opt-in. Switching between compatible adapters keeps the shared prompt warm up to each adapter's trigger. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
+
+## Draft ahead and verify
+
+Drafting is opt-in. A cheap drafter proposes the next few tokens, and the target checks them all in one parallel pass. It keeps the ones it agrees with and replaces the first miss, so one pass can write several tokens. The target has the final say on every token.
+
+With acceptance rate α and k drafted tokens, a pass writes this many tokens on average:
+
+```text
+(1 − α^(k+1)) / (1 − α)
+```
+
+At 80% acceptance and four drafted tokens, that's 3.36 tokens per pass. At 40%, it's 1.65. Subtract the time spent drafting to get your real gain. Try your own numbers in the [simulator](/fdc-cli/interactive-simulator/).
+
+| Drafter | Best for |
+| --- | --- |
+| N-gram, SuffixDecoding, and REST | Code edits, summaries, and other replies that repeat their input. They need no draft model. |
+| MTP and local EAGLE-3 | Models with matching draft heads. Drafting stays beside the target, so there is no extra round trip. |
+| Elastic leased drafters | Spare or spot machines running a small model. FDC widens or narrows the draft window as the round trip changes, and the target carries on alone if a drafter leaves. |
+
+Place remote drafters close to the target. A long round trip costs more than the accepted tokens save.
+
+## Split prompt reading from replies
+
+**Prefill and decode split** is opt-in. One group reads prompts and another writes replies, so a long prompt no longer interrupts replies already streaming. The prefill group sends its KV state to the decode group in bulk or a window of layers at a time.
+
+Each request pays for that transfer once. The split pays off when long prompts arrive alongside active chats and the two groups share a fast link. For short prompts or a single user, leave it off.
+
+**Ring context parallelism** is opt-in. Several workers each read part of one very long prompt and pass KV state around a ring. The first token arrives sooner, and the workers need a fast link to each other.
+
+## Measure the change
+
+Record a baseline, turn on one feature, and replay the same requests. [Turn on metrics](/fdc-cli/workloads-and-security/diagnostics-and-observability/#opentelemetry-genai) and compare:
+
+| Metric | What moves it |
+| --- | --- |
+| `gen_ai.server.time_to_first_token` | Prefix reuse, ring context, and cache-affine routing |
+| `gen_ai.server.time_per_output_token` | Drafting, layer placement, and the prefill and decode split |
+| `gen_ai.server.request.duration` | Everything together, as your users feel it |
+
+## Tune the network
+
+Worker and control configs share these `[network]` settings. The defaults suit a LAN. Change them for long or lossy links.
+
+| Setting | What it does |
+| --- | --- |
+| `congestion_controller` | Chooses `cubic`, `new_reno`, or `bbr`. |
+| `initial_congestion_window_bytes` | Sets how much a new connection sends before its first acknowledgement. Requires `congestion_controller`. |
+| `initial_rtt_micros` | Gives the transport a starting round-trip estimate, which helps on long links. |
+| `segmentation_offload` | Hands packet splitting to the system, which frees CPU time on fast links. |

@@ -1,0 +1,8 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+
+// Splash pages write their own h1. Keep the target that "Skip to content" points at.
+const isSplash = Astro.locals.starlightRoute.entry.data.template === 'splash';
+---
+
+{isSplash ? <span id="_top" tabindex="-1" /> : <Default />}

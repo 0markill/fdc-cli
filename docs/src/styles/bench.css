@@ -1,0 +1,406 @@
+.fdc-bench {
+  display: grid;
+  gap: clamp(2rem, 4vw, 3rem);
+  padding-block: clamp(2rem, 4vw, 3.5rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.fdc-bench > * {
+  min-inline-size: 0;
+}
+
+.bench-head {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bench-head h1 {
+  font-size: clamp(2.1rem, 1.3rem + 3vw, 3.75rem);
+}
+
+.bench-head p {
+  color: var(--fdc-muted);
+  font-size: 1.1rem;
+  max-inline-size: 62ch;
+}
+
+/* One instrument: a single frame, sections divided by rules */
+.bench {
+  border: 1px solid var(--fdc-edge-strong);
+  border-radius: 4px;
+  background: var(--fdc-ground-alt);
+}
+
+.bench > * {
+  padding: 1.25rem clamp(1rem, 2.5vw, 2rem);
+}
+
+.bench > * + * {
+  border-block-start: 1px solid var(--fdc-edge);
+}
+
+.bench-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.bench-bar p {
+  flex: 1 1 12rem;
+  color: var(--fdc-muted);
+}
+
+.fdc-seg {
+  display: flex;
+  border: 1px solid var(--fdc-edge-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.fdc-seg button {
+  min-block-size: 2.5rem;
+  padding-inline: 1rem;
+  border: 0;
+  background: none;
+  color: var(--fdc-ink);
+  font: 600 0.9rem var(--sl-font);
+  cursor: pointer;
+}
+
+.fdc-seg button:focus-visible {
+  outline-offset: -4px;
+}
+
+.fdc-seg button[aria-pressed='true']:focus-visible {
+  outline-color: var(--fdc-ink-inv);
+}
+
+.bench-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  color: var(--fdc-muted);
+}
+
+.bench-label b {
+  color: var(--fdc-ink);
+}
+
+/* --- Layers to time -------------------------------------------------------- */
+
+.bench-map .bench-label:first-child { margin-block-end: 0.5rem; }
+.bench-map .bench-label:last-child { margin-block-start: 0.5rem; }
+
+.bench-map .lane {
+  block-size: 2.75rem;
+}
+
+.bench-map .lane span {
+  position: absolute;
+  inset-block: 0;
+}
+
+#lane-time::after {
+  content: none;
+}
+
+#playhead {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 3px;
+  margin-inline-start: -1.5px;
+  background: var(--fdc-ink);
+  box-shadow: 0 0 0 2px var(--fdc-ground-alt), 0 0 14px 4px var(--fdc-ink);
+}
+
+.wedges {
+  display: block;
+  inline-size: 100%;
+  block-size: 4rem;
+}
+
+.wedges polygon {
+  fill: var(--tier);
+  opacity: 0.28;
+}
+
+/* --- Machines: every bar shares one scale ---------------------------------- */
+
+.bench-machines {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.machine {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+
+.machine > :first-child {
+  font-weight: 600;
+}
+
+.machine output {
+  color: var(--fdc-muted);
+}
+
+.well {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  block-size: 2rem;
+  background: var(--fdc-ground);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.well .cap,
+.well .used {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+}
+
+/* Both bars end under the middle of the 12px slider thumb. */
+.well .cap {
+  inline-size: calc(6px + var(--cap, 0) * (100% - 12px));
+  box-shadow: inset 0 0 0 1.5px var(--tier);
+}
+
+.well .used {
+  inline-size: calc(var(--used, 0) * (100% - 12px) + min(6px, var(--used, 0) * 1000px));
+  background: var(--tier);
+}
+
+[data-tier='ssd'] .used {
+  background: repeating-linear-gradient(-45deg, var(--tier) 0 2px, transparent 2px 5px);
+}
+
+.fdc-wide .well input[type='range'] {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  background: none;
+}
+
+.fdc-wide .well input[type='range']::-webkit-slider-thumb { block-size: 2rem; }
+.fdc-wide .well input[type='range']::-moz-range-thumb { block-size: 2rem; }
+
+@media (min-width: 50rem) {
+  .machine {
+    grid-template-columns: 8rem minmax(0, 1fr) 15rem;
+  }
+
+  .well {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* The spot GPU is gone: dashed shell, fence up, one late packet bounces off. */
+.fence,
+.stale {
+  display: none;
+}
+
+.is-lost .cap {
+  box-shadow: none;
+  border: 1.5px dashed var(--fdc-fault);
+}
+
+.fdc-wide .is-lost input[type='range'] {
+  visibility: hidden;
+}
+
+.is-lost output {
+  color: var(--fdc-fault);
+  font-weight: 600;
+}
+
+.is-lost .fence {
+  display: block;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 60%;
+  inline-size: 4px;
+  background: var(--fdc-fault);
+}
+
+.is-lost .stale {
+  display: block;
+  position: absolute;
+  inset-block: 0.3rem;
+  inset-inline-start: calc(60% - 9rem);
+  inline-size: 5rem;
+  border-radius: 2px;
+  background: var(--fdc-fault);
+  color: var(--fdc-ink-inv);
+  font: 600 0.8rem/1.4rem var(--sl-font);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .well .cap,
+  .well .used {
+    transition: inline-size 0.3s cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+
+  .is-lost .fence {
+    animation: fence-up 0.35s ease-out both;
+  }
+
+  .is-lost .stale {
+    animation: stale-bounce 1.5s 0.25s linear both;
+  }
+}
+
+@keyframes fence-up {
+  from { transform: scaleY(0); }
+}
+
+@keyframes stale-bounce {
+  0% { transform: translateX(-4rem); opacity: 0; animation-timing-function: ease-in; }
+  15% { opacity: 1; }
+  45% { transform: translateX(4rem); animation-timing-function: ease-out; }
+  100% { transform: translateX(0) rotate(-5deg); opacity: 0.75; }
+}
+
+/* --- Scope ----------------------------------------------------------------- */
+
+.bench-scope {
+  display: grid;
+  gap: 0.5rem;
+  background: var(--fdc-ground);
+}
+
+#scope {
+  display: block;
+  inline-size: 100%;
+  block-size: clamp(11rem, 22vw, 17rem);
+}
+
+#scope path {
+  fill: none;
+  stroke: var(--fdc-ink);
+  vector-effect: non-scaling-stroke;
+}
+
+#scope .graticule { stroke: var(--fdc-edge); stroke-opacity: 0.6; stroke-dasharray: 2 4; }
+#scope .baseline { stroke: var(--fdc-edge-strong); }
+#scope #trace-glow { opacity: 0.16; }
+#scope #trace-missed { stroke: var(--fdc-edge-strong); opacity: 0.55; }
+#scope #trace-mean { stroke: var(--fdc-ink); stroke-width: 1.5; stroke-dasharray: 8 6; }
+#prompt-band { fill: var(--fdc-muted); }
+
+.scope-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  color: var(--fdc-muted);
+  font-size: 0.9rem;
+}
+
+.scope-key li::before {
+  content: '';
+  display: inline-block;
+  inline-size: 0.85rem;
+  block-size: 0.6rem;
+  margin-inline-end: 0.45rem;
+  background: var(--fdc-ink);
+}
+
+.scope-key [data-key='missed']::before { background: var(--fdc-edge-strong); opacity: 0.55; }
+.scope-key [data-key='mean']::before { block-size: 0; background: none; border-block-start: 2px dashed var(--fdc-ink); vertical-align: middle; }
+.scope-key [data-key='prompt']::before { block-size: 0.3rem; background: var(--fdc-muted); vertical-align: middle; }
+
+/* --- Readout and controls -------------------------------------------------- */
+
+.bench-readout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.bench-readout dt {
+  color: var(--fdc-muted);
+  font-size: 0.95rem;
+}
+
+.bench-readout dd {
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.9rem);
+  font-weight: 700;
+  font-stretch: 112%;
+  line-height: 1.2;
+}
+
+.bench-controls {
+  display: grid;
+  gap: 2rem;
+}
+
+.bench-controls fieldset {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  min-inline-size: 0;
+  border: 0;
+}
+
+.bench-controls legend {
+  margin-block-end: 0.6rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.bench-controls label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--fdc-muted);
+  font-size: 0.95rem;
+}
+
+.bench-controls output,
+.bench-controls b {
+  color: var(--fdc-ink);
+  font-weight: 600;
+}
+
+.bench-controls p {
+  color: var(--fdc-muted);
+  font-size: 0.95rem;
+}
+
+@media (min-width: 40rem) {
+  .bench-readout { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bench-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 64rem) {
+  .bench-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.bench-status {
+  min-block-size: 4.5rem;
+}
+
+.bench-notes {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 46rem;
+}
+
+.bench-notes h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem);
+}
+
+.bench-notes p {
+  color: var(--fdc-muted);
+}
+
+.bench-notes code {
+  color: var(--fdc-ink);
+}

@@ -1,0 +1,176 @@
+---
+// Scroll-driven story. All geometry and timing live in ../lib/story.mjs.
+import { VIEW, storySvg } from '../lib/story.mjs';
+
+const beats = [
+  {
+    name: 'Admit',
+    title: 'Control checks the request once, then gets out of the way.',
+    text: 'Your coding tool sends an ordinary OpenAI or Anthropic request. Go straight to a model, or let a gateway pick the route. Once control admits the request, workers stream tokens to each other over mTLS QUIC with zero control calls per token.',
+    mode: 'On by default',
+    href: '/fdc-cli/networking-and-scale/federation-and-gateway/',
+    link: 'How routing works',
+  },
+  {
+    name: 'Pool',
+    title: 'One model spreads across the memory you already have.',
+    text: 'Here a 42.5 GB model runs on 40 GB of mixed memory. Layers sit in GPU memory, Apple unified memory and RAM, and the rest stream from NVMe. Streamed layers run at disk speed, so every layer you move into memory speeds up every token.',
+    mode: 'On by default',
+    href: '/fdc-cli/networking-and-scale/hosts-and-hardware/',
+    link: 'Hosts and hardware',
+  },
+  {
+    name: 'Split',
+    title: 'A long prompt no longer freezes everyone else.',
+    text: 'FDC reuses the KV blocks it already computed for this prefix and reads only the new part. With the prefill and decode split on, a separate worker reads the prompt and hands its KV over, so replies in flight keep their pace. The handoff costs bandwidth, so put both workers on a fast link.',
+    mode: 'Prefix reuse is on by default. The split is opt-in.',
+    href: '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies',
+    link: 'Split prompt reading from replies',
+  },
+  {
+    name: 'Draft',
+    title: 'A small machine guesses. The big model checks.',
+    text: 'The drafter proposes four tokens. The target checks all four in one parallel pass, keeps the ones it agrees with and replaces the first miss. The target has the final say on every token, and the gain grows with how often the drafter is right.',
+    mode: 'Opt-in',
+    href: '/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify',
+    link: 'Choose a drafter',
+  },
+  {
+    name: 'Survive',
+    title: 'Lose the spot GPU. Keep the reply.',
+    text: 'FDC checkpoints encrypted KV while the reply streams. When the cloud takes the node back, a healthy worker restores the checkpoint and carries on. If the old node returns, its packets carry an old epoch and the fence rejects them.',
+    mode: 'Checkpoints and fencing are on by default. Spot workers opt in to [ephemeral].',
+    href: '/fdc-cli/deployment/spot-and-elastic-scaling/',
+    link: 'Run on spot instances',
+  },
+];
+---
+
+<section class="story" aria-labelledby="story-title">
+  <header class="lp-head">
+    <h2 id="story-title">One request, end to end</h2>
+    <p>Scroll to follow a single prompt from your editor to its last token.</p>
+  </header>
+
+  <div class="story-grid">
+    <div class="story-stage" id="story-stage">
+      <svg
+        id="story-svg"
+        viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
+        role="img"
+        aria-label="A request travels across a board: admitted by control, run across pooled memory, split between prefill and decode workers, sped up by a drafter, and resumed on a healthy worker after a spot GPU is reclaimed."
+        set:html={storySvg(0)}
+      />
+      <div class="story-foot">
+        <p class="story-reply" aria-hidden="true"><span>Reply</span><code id="story-reply"></code></p>
+        <nav class="story-nav" aria-label="Story steps">
+          {beats.map(({ name }, i) => <a href={`#story-${name.toLowerCase()}`} aria-current={i === 0 ? 'step' : undefined}>{name}</a>)}
+        </nav>
+        <button type="button" class="fdc-toggle" id="story-pause" aria-pressed="false">Pause</button>
+      </div>
+    </div>
+
+    <ol class="story-beats" id="story-beats">
+      {beats.map(({ name, title, text, mode, href, link }, i) => (
+        <li id={`story-${name.toLowerCase()}`} data-active={i === 0 ? '' : undefined}>
+          <h3>{title}</h3>
+          <p>{text}</p>
+          <p class="story-mode">{mode}</p>
+          <a href={href}>{link}</a>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<script>
+  import { POSTERS, frame, reply } from '../lib/story.mjs';
+
+  const $ = (id) => document.getElementById(id);
+  const svg = $('story-svg');
+  const beats = $('story-beats');
+  const items = [...beats.children];
+  const links = [...document.querySelectorAll('.story-nav a')];
+  const replyLine = $('story-reply');
+  const pause = $('story-pause');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const wide = matchMedia('(min-width: 60rem)');
+
+  const nodes = new Map([...svg.querySelectorAll('[id]')].map((node) => [node.id, { node, last: {} }]));
+  let active = 0;
+
+  function paint(P, t) {
+    for (const [id, attrs] of Object.entries(frame(P, t))) {
+      const entry = nodes.get(id);
+      for (const [key, value] of Object.entries(attrs)) {
+        if (entry.last[key] === value) continue;
+        entry.last[key] = value;
+        if (key === 'text') entry.node.textContent = value;
+        else entry.node.setAttribute(key, value);
+      }
+    }
+    const received = reply(P);
+    if (replyLine.textContent !== received) replyLine.textContent = received;
+  }
+
+  // Each beat plays while its text crosses this line.
+  const line = () => innerHeight * (wide.matches ? 0.6 : 0.78);
+  const beatHeight = () => beats.getBoundingClientRect().height / items.length;
+
+  function scrolled() {
+    const P = (line() - beats.getBoundingClientRect().top) / beatHeight();
+    return Math.min(4.999, Math.max(0, P));
+  }
+
+  function activate(index) {
+    if (index === active) return;
+    active = index;
+    items.forEach((item, i) => item.toggleAttribute('data-active', i === index));
+    links.forEach((link, i) => (i === index ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current')));
+  }
+
+  let playing = true;
+  let visible = false;
+  let shown = scrolled();
+  let clock = 0;
+  let last = 0;
+  let raf = 0;
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const goal = scrolled();
+    activate(Math.floor(goal));
+    if (calm.matches) {
+      shown = POSTERS[Math.floor(goal)];
+    } else {
+      // Ease towards the scroll position so wheel steps read as one movement.
+      shown += (goal - shown) * (1 - Math.exp(-dt * 9));
+      if (playing) clock += dt;
+    }
+    paint(shown, clock);
+    raf = visible ? requestAnimationFrame(tick) : 0;
+  }
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible && !raf) {
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+  }).observe($('story-stage'));
+
+  links.forEach((link, i) => link.addEventListener('click', (event) => {
+    event.preventDefault();
+    const top = scrollY + beats.getBoundingClientRect().top + (i + POSTERS[i] % 1) * beatHeight() - line();
+    scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' });
+  }));
+
+  pause.addEventListener('click', () => {
+    playing = !playing;
+    pause.setAttribute('aria-pressed', String(!playing));
+  });
+  const syncPause = () => { pause.hidden = calm.matches; };
+  calm.addEventListener('change', syncPause);
+  syncPause();
+</script>

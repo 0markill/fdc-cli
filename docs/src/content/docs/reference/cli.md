@@ -19,12 +19,20 @@ For help from your installed version, run `fdc --help`, `fdc deploy --help`, or 
 Start the control and worker roles for a local FDC network.
 
 ```sh
+fdc create --model /path/to/my-model.gguf
+```
+
+With `--model`, FDC sets up credentials, etcd, control, and a worker on this machine, then serves the file under its own name. Here that's `my-model`. Everything listens on loopback. Leave the command running while you use the network.
+
+To choose the addresses, roles, or limits yourself, start from a host file:
+
+```sh
 fdc create --config ./config/host.toml
 ```
 
-`--config` points to the host file that lists the roles to start. Leave the command running while you use the host. The CLI accepts `--relay off`, which is also the default. To use a relay, set it up in the role files.
+A host file brings its own settings, so run [fdc deploy](#fdc-deploy) to add models after it starts. With `--config`, set up a relay in the role files and leave `--relay` at `off`.
 
-For signed components, pass `--bundle-dir` for a local bundle or `--release-url` for a release download directory. Use `--offline` to stay with local sources. FDC checks the bundle against the trusted key in `~/.fdc/publisher.ed25519`. The CLI recognizes the model source flags here. Use [fdc deploy](#fdc-deploy) to apply them after the host starts.
+For signed components, pass `--bundle-dir` for a local bundle or `--release-url` for a release download directory. Use `--offline` to stay with local sources. FDC checks the bundle against the trusted key in `~/.fdc/publisher.ed25519`.
 
 ## fdc join
 

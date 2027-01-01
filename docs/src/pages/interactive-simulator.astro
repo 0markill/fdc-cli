@@ -1,297 +1,411 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { BANDWIDTH, MODELS } from '../lib/placement.mjs';
+import '../styles/bench.css';
+
+const machines = [
+  { tier: 'vram', name: 'Spot GPU', value: 24 },
+  { tier: 'unified', name: 'Mac unified', value: 16 },
+  { tier: 'ram', name: 'Server RAM', value: 8 },
+];
 ---
 
 <StarlightPage
   frontmatter={{
-    title: 'Interactive Layer Bench',
-    description: 'Interactive SVG sketch of FDC heterogeneous pooling, SSD streaming, speculative decoding acceptance, and spot preemption fencing.',
+    title: 'Simulator',
+    description: 'Move memory between machines, draft ahead, split prefill, add a relay and unplug a spot GPU. See what each one does to every token.',
     template: 'splash',
     tableOfContents: false,
   }}
 >
-  <div class="fdc-bench not-content">
-    <header class="fdc-bench-header">
-      <p class="fdc-eyebrow">Interactive Layer Bench · First-principles sketch</p>
-      <h1>Drag memory, tweak drafters, unplug a spot worker.</h1>
-      <p>
-        Equal width represents equal gigabytes across every model size. This is an educational placement sketch using Q4_K_M weights and FP16 KV pages — not FDC’s runtime scheduler.
-      </p>
+  <div class="fdc-bench fdc-wide not-content">
+    <header class="bench-head">
+      <h1>See what every token waits for</h1>
+      <p>Move memory between machines, draft ahead, or pull the plug on the spot GPU. The scope runs in real time.</p>
     </header>
 
-    <div class="fdc-bench-grid">
-      <section class="fdc-bench-stage" aria-label="Interactive FDC simulation stage">
-        <div class="fdc-legend" aria-hidden="true">
-          <span><i class="sw-vram"></i>GPU VRAM</span>
-          <span><i class="sw-unified"></i>Apple Unified</span>
-          <span><i class="sw-ram"></i>System RAM</span>
-          <span><i class="sw-ssd"></i>SSD stream</span>
-          <span><i class="sw-fault"></i>Preempted / fenced</span>
+    <section class="bench" aria-label="Layer bench">
+      <div class="bench-bar">
+        <div class="fdc-seg" id="models" role="group" aria-label="Model size, Q4_K_M weights">
+          {Object.entries(MODELS).map(([id, { label }]) => <button type="button" data-model={id} aria-pressed={String(id === '70b')}>{label}</button>)}
         </div>
+        <p id="model-note"></p>
+        <button type="button" class="fdc-toggle" id="pause" aria-pressed="false">Pause</button>
+      </div>
 
-        <svg id="bench-svg" viewBox="0 0 680 340" width="100%" role="img" aria-label="Interactive FDC layer placement and speculative decoding visualization">
-          <defs>
-            <pattern id="bench-ssd-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="8" stroke="var(--fdc-ssd)" stroke-width="2" stroke-opacity="0.72" />
-            </pattern>
-          </defs>
-          <g id="bench-layer-strip"></g>
-          <g id="bench-machines"></g>
-          <g id="bench-drafter"></g>
+      <div class="bench-map">
+        <p class="bench-label"><span>Where the layers live</span><b id="where-layers"></b></p>
+        <div class="lane" id="lane-layers" aria-hidden="true">
+          {['vram', 'unified', 'ram', 'ssd'].map((tier) => <span data-tier={tier} />)}
+        </div>
+        <svg class="wedges" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+          {['vram', 'unified', 'ram', 'ssd'].map((tier) => <polygon data-tier={tier} />)}
         </svg>
-
-        <dl class="fdc-readout">
-          <div>
-            <dt>Resident layers</dt>
-            <dd id="ro-resident">—</dd>
-          </div>
-          <div>
-            <dt>SSD overflow</dt>
-            <dd id="ro-ssd">—</dd>
-          </div>
-          <div>
-            <dt>Est. SSD read / token</dt>
-            <dd id="ro-spd">—</dd>
-          </div>
-          <div>
-            <dt>E[tokens / verify pass]</dt>
-            <dd id="ro-etok">—</dd>
-          </div>
-        </dl>
-
-        <p class="fdc-bench-note" id="bench-status">
-          Mode: direct mTLS QUIC · all workers healthy on epoch 5.
-        </p>
-      </section>
-
-      <aside class="fdc-bench-controls" aria-label="Simulation controls">
-        <div class="fdc-ctrl">
-          <span class="fdc-ctrl-title">Model size (Q4_K_M)</span>
-          <div class="fdc-seg" id="ctrl-model" role="group" aria-label="Model size">
-            <button type="button" data-model="8b" aria-pressed="false">8B</button>
-            <button type="button" data-model="32b" aria-pressed="false">32B</button>
-            <button type="button" data-model="70b" aria-pressed="true">70B</button>
-            <button type="button" data-model="405b" aria-pressed="false">405B</button>
-          </div>
+        <div class="lane" id="lane-time" aria-hidden="true">
+          {['vram', 'unified', 'ram', 'ssd', 'link'].map((tier) => <span data-tier={tier} />)}
+          <i id="playhead" hidden></i>
         </div>
+        <p class="bench-label"><span>Where the time goes</span><b id="where-time"></b></p>
+      </div>
 
-        <div class="fdc-ctrl">
-          <label for="ctrl-vram"><span>GPU Spot VRAM</span><span id="val-vram">24 GB</span></label>
-          <input id="ctrl-vram" type="range" min="0" max="80" step="2" value="24" />
-        </div>
-
-        <div class="fdc-ctrl">
-          <label for="ctrl-unified"><span>Apple Unified RAM</span><span id="val-unified">32 GB</span></label>
-          <input id="ctrl-unified" type="range" min="0" max="128" step="4" value="32" />
-        </div>
-
-        <div class="fdc-ctrl">
-          <label for="ctrl-ram"><span>CPU Server RAM</span><span id="val-ram">16 GB</span></label>
-          <input id="ctrl-ram" type="range" min="0" max="128" step="4" value="16" />
-        </div>
-
-        <div class="fdc-ctrl">
-          <label for="ctrl-alpha"><span>Drafter acceptance (α, k=4)</span><span id="val-alpha">0.78</span></label>
-          <input id="ctrl-alpha" type="range" min="0.10" max="0.98" step="0.02" value="0.78" />
-        </div>
-
-        <div class="fdc-ctrl">
-          <span class="fdc-ctrl-title">Network &amp; preemption</span>
-          <div class="fdc-seg">
-            <button type="button" id="ctrl-relay" aria-pressed="false">NAT relay: off</button>
-            <button type="button" id="ctrl-unplug" aria-pressed="false">Unplug spot GPU</button>
+      <div class="bench-machines">
+        {machines.map(({ tier, name, value }) => (
+          <div class="machine" data-tier={tier} id={`m-${tier}`}>
+            <label for={`in-${tier}`}>{name}</label>
+            <div class="well">
+              <span class="cap"></span>
+              <span class="used"></span>
+              <input id={`in-${tier}`} type="range" min="0" max="128" step="2" value={value} />
+              {tier === 'vram' && <><i class="fence"></i><i class="stale" id="stale">late packet</i></>}
+            </div>
+            <output for={`in-${tier}`} id={`out-${tier}`}></output>
           </div>
+        ))}
+        <div class="machine" data-tier="ssd" id="m-ssd">
+          <span>Server NVMe</span>
+          <div class="well"><span class="used"></span></div>
+          <output id="out-ssd"></output>
         </div>
+      </div>
 
-        <p class="fdc-bench-note">
-          SSD read estimate assumes 7 GB/s sequential NVMe bandwidth. Speculative expectation uses the exact geometric series <code>(1 − α<sup>5</sup>) / (1 − α)</code> — it excludes draft latency and network RTT.
-        </p>
-      </aside>
-    </div>
+      <div class="bench-scope">
+        <p class="bench-label"><span>Tokens kept per pass. Grid: 1 second by 2 tokens</span><b id="scope-note"></b></p>
+        <svg id="scope" viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Scope trace. Each bar is one pass through the model, and its height is the number of tokens kept.">
+          <path class="graticule" d="M200 0V200M400 0V200M600 0V200M800 0V200M0 20H1000M0 60H1000M0 100H1000M0 140H1000" />
+          <rect id="prompt-band" y="186" height="10" width="0" />
+          <path id="trace-missed" />
+          <path id="trace-glow" />
+          <path id="trace-kept" />
+          <path id="trace-mean" d="" />
+          <path class="baseline" d="M0 180H1000" />
+        </svg>
+        <ul class="scope-key">
+          <li data-key="kept">Kept</li>
+          <li data-key="missed">Rejected drafts</li>
+          <li data-key="mean">Expected average</li>
+          <li data-key="prompt">Long prompt being read</li>
+        </ul>
+      </div>
+
+      <dl class="bench-readout">
+        <div><dt>One pass</dt><dd id="ro-pass"></dd></div>
+        <div><dt>Expected per pass</dt><dd id="ro-expected"></dd></div>
+        <div><dt>Measured per pass</dt><dd id="ro-measured"></dd></div>
+        <div><dt>Speed ceiling</dt><dd id="ro-rate"></dd></div>
+      </dl>
+
+      <div class="bench-controls">
+        <fieldset>
+          <legend>Drafting</legend>
+          <button type="button" class="fdc-toggle" id="draft" aria-pressed="true">Use a drafter</button>
+          <label for="alpha">Acceptance rate <output id="alpha-out" for="alpha"></output></label>
+          <input id="alpha" type="range" min="0.1" max="0.98" step="0.02" value="0.78" />
+          <label for="depth">Tokens drafted <output id="depth-out" for="depth"></output></label>
+          <input id="depth" type="range" min="1" max="8" step="1" value="4" />
+        </fieldset>
+        <fieldset>
+          <legend>Long prompts</legend>
+          <button type="button" class="fdc-toggle" id="split" aria-pressed="false">Split prefill and decode</button>
+          <button type="button" class="fdc-button" id="burst">Send a long prompt</button>
+          <p>Send one with the split off, then on.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Network</legend>
+          <button type="button" class="fdc-toggle" id="relay" aria-pressed="false">Go through a relay</button>
+          <label for="hop">Delay per hop <output id="hop-out" for="hop"></output></label>
+          <input id="hop" type="range" min="0" max="50" step="1" value="1" />
+        </fieldset>
+        <fieldset>
+          <legend>Spot GPU</legend>
+          <button type="button" class="fdc-button" id="unplug">Unplug the spot GPU</button>
+          <p>Epoch <b id="epoch">4</b></p>
+        </fieldset>
+      </div>
+
+      <p class="bench-status" id="status" role="status">Everything is connected. Drag a memory bar to start.</p>
+    </section>
+
+    <section class="bench-notes" aria-labelledby="bench-maths">
+      <h2 id="bench-maths">The maths behind it</h2>
+      <p>
+        One pass reads every layer once, so its time is bytes divided by bandwidth, plus network hops. The bench assumes {BANDWIDTH.vram} GB/s for GPU memory, {BANDWIDTH.unified} for unified memory, {BANDWIDTH.ram} for server RAM and {BANDWIDTH.ssd} for NVMe, and keeps 2 GB free on each machine. Compute and drafting time come on top, so treat the speed as a ceiling.
+      </p>
+      <p>
+        With acceptance rate α and k drafted tokens, a pass keeps <code>(1 − α<sup>k+1</sup>) / (1 − α)</code> tokens on average. Each bar on the scope is a random draw, and the measured average settles on that line. The length of the long prompt and the pause after unplugging are illustrative.
+      </p>
+      <p>
+        This is a sketch for building intuition, separate from FDC’s scheduler. To see where a real model lands on your machines, run <code>fdc discover</code>. For the settings behind each switch, read <a href="/fdc-cli/models/execution-and-tuning/">Execution and tuning</a>.
+      </p>
+    </section>
   </div>
 
   <script>
-    import { MODELS, place, expectedTokensPerPass } from '../lib/placement.mjs';
+    import { MODELS, TIERS, expectedTokensPerPass, passTime, place, samplePass } from '../lib/placement.mjs';
 
-    const state = {
-      model: '70b',
-      vram: 24,
-      unified: 32,
-      ram: 16,
-      alpha: 0.78,
-      relay: false,
-      unplugged: false,
-    };
+    const SPAN = 5; // seconds across the scope
+    const BURST = 2;
+    const FAILOVER = 0.8;
+    const SCALE_GB = 128;
+    const UNIT = 20; // scope height of one token
 
-    const NS = 'http://www.w3.org/2000/svg';
-    const el = (tag, attrs = {}, parent = null) => {
-      const node = document.createElementNS(NS, tag);
-      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-      if (parent) parent.appendChild(node);
-      return node;
-    };
+    const $ = (id) => document.getElementById(id);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const state = { model: '70b', vram: 24, unified: 16, ram: 8, draft: true, alpha: 0.78, k: 4, split: false, relay: false, hop: 1, lost: false, epoch: 4 };
 
-    const tierColor = {
-      vram: 'var(--fdc-vram)',
-      unified: 'var(--fdc-unified)',
-      ram: 'var(--fdc-ram)',
-    };
+    let plan;
+    let pass;
+    let target;
+    let drawn;
+    const depth = () => (state.draft ? state.k : 0);
+    const gb = (v) => `${v.toFixed(1)} GB`;
+    const seconds = (v) => (v >= 1 ? `${v.toFixed(1)} s` : `${Math.max(1, Math.round(v * 1000))} ms`);
 
-    function render() {
+    // --- scope clock: time is real, each pass takes as long as the plan says ---
+    let now = 0;
+    let started = 0;
+    let passes = [];
+    let burst = null;
+    let sum = 0;
+    let count = 0;
+
+    function land(at) {
+      const kept = samplePass(state.alpha, depth());
+      passes.push({ at, kept, tried: depth() + 1 });
+      sum += kept;
+      count += 1;
+    }
+    function advance(dt) {
+      now += dt;
+      while (started + pass.total <= now) {
+        started += pass.total;
+        land(started);
+      }
+      passes = passes.filter(({ at }) => at > now - SPAN);
+    }
+    /** A finished five-second trace, for reduced motion and while paused. */
+    function still() {
+      passes = [];
+      sum = 0;
+      count = 0;
+      if (burst) burst = { from: now - 3.5, to: now - 3.5 + BURST, split: state.split };
+      for (let at = now - SPAN + pass.total; at <= now; at += pass.total) {
+        if (burst && !burst.split && at > burst.from && at - pass.total <= burst.from) at += BURST;
+        if (at <= now) land(at);
+      }
+      started = now;
+    }
+
+    // --- plan: where layers live and what a pass costs ------------------------
+    function replan() {
+      const progress = pass ? Math.max(0, now - started) / pass.total : 0;
       const model = MODELS[state.model];
-      const machines = [
-        { id: 'gpu', label: 'CUDA Spot GPU', tier: 'vram', capacityGB: state.unplugged ? 0 : state.vram },
-        { id: 'mac', label: 'Apple Silicon', tier: 'unified', capacityGB: state.unified },
-        { id: 'cpu', label: 'CPU + NVMe', tier: 'ram', capacityGB: state.ram },
+      const size = { ...state, vram: state.lost ? 0 : state.vram };
+      plan = place(model, TIERS.slice(0, 3).map((tier) => ({ tier, capacityGB: size[tier] })));
+      pass = passTime(plan, (state.hop / 1000) * (state.relay ? 2 : 1));
+      // Keep a pass in flight at the same point through its layers.
+      if (started <= now) started = now - Math.min(progress, 0.999) * pass.total;
+
+      const cumulative = (values, total) => {
+        let run = 0;
+        return values.map((v) => (run += v / total));
+      };
+      target = [
+        ...cumulative(TIERS.map((tier) => plan.counts[tier]), model.layers),
+        ...cumulative([...TIERS.map((tier) => pass.read[tier]), pass.link], pass.total),
       ];
-      const res = place(model, machines, 2);
+      drawn ??= [...target];
 
-      const stripG = document.getElementById('bench-layer-strip');
-      const machG = document.getElementById('bench-machines');
-      const draftG = document.getElementById('bench-drafter');
-      stripG.replaceChildren();
-      machG.replaceChildren();
-      draftG.replaceChildren();
+      $('lane-layers').style.setProperty('--layers', model.layers);
+      $('model-note').textContent = `${model.layers} layers, ${gb(model.weightGB)} of Q4_K_M weights`;
+      const resident = model.layers - plan.counts.ssd;
+      $('where-layers').textContent = plan.counts.ssd ? `${resident} in memory, ${plan.counts.ssd} on NVMe` : `All ${model.layers} in memory`;
+      const costs = [...TIERS.map((tier) => [pass.read[tier], { vram: 'GPU memory', unified: 'unified memory', ram: 'RAM', ssd: 'NVMe' }[tier]]), [pass.link, 'the network']];
+      const [most, name] = costs.reduce((a, b) => (b[0] > a[0] ? b : a));
+      $('where-time').textContent = `${Math.round((most / pass.total) * 100)}% on ${name}`;
 
-      // Header + full proportional layer strip
-      const lbl = el('text', { x: 16, y: 24, fill: 'var(--fdc-muted)', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700 }, stripG);
-      lbl.textContent = `${model.label} · ${model.layers} LAYERS · ${model.weightGB.toFixed(1)} GB WEIGHTS (Q4_K_M)`;
-
-      const x0 = 16;
-      const stripW = 648;
-      const tickW = stripW / model.layers;
-      const layerOwner = new Array(model.layers).fill('ssd');
-      for (const m of res.assignments) {
-        for (const li of m.layers) layerOwner[li] = m.tier;
-      }
-      for (let i = 0; i < model.layers; i++) {
-        const tier = layerOwner[i];
-        el('rect', {
-          x: x0 + i * tickW,
-          y: 36,
-          width: Math.max(1.5, tickW - 0.8),
-          height: 26,
-          rx: 1,
-          fill: tier === 'ssd' ? 'url(#bench-ssd-hatch)' : tierColor[tier],
-          stroke: tier === 'ssd' ? 'var(--fdc-ssd)' : 'none',
-          'stroke-width': tier === 'ssd' ? 0.6 : 0,
-        }, stripG);
-      }
-
-      // Machines row (equal bar width scale against max 128 GB)
-      let my = 86;
-      const maxBarW = 460;
-      const boxH = 44;
-      for (let i = 0; i < res.assignments.length; i++) {
-        const m = res.assignments[i];
-        const y = my + i * 54;
-        const dead = m.id === 'gpu' && state.unplugged;
-        el('rect', {
-          x: 16, y, width: 648, height: boxH, rx: 3,
-          fill: 'var(--fdc-raised)',
-          stroke: dead ? 'var(--fdc-fault)' : tierColor[m.tier],
-          'stroke-width': dead ? 1.8 : 1.4,
-          'stroke-dasharray': dead ? '5 4' : 'none',
-        }, machG);
-        const name = el('text', {
-          x: 28, y: y + 19,
-          fill: dead ? 'var(--fdc-fault)' : 'var(--fdc-ink)',
-          'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700,
-        }, machG);
-        name.textContent = dead ? `${m.label} (PREEMPTED · EPOCH FENCED)` : m.label;
-
-        const cap = el('text', {
-          x: 28, y: y + 34,
-          fill: 'var(--fdc-muted)',
-          'font-family': 'JetBrains Mono, monospace', 'font-size': 10,
-        }, machG);
-        cap.textContent = dead
-          ? 'work migrated to healthy peers'
-          : `${m.capacityGB} GB · ${m.layers.length} layers (${m.usedGB.toFixed(1)} GB used)`;
-
-        const barX = 192;
-        const capW = (m.capacityGB / 128) * maxBarW;
-        const usedW = (m.usedGB / 128) * maxBarW;
-        el('rect', { x: barX, y: y + 15, width: Math.max(2, capW), height: 14, rx: 1, fill: 'none', stroke: 'var(--fdc-edge)', 'stroke-width': 1 }, machG);
-        if (usedW > 0) {
-          el('rect', { x: barX, y: y + 15, width: usedW, height: 14, rx: 1, fill: tierColor[m.tier] }, machG);
+      for (const tier of TIERS) {
+        const used = plan.counts[tier] * plan.layerGB;
+        const row = $(`m-${tier}`);
+        row.style.setProperty('--used', Math.min(1, used / SCALE_GB));
+        if (tier !== 'ssd') {
+          row.style.setProperty('--cap', state[tier] / SCALE_GB);
+          $(`in-${tier}`).setAttribute('aria-valuetext', `${state[tier]} GB, holds ${plan.counts[tier]} layers`);
         }
+        $(`out-${tier}`).textContent = tier === 'ssd'
+          ? used ? `${plan.counts.ssd} layers, ${gb(used)} read per pass` : 'Idle'
+          : tier === 'vram' && state.lost ? 'Reclaimed' : `${state[tier]} GB, ${plan.counts[tier]} layers`;
       }
 
-      // Drafter verification bar (k=4, deterministic preview matching alpha)
-      const dy = 264;
-      const dTitle = el('text', {
-        x: 16, y: dy, fill: 'var(--fdc-muted)',
-        'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700,
-      }, draftG);
-      const etok = expectedTokensPerPass(state.alpha, 4);
-      dTitle.textContent = `SPECULATIVE VERIFY (k = 4, α = ${state.alpha.toFixed(2)}) · E[tokens/pass] = ${etok.toFixed(2)}`;
-      const slots = 5;
-      const sw = 122;
-      for (let i = 0; i < slots; i++) {
-        const acceptProb = Math.pow(state.alpha, i + 1);
-        const isLastBonus = i === slots - 1;
-        const accepted = !isLastBonus && acceptProb >= 0.45;
-        const x = 16 + i * (sw + 9);
-        const fill = isLastBonus
-          ? 'var(--fdc-unified)'
-          : accepted
-            ? 'var(--fdc-ram)'
-            : 'var(--fdc-fault)';
-        el('rect', { x, y: dy + 12, width: sw, height: 34, rx: 2, fill, opacity: isLastBonus || accepted ? 1 : 0.85 }, draftG);
-        const t = el('text', {
-          x: x + sw / 2, y: dy + 33, 'text-anchor': 'middle',
-          fill: 'var(--fdc-ink-inv)', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700,
-        }, draftG);
-        t.textContent = isLastBonus ? 'TARGET BONUS' : accepted ? `DRAFT ${i + 1} ✓` : `DRAFT ${i + 1} ✕`;
+      const expected = expectedTokensPerPass(state.alpha, depth());
+      $('ro-pass').textContent = seconds(pass.total);
+      $('ro-expected').textContent = expected.toFixed(2);
+      const rate = expected / pass.total;
+      $('ro-rate').textContent = `${rate >= 10 ? Math.round(rate) : rate.toFixed(rate >= 1 ? 1 : 2)} tok/s`;
+      $('alpha-out').textContent = `${Math.round(state.alpha * 100)}%`;
+      $('depth-out').textContent = state.k;
+      $('hop-out').textContent = state.relay ? `${state.hop} ms, twice` : `${state.hop} ms`;
+      $('alpha').disabled = $('depth').disabled = !state.draft;
+      $('trace-mean').setAttribute('d', `M0 ${180 - expected * UNIT}H1000`);
+      refresh();
+    }
+
+    // --- drawing --------------------------------------------------------------
+    const layerBars = [...$('lane-layers').children];
+    const timeBars = [...$('lane-time').querySelectorAll('span')];
+    const wedges = [...document.querySelectorAll('.wedges polygon')];
+    const playhead = $('playhead');
+
+    function draw() {
+      const edge = (offset, i) => (i < 0 ? 0 : drawn[offset + i]);
+      const place = (bar, a, b) => {
+        bar.style.left = `${a * 100}%`;
+        bar.style.width = `${Math.max(0, b - a) * 100}%`;
+      };
+      layerBars.forEach((bar, i) => place(bar, edge(0, i - 1), edge(0, i)));
+      timeBars.forEach((bar, i) => place(bar, edge(4, i - 1), edge(4, i)));
+      wedges.forEach((wedge, i) => {
+        const [a, b, c, d] = [edge(0, i - 1), edge(0, i), edge(4, i), edge(4, i - 1)].map((v) => (v * 1000).toFixed(1));
+        wedge.setAttribute('points', `${a},0 ${b},0 ${c},100 ${d},100`);
+      });
+
+      const x = (at) => (1000 * (1 - (now - at) / SPAN)).toFixed(1);
+      let kept = '';
+      let missed = '';
+      for (const p of passes) {
+        kept += `M${x(p.at)} 180V${180 - p.kept * UNIT + 2}`;
+        if (p.tried > p.kept) missed += `M${x(p.at)} ${180 - p.kept * UNIT}V${180 - p.tried * UNIT + 2}`;
+      }
+      const width = Math.min(12, Math.max(1, (pass.total / SPAN) * $('scope').clientWidth * 0.6));
+      for (const [id, d, w] of [['trace-kept', kept, width], ['trace-glow', kept, width + 8], ['trace-missed', missed, width]]) {
+        $(id).setAttribute('d', d);
+        $(id).style.strokeWidth = `${w}px`;
       }
 
-      // Readouts
-      document.getElementById('ro-resident').textContent = `${res.residentLayers} / ${model.layers}`;
-      document.getElementById('ro-ssd').textContent = res.ssdLayers.length > 0 ? `${res.ssdGB.toFixed(1)} GB (${res.ssdLayers.length}L)` : '0 GB (all resident)';
-      document.getElementById('ro-spd').textContent = res.estSsdSecPerToken > 0 ? `~${res.estSsdSecPerToken.toFixed(2)} s/tok` : 'resident';
-      document.getElementById('ro-etok').textContent = `${etok.toFixed(2)} tok`;
+      const band = $('prompt-band');
+      const from = burst ? Math.max(0, x(burst.from)) : 0;
+      const to = burst ? Math.min(1000, x(Math.min(now, burst.to))) : 0;
+      band.setAttribute('x', from);
+      band.setAttribute('width', Math.max(0, to - from));
+      if (burst && burst.to < now - SPAN) burst = null;
 
-      const link = state.relay ? 'self-hosted relay (mTLS end-to-end ciphertext)' : 'direct mTLS QUIC';
-      const health = state.unplugged
-        ? 'spot GPU preempted — epoch 4 fenced, layers shifted to remaining peers.'
-        : 'all workers healthy on epoch 5.';
-      document.getElementById('bench-status').textContent = `Transport: ${link} · ${health}`;
+      // Slow passes are long enough to watch. Fast ones would only flicker.
+      const slow = pass.total > 0.4;
+      const progress = Math.min(1, Math.max(0, (now - started) / pass.total));
+      playhead.hidden = !slow || !live();
+      playhead.style.left = `${progress * 100}%`;
+      $('scope-note').textContent = started > now ? 'Waiting'
+        : slow && live() ? `Next pass lands in ${((1 - progress) * pass.total).toFixed(1)} s`
+          : `${(1 / pass.total).toFixed(pass.total > 0.1 ? 1 : 0)} passes per second`;
+      $('ro-measured').textContent = count ? (sum / count).toFixed(2) : 'Waiting';
     }
 
-    // Wire controls
-    document.querySelectorAll('#ctrl-model button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.model = btn.dataset.model;
-        document.querySelectorAll('#ctrl-model button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-        render();
-      });
+    // --- loop -----------------------------------------------------------------
+    let playing = true;
+    let visible = false;
+    let last = 0;
+    let raf = 0;
+    const live = () => playing && !calm.matches;
+
+    function tick(time) {
+      const dt = Math.min(0.1, (time - last) / 1000);
+      last = time;
+      const follow = 1 - Math.exp(-dt * 10);
+      drawn = drawn.map((v, i) => v + (target[i] - v) * follow);
+      advance(dt);
+      draw();
+      raf = live() && visible ? requestAnimationFrame(tick) : 0;
+    }
+    function refresh() {
+      if (live()) {
+        if (visible && !raf) {
+          last = performance.now();
+          raf = requestAnimationFrame(tick);
+        }
+      } else {
+        drawn = [...target];
+        still();
+        draw();
+      }
+    }
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) refresh();
+    }).observe(document.querySelector('.bench'));
+
+    // --- controls -------------------------------------------------------------
+    const say = (message) => { $('status').textContent = message; };
+    const press = (button, on) => button.setAttribute('aria-pressed', String(on));
+    const restartMean = () => { sum = 0; count = 0; };
+
+    $('models').addEventListener('click', ({ target: button }) => {
+      if (!button.dataset.model) return;
+      state.model = button.dataset.model;
+      for (const other of $('models').children) press(other, other === button);
+      replan();
     });
-    for (const [id, key, suffix] of [['ctrl-vram', 'vram', ' GB'], ['ctrl-unified', 'unified', ' GB'], ['ctrl-ram', 'ram', ' GB']]) {
-      document.getElementById(id).addEventListener('input', (e) => {
-        state[key] = Number(e.target.value);
-        document.getElementById(`val-${key}`).textContent = `${state[key]}${suffix}`;
-        render();
+    for (const tier of ['vram', 'unified', 'ram']) {
+      $(`in-${tier}`).addEventListener('input', ({ target: input }) => { state[tier] = Number(input.value); replan(); });
+    }
+    for (const [id, key] of [['alpha', 'alpha'], ['depth', 'k'], ['hop', 'hop']]) {
+      $(id).addEventListener('input', ({ target: input }) => {
+        state[key] = Number(input.value);
+        if (key !== 'hop') restartMean();
+        replan();
       });
     }
-    document.getElementById('ctrl-alpha').addEventListener('input', (e) => {
-      state.alpha = Number(e.target.value);
-      document.getElementById('val-alpha').textContent = state.alpha.toFixed(2);
-      render();
+    const toggle = (id, key, on, off) => $(id).addEventListener('click', () => {
+      state[key] = !state[key];
+      press($(id), state[key]);
+      if (key === 'draft') restartMean();
+      say(state[key] ? on : off);
+      replan();
     });
-    document.getElementById('ctrl-relay').addEventListener('click', (e) => {
-      state.relay = !state.relay;
-      e.target.setAttribute('aria-pressed', String(state.relay));
-      e.target.textContent = `NAT relay: ${state.relay ? 'on' : 'off'}`;
-      render();
-    });
-    document.getElementById('ctrl-unplug').addEventListener('click', (e) => {
-      state.unplugged = !state.unplugged;
-      e.target.setAttribute('aria-pressed', String(state.unplugged));
-      e.target.textContent = state.unplugged ? 'Restore spot GPU' : 'Unplug spot GPU';
-      render();
+    toggle('draft', 'draft', 'The drafter proposes tokens and the target checks them all in one pass.', 'No drafter. Every pass writes exactly one token.');
+    toggle('split', 'split', 'A separate worker now reads long prompts. Send one and watch the replies.', 'The same workers now read prompts and write replies.');
+    toggle('relay', 'relay', 'Each hop now takes two legs through the relay. The relay sees only ciphertext.', 'Workers talk to each other directly.');
+
+    $('burst').addEventListener('click', () => {
+      if (burst && live() && burst.to > now) return;
+      burst = { from: now, to: now + BURST, split: state.split };
+      // Without a split, the workers that write replies stop to read the prompt.
+      if (live() && !state.split) started += BURST;
+      say(state.split
+        ? 'The prefill worker is reading the prompt. Replies keep their pace.'
+        : 'Every worker is reading the prompt. Replies wait until it is done.');
+      refresh();
     });
 
-    render();
+    $('unplug').addEventListener('click', () => {
+      state.lost = !state.lost;
+      state.epoch += 1;
+      $('epoch').textContent = state.epoch;
+      $('m-vram').classList.toggle('is-lost', state.lost);
+      $('in-vram').disabled = state.lost;
+      $('unplug').textContent = state.lost ? 'Plug it back in' : 'Unplug the spot GPU';
+      replan();
+      if (state.lost) {
+        if (live()) started = now + FAILOVER;
+        $('stale').textContent = `epoch ${state.epoch - 1}`;
+      }
+      const spill = plan.counts.ssd ? ` ${plan.counts.ssd} layers now stream from NVMe, so each pass takes ${seconds(pass.total)}.` : '';
+      say(state.lost
+        ? `The GPU is gone. The reply resumes from its checkpoint at epoch ${state.epoch}, and late packets from epoch ${state.epoch - 1} bounce off the fence.${spill}`
+        : `The GPU is back at epoch ${state.epoch} and takes ${plan.counts.vram} layers.`);
+      refresh();
+    });
+
+    $('pause').addEventListener('click', () => {
+      playing = !playing;
+      press($('pause'), !playing);
+      refresh();
+    });
+    const syncMotion = () => {
+      $('pause').hidden = calm.matches;
+      refresh();
+    };
+
+    replan();
+    calm.addEventListener('change', syncMotion);
+    syncMotion();
   </script>
 </StarlightPage>
