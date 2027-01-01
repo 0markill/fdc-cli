@@ -3,6 +3,8 @@ param(
     [string]$Version = $env:FDC_VERSION,
     [string]$InstallDir = $env:FDC_INSTALL_DIR,
     [string[]]$Components = @(),
+    [string]$Backends = $env:FDC_BACKENDS,
+    [string]$CoreSha256 = $env:FDC_CORE_SHA256,
     [string]$Mirror = $env:FDC_MIRROR,
     [switch]$DryRun
 )
@@ -12,6 +14,16 @@ param(
     $ErrorActionPreference = 'Stop'
 
     if (-not $Version) { $Version = 'latest' }
+    if (-not $Backends) { $Backends = 'auto' }
+    if ($Backends -match '\s' -or $Backends -match '^,|,$|,,') {
+        throw "Invalid -Backends specification: '$Backends'."
+    }
+    if ($CoreSha256) {
+        if ($CoreSha256 -cnotmatch '\A[0-9a-fA-F]{64}\z') {
+            throw '-CoreSha256 must be a 64-character hex SHA-256 digest.'
+        }
+        $CoreSha256 = $CoreSha256.ToLowerInvariant()
+    }
     if (-not $Mirror) { $Mirror = 'https://github.com/0markill/fdc-cli/releases' }
     if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA 'fdc\bin' }
     $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
@@ -56,6 +68,9 @@ param(
         Write-Output "Download: $download/SHA256SUMS", "Download: $download/$core"
         foreach ($component in $selected) {
             Write-Output "Download: $download/fdc-$component-$target.zip"
+        }
+        if ('host' -in $selected -and $Backends -cne 'none') {
+            Write-Output "Run: $(Join-Path $InstallDir 'fdc.exe') host install-backends --backends $Backends"
         }
         return
     }
@@ -153,6 +168,12 @@ param(
         $checksums = Get-Content -LiteralPath (Get-ReleaseFile 'SHA256SUMS')
         $coreDir = Join-Path $work 'core'
         Expand-VerifiedRelease $core $coreDir
+        if ($CoreSha256) {
+            $actualCore = (Get-FileHash -LiteralPath (Join-Path $work $core) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualCore -cne $CoreSha256) {
+                throw "Pinned -CoreSha256 mismatch for $core."
+            }
+        }
         $exe = Get-Item -LiteralPath (Join-Path $coreDir 'fdc.exe') -ErrorAction SilentlyContinue
         if (-not $exe -or $exe.PSIsContainer -or $exe.Length -eq 0) {
             throw 'Archive is missing fdc.exe.'
@@ -278,5 +299,12 @@ param(
     }
 
     Write-Output "Installed FDC in $InstallDir"
+    if ('host' -in $selected -and $Backends -cne 'none') {
+        Write-Output "Configuring backends ($Backends)..."
+        & (Join-Path $InstallDir 'fdc.exe') host install-backends --backends $Backends --release-url $download
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Backend installation did not complete; run: $(Join-Path $InstallDir 'fdc.exe') doctor --backends"
+        }
+    }
     Write-Output 'fdc --version', 'fdc integrations detect', 'fdc update --check'
 }

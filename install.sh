@@ -6,12 +6,17 @@ usage() {
     cat <<'HELP'
 Usage: install.sh [--version <vX.Y.Z|latest>] [--install-dir <dir>]
                   [--components <gateway,relay,host,adapter-tools>]
-                  [--mirror <base-url>] [--dry-run] [--help]
+                  [--backends <auto|none|cpu|slug,...>]
+                  [--core-sha256 <64-hex>] [--mirror <base-url>]
+                  [--dry-run] [--help]
 
 Defaults: FDC_VERSION or latest, FDC_INSTALL_DIR or $HOME/.local/bin,
+          FDC_BACKENDS or auto,
           FDC_MIRROR or https://github.com/0markill/fdc-cli/releases.
 The core CLI and plugins are always included. Optional components stay in
-components/<name> under the install directory.
+components/<name> under the install directory. When host is selected, the
+signed fdc binary automatically detects your hardware and downloads matching
+ggml backend bundles unless --backends none is passed.
 HELP
 }
 
@@ -24,16 +29,20 @@ version=${FDC_VERSION:-latest}
 install_dir=${FDC_INSTALL_DIR:-}
 mirror=${FDC_MIRROR:-https://github.com/0markill/fdc-cli/releases}
 components=
+backends=${FDC_BACKENDS:-auto}
+core_sha256=${FDC_CORE_SHA256:-}
 dry_run=0
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --version|--install-dir|--components|--mirror)
+        --version|--install-dir|--components|--backends|--core-sha256|--mirror)
             [ "$#" -ge 2 ] && [ -n "$2" ] || fail "$1 requires a value"
             case "$1" in
                 --version) version=$2 ;;
                 --install-dir) install_dir=$2 ;;
                 --components) components=$2 ;;
+                --backends) backends=$2 ;;
+                --core-sha256) core_sha256=$2 ;;
                 --mirror) mirror=$2 ;;
             esac
             shift 2
@@ -43,6 +52,17 @@ while [ "$#" -gt 0 ]; do
         *) fail "unknown option $1 (see --help)" ;;
     esac
 done
+
+case "$backends" in
+    *[[:space:]]*|,*|*,|*,,*) fail 'invalid --backends specification' ;;
+esac
+if [ -n "$core_sha256" ]; then
+    printf '%s\n' "$core_sha256" | LC_ALL=C awk '
+        NR == 1 && /^[0-9a-fA-F]{64}$/ { valid = 1 }
+        END { exit !(NR == 1 && valid) }
+    ' || fail '--core-sha256 must be a 64-character hex SHA-256 digest'
+    core_sha256=$(printf '%s' "$core_sha256" | tr '[:upper:]' '[:lower:]')
+fi
 
 if [ -z "$install_dir" ]; then
     [ -n "${HOME:-}" ] || fail 'set HOME or pass --install-dir'
@@ -101,7 +121,7 @@ case "$arch" in
 esac
 case "$os:$arch" in
     darwin:aarch64|darwin:x86_64) target=$arch-apple-darwin ;;
-    linux:x86_64) target=$arch-unknown-linux-gnu ;;
+    linux:x86_64|linux:aarch64) target=$arch-unknown-linux-gnu ;;
     *) fail "no release for $os/$arch" ;;
 esac
 core=fdc-$target.tar.gz
@@ -112,6 +132,13 @@ if [ "$dry_run" -eq 1 ]; then
     for component in $component_list; do
         printf 'Download: %s/fdc-%s-%s.tar.gz\n' "$download" "$component" "$target"
     done
+    case " $component_list " in
+        *" host "*)
+            if [ "$backends" != none ]; then
+                printf 'Run: %s/fdc host install-backends --backends %s\n' "$install_dir" "$backends"
+            fi
+            ;;
+    esac
     exit 0
 fi
 
@@ -235,6 +262,10 @@ unpack() {
 }
 
 unpack "$core" "$work/core"
+if [ -n "$core_sha256" ]; then
+    actual_core=$(archive_hash "$work/$core")
+    [ "${actual_core%% *}" = "$core_sha256" ] || fail "pinned --core-sha256 mismatch for $core"
+fi
 [ -f "$work/core/fdc" ] && [ -s "$work/core/fdc" ] || fail 'archive is missing fdc'
 [ -d "$work/core/plugins" ] || fail 'archive is missing plugins/'
 component_entries=
@@ -307,6 +338,18 @@ done
 committed=1
 
 printf 'Installed FDC in %s\n' "$install_dir"
+case " $component_list " in
+    *" host "*)
+        if [ "$backends" != none ]; then
+            printf 'Configuring backends (%s)...\n' "$backends"
+            if ! "$install_dir/fdc" host install-backends --backends "$backends" \
+                --release-url "$download"; then
+                printf 'Backend installation did not complete; run: %s/fdc doctor --backends\n' \
+                    "$install_dir" >&2
+            fi
+        fi
+        ;;
+esac
 case ":${PATH:-}:" in
     *":$install_dir:"*) ;;
     *) printf 'Add this directory to PATH: %s\n' "$install_dir" ;;
