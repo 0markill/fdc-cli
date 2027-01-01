@@ -3,11 +3,11 @@ title: Hosts and hardware
 description: See what hardware can run your models, start workers, and set resource limits.
 ---
 
-FDC can run models on a CPU and use GPU memory (VRAM) to speed things up when available. Use this guide to check which workers are connected and set limits for the machines they run on.
+FDC runs models on a CPU and speeds up with each layer that fits in GPU memory (VRAM).
 
 ## Start and check a host
 
-Start with a local hardware preview. It shows how many logical processors this machine has. With `--compare`, it also notes that comparing backends requires measurements from connected workers.
+See how many logical processors this machine has. `--compare` adds a reminder that comparing backends takes measurements from connected workers.
 
 ```sh
 fdc host preview --compare
@@ -30,17 +30,17 @@ If you run the worker through systemd, launchd, or the Windows Service Control M
 
 ## Placement and limits
 
-Workers discover the CPU and supported accelerators in your build, including Apple Metal and NVIDIA CUDA when available. FDC can spread work across devices and machines based on what each can handle and how fast they can communicate. Devices that share unified memory draw from the same pool.
+Workers discover the CPU and supported accelerators in your build, including Apple Metal and NVIDIA CUDA when available. FDC spreads work across devices and machines based on the memory and speed each one reports and how fast the links between them are. Devices that share unified memory draw from the same pool.
 
-If a model is bigger than available RAM, check whether it can [stream weights from SSD](/fdc-cli/models/execution-and-tuning/). Leave room for the disk cache, data moving into memory, and the model's work on each request.
+If a model is bigger than available RAM, FDC [streams the remaining layers from SSD](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory). Leave room for the disk cache, data moving into memory, and the model's work on each request.
 
-To cap a worker's memory or disk use, set `[resources].max_memory_bytes` and `[resources].max_storage_bytes` in its config, then restart that role. The host runner's role-specific `memory_bytes` sets a separate limit for the worker or control process. The CLI preview assumes you haven't set a cap—workers, the host runner, and the OS still enforce their budgets.
+To cap a worker's memory or disk use, set `[resources].max_memory_bytes` and `[resources].max_storage_bytes` in its config, then restart that role. The host runner's role-specific `memory_bytes` sets a separate limit for the worker or control process. `fdc host preview` doesn't read these caps. Workers, the host runner, and the OS still enforce them.
 
-:::note
-Change live host memory/storage limits or stop a managed host gracefully via the owner-authenticated supervisor management socket:
-:::
+To change the limits of a running host, or to drain and stop it, run these on the host itself as the user that started it:
 
 ```sh
 fdc host limits --max-memory-bytes 17179869184 --max-storage-bytes 107374182400
 fdc host stop
 ```
+
+Both act on the host that `fdc create --model` set up in your active context. For a host started from your own file, add `--config ./config/host.toml`.

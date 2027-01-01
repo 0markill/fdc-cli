@@ -1,38 +1,53 @@
 ---
 title: Sessions
-description: Save and resume inference state in its active network context.
+description: Save a model's working state, pick it up later, or branch it in two directions.
 ---
 
-Save a session when you want to come back to a model’s working state later. Use the same FDC context and credentials that own the session when you return.
+A session is a saved copy of a model's working state for one request. Restore it later and the model carries on from that point without reading the prompt again.
 
-## Find and save a session
+Sessions belong to the credentials that saved them. Use the same FDC context when you come back.
 
-List your sessions, then inspect the one you want to keep. Replace `SESSION_ID` with its ID.
+## Save a session
+
+Choose a name for the session and pass the ID of the request to save. FDC saves the request's latest checkpoint, so the request needs to have one.
+
+```sh
+fdc session save SESSION_ID --request REQUEST_ID
+```
+
+:::caution
+Saving under a name you've already used replaces the earlier session. Pick a new name to keep both.
+:::
+
+List your sessions, or inspect one to see its deployment, status, and when it was last updated:
 
 ```sh
 fdc session list
 fdc session inspect SESSION_ID
 ```
 
-To save the session, give FDC the ID of an existing request. The `--request` flag tells FDC which request’s state to save.
-
-```sh
-fdc session save SESSION_ID --request REQUEST_ID
-```
-
-## Restore or remove a session
-
-Check the saved session with `fdc session inspect SESSION_ID` before restoring it. When you’re done with a saved session, remove it from the network.
+## Restore a session
 
 ```sh
 fdc session restore SESSION_ID
+```
+
+The model the session came from has to be deployed, with a worker that can read the checkpoint. If the checkpoint is stored on a single worker, that worker has to be connected.
+
+## Branch a session
+
+Fork copies a saved session under a new name, so you can take one conversation in two directions. The original stays as it was.
+
+```sh
+fdc session fork SESSION_ID NEW_SESSION_ID
+```
+
+The new name has to be unused. If the request has moved on since you saved it, save it again before you fork.
+
+## Remove a session
+
+```sh
 fdc session remove SESSION_ID
 ```
 
-:::note
-A saved session stores model state. The short-lived credential from `fdc run` gives a client access for one launch.
-:::
-
-### Copy a session
-
-Atomically forks a subject-scoped saved session to a new name using a fenced authority transaction (`source` stays unchanged and shared checkpoint blobs survive until both are erased): `fdc session fork SESSION_ID NAME`.
+Forks share their saved state. Removing one leaves the others intact, and FDC deletes the state once the last session using it is gone.

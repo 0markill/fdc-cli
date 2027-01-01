@@ -3,9 +3,7 @@ title: CLI reference
 description: Syntax and behavior for all 27 top-level FDC commands.
 ---
 
-Find the FDC command you need to connect a client, run a host, or manage models and jobs. Each entry shows how to use the command and what to expect.
-
-For help from your installed version, run `fdc --help`, `fdc deploy --help`, or `fdc job submit --help`. In the examples, replace values such as `DEPLOYMENT_ID` with your own.
+Add `--help` to any command, such as `fdc deploy --help`, to see the flags in your installed version. In the examples, replace values such as `DEPLOYMENT_ID` with your own.
 
 | Option | When to use it |
 | --- | --- |
@@ -30,23 +28,23 @@ To choose the addresses, roles, or limits yourself, start from a host file:
 fdc create --config ./config/host.toml
 ```
 
-A host file brings its own settings, so run [fdc deploy](#fdc-deploy) to add models after it starts. With `--config`, set up a relay in the role files and leave `--relay` at `off`.
+A host file brings its own settings, so run [fdc deploy](#fdc-deploy) to add models after it starts.
+
+`--relay` sets how the generated host reaches other devices: `off` (the default), `prefer-direct`, `relay`, or `strict-relay`. With `--config`, leave it at `off` and set up the relay in the host's role files. See [what each choice does](/fdc-cli/networking-and-scale/self-hosted-relay/).
 
 For signed components, pass `--bundle-dir` for a local bundle or `--release-url` for a release download directory. Use `--offline` to stay with local sources. FDC checks the bundle against the trusted key in `~/.fdc/publisher.ed25519`.
 
 ## fdc join
 
-Use a join key to request access to an FDC network as a client, a worker, or both.
-
-:::note
-Redeems a join key over SPKI-pinned TLS, persists role credentials, and bootstraps the active context so `fdc run` works immediately.
-:::
+Use a join key to connect this device to an FDC network as a client, a worker, or both.
 
 ```sh
 fdc join --key-file ./join-key.txt --role client
 ```
 
-Use `--key-file` to read a saved key or `--stdin` to read a line from standard input. With neither flag, FDC reads `FDC_JOIN_KEY`. The `--role` choices are `client`, `worker`, and `client+worker`. The default is `client`.
+Use `--key-file` to read a saved key or `--stdin` to read a line from standard input. With neither flag, FDC reads `FDC_JOIN_KEY`. The `--role` choices are `client`, `worker`, and `client+worker`. The default is `client`, and the key must grant the role you ask for.
+
+FDC saves the connection and its credentials in your active context, which has to be empty. To keep an existing connection, name a new context with `--context`. A client is ready for [fdc run](#fdc-run) as soon as it joins. A worker also needs a [worker config](/fdc-cli/networking-and-scale/networks-and-join-keys/#invite-and-enroll-a-device), and the output ends with `(worker approval pending)` if an operator has to approve it first.
 
 ## fdc apply
 
@@ -56,11 +54,11 @@ Check a host configuration and start the roles listed in it.
 fdc apply ./config/host.toml --dry-run
 ```
 
-Use `--dry-run` to preview the roles. A host config with both roles prints `Would start control, worker`. Leave out the flag to run them.
+`--dry-run` checks the file and lists its roles without starting them. A host config with both roles prints `Would start control, worker`. Leave out the flag to run them.
 
 ## fdc init
 
-Choose a client integration and preview how FDC will launch it.
+Choose a client integration and see how FDC will launch it.
 
 ```sh
 fdc init --integration codex
@@ -106,33 +104,31 @@ If you have a context named `local`, these commands list your options, select it
 
 Create and manage time-limited keys for devices joining your network.
 
-:::note
-Creates, lists, inspects, and revokes durable join-key invites via `EnrollmentControl`.
-:::
-
 ```sh
-fdc invite create --ttl 3600 --max-uses 1 --approve-nodes --pool local --library shared
+fdc invite create --ttl 3600 --max-uses 1 --role worker --approve-nodes --pool local --library shared
 fdc invite list
 fdc invite inspect INVITE_ID
 fdc invite revoke INVITE_ID --revoke-devices
 ```
 
-`--ttl` is the lifetime in seconds and `--max-uses` caps how many times the key can be used. `--approve-nodes` requests approval for workers joining with the key. Repeat `--pool` or `--library` for each allowed worker pool or library. Add `--revoke-devices` when revocation should also remove access for devices that used the key. See [networks and join keys](/fdc-cli/networking-and-scale/networks-and-join-keys/).
+Create prints the join key once, so save it then. `--ttl` is the lifetime in seconds and `--max-uses` caps how many times the key works. `--role` sets what the key grants: `client` (the default), `worker`, or `client+worker`. Repeat `--pool` or `--library` for each allowed worker pool or library.
+
+A single-use worker key enrolls its worker right away. Add `--approve-nodes` to approve that worker yourself. Worker keys that allow more than one use always wait for approval.
+
+Revoking a key stops new devices from joining with it. Add `--revoke-devices` to cut off the devices that already did. See [networks and join keys](/fdc-cli/networking-and-scale/networks-and-join-keys/).
 
 ## fdc devices
 
-Find workers on the network and look up a device by ID.
+See which devices have joined, approve waiting workers, or revoke a device's access.
 
 ```sh
 fdc devices list
 fdc devices inspect DEVICE_ID
+fdc devices approve DEVICE_ID
+fdc devices revoke DEVICE_ID
 ```
 
-List shows the worker inventory for your current context. Copy the ID of a worker to inspect its record.
-
-:::note
-Approves pending workers (`ApproveWorker`) and revokes enrolled principals (`RevokePrincipal`) atomically.
-:::
+List shows each device's ID, roles, approval state, and whether it's connected. Approve works on a worker that is still pending. Revoke removes access for that device and leaves its join key valid, so [revoke the invite](#fdc-invite) too if the key has leaked.
 
 ## fdc host
 
@@ -143,7 +139,7 @@ fdc host preview --compare
 fdc host start --config ./config/host.toml
 ```
 
-Preview prints the number of available logical processors. `--compare` asks for a backend comparison, which needs measured worker reports. Start reads the file you provide with `--config` and runs its roles.
+Preview prints the number of available logical processors. `--compare` adds a reminder that comparing backends takes measurements from connected workers. Start reads the file you provide with `--config` and runs its roles.
 
 From another terminal, run `fdc host status` to see workers. To drain one before stopping its service, copy its ID and give it a grace period in milliseconds.
 
@@ -151,9 +147,14 @@ From another terminal, run `fdc host status` to see workers. To drain one before
 fdc host drain WORKER_ID --deadline-millis 30000
 ```
 
-:::note
-`fdc host stop` drains and stops the managed host via supervisor IPC; `fdc host limits` applies `--max-memory-bytes` / `--max-storage-bytes` against the host storage/memory ledger.
-:::
+To cap a running host's memory and disk use, or to drain and stop the whole host:
+
+```sh
+fdc host limits --max-memory-bytes 17179869184 --max-storage-bytes 107374182400
+fdc host stop
+```
+
+Limits prints what you asked for and what now applies. Stop gives active requests up to 35 seconds to finish. Both act on the host that `fdc create --model` set up in your active context. For a host started from your own file, add `--config ./config/host.toml`.
 
 ## fdc relay
 
@@ -165,9 +166,13 @@ fdc relay serve --config ./relay.toml
 
 `--config` points to the relay’s addresses, TLS files, and limits. The CLI looks for `fdc-relay` beside its own executable. If your relay is installed elsewhere, run the binary directly. See [self-hosted relay setup](/fdc-cli/networking-and-scale/self-hosted-relay/).
 
-:::note
-Queries the owner-only `0o600` local `admin_socket` (`FDC_RELAY_CONFIG` or `fdc-relay status --config PATH`), reporting `serving`, `disabled`, or `configured_unreachable`.
-:::
+To check a running relay, set `admin_socket` in its config and run status on the same machine, as the same user:
+
+```sh
+FDC_RELAY_CONFIG=./relay.toml fdc relay status
+```
+
+A working relay prints its live counters. Otherwise you see `disabled` or `configured_unreachable`.
 
 ## fdc discover
 
@@ -182,7 +187,7 @@ The first command lists files in the named root. The second narrows the results 
 
 - Repeat `--root` to search additional directories. The default is `~/.fdc/models`.
 - Use `--refresh` to revalidate catalog feeds. Use `--offline` to skip network access and use available cached data. Use `--local-only` to search local files without catalog caches.
-- Uses live `ClientDiscovery` (`GetClientCatalog` / `PreviewModel`) with `--for` workload purpose and `--context-length` overrides.
+- Use `--for` to name the work you have in mind, such as `code`, and `--context-length` to check a model at a specific context size. Both apply to results from your connected network.
 
 ## fdc catalog
 
@@ -244,6 +249,7 @@ fdc adapter inspect ADAPTER_ID
 | Task | Command |
 | --- | --- |
 | Register a file | `fdc adapter register ADAPTER_ID --base DEPLOYMENT_ID --revision adapter-r1 --digest-algorithm sha256 --digest ADAPTER_SHA256 --byte-length ADAPTER_BYTES --source models:adapters/adapter.gguf` |
+| Register every missing adapter in a manifest | `fdc adapter sync ./adapters.toml` |
 | List registered adapters | `fdc adapter list` |
 | Deactivate a set | `fdc adapter deactivate --base DEPLOYMENT_ID --adapter ADAPTER_ID --revision ACTIVATION_REVISION` |
 | Replace an adapter | `fdc adapter replace ADAPTER_ID --expected-revision RECORD_REVISION --revision adapter-r2 --digest-algorithm sha256 --digest NEW_SHA256 --byte-length NEW_BYTES --source models:adapters/adapter-r2.gguf` |
@@ -254,19 +260,17 @@ When registering or replacing a file, give the file’s revision, size, and dige
 
 When registering, repeat `--label KEY=VALUE` or `--annotation KEY=TEXT` for metadata. To identify the original base of a quantized model, supply all three of `--base-model-revision`, `--base-model-digest-algorithm`, and `--base-model-digest`. If you’re checking the vocabulary, supply `--expected-vocabulary-digest-algorithm` and `--expected-vocabulary-digest` together.
 
-:::note
-`fdc adapter sync ./adapters.toml` validates manifests and registers missing adapters. `--prune`, `fdc adapter warm ADAPTER_ID`, and `--as` on activation fail closed until control-side revisioned listing/delete, `WarmHints`, and atomic alias binding are wired.
-:::
+Three options appear in `--help` and don't work yet:
+
+- `fdc adapter warm` isn't available yet and returns `Unimplemented`; activate the adapter to load it.
+- `fdc adapter activate --as` isn't available yet; use the activation revision instead.
+- `fdc adapter sync --prune` isn't available yet; remove old adapters with `fdc adapter remove`.
 
 See [adapter lifecycle](/fdc-cli/adapters-and-routing/adapter-lifecycle/) and [offline toolkit commands](/fdc-cli/adapters-and-routing/adapter-toolkit/).
 
 ## fdc route
 
 Manage rules that tell the gateway which models can handle a request.
-
-:::note
-Manages durable, revisioned routes against the gateway's HMAC-authenticated `/v1/admin/*` API (survives reload and restart; `preview` makes zero decision-provider calls).
-:::
 
 ```sh
 fdc route create --config ./route.toml
@@ -279,7 +283,9 @@ fdc route disable ROUTE_ID
 fdc route remove ROUTE_ID
 ```
 
-`--config` points to the rules you want to add or update. For a saved rule, use its route ID. See [adapter routing](/fdc-cli/adapters-and-routing/mixture-of-loras/).
+`--config` points to the rules you want to add or update. Saved routes survive gateway reloads and restarts.
+
+Preview shows which candidates a saved route picks, without running a model. Give explain a request ID to see why that request went where it did, or a route ID to see the route's settings. See [adapter routing](/fdc-cli/adapters-and-routing/mixture-of-loras/).
 
 ## fdc gateway
 
@@ -296,11 +302,7 @@ From another terminal, use `fdc gateway status` to check readiness, `fdc gateway
 
 ## fdc provider
 
-Register or inspect services that can choose a route or run a model request for the gateway.
-
-:::note
-Registers, lists, inspects, tests, and removes decision/execution providers in the gateway's durable admin catalog without exposing raw secrets.
-:::
+Register services that choose a route or run a model request for the gateway.
 
 ```sh
 fdc provider add --config ./provider.toml --purpose decision
@@ -310,7 +312,7 @@ fdc provider test PROVIDER_ID
 fdc provider remove PROVIDER_ID
 ```
 
-`--config` points to the provider settings. Choose `--purpose decision` to let the provider help select a route, `--purpose execution` to let it run a request, or `--purpose both` for both jobs. Your routing and privacy policy still controls when a request can leave your cluster.
+`--config` points to the provider settings. Choose `--purpose decision` to let the provider help select a route, `--purpose execution` to let it run a request, or `--purpose both` for both jobs. Your routing and privacy policy decides when a request leaves your cluster.
 
 ## fdc integrations
 
@@ -375,21 +377,16 @@ fdc session list
 fdc session inspect SESSION_ID
 fdc session save SESSION_ID --request REQUEST_ID
 fdc session restore SESSION_ID
+fdc session fork SESSION_ID NEW_SESSION_ID
 ```
 
-Pick the session from the list and use `--request` to point to an existing request. Use the same context and credentials when you restore. Run `fdc session remove SESSION_ID` when you no longer need the saved state.
+Pick the session from the list and use `--request` to point to an existing request. Use the same context and credentials when you restore.
 
-:::note
-Atomically forks a subject-scoped saved session (`ClusterControl/ForkSession`) keeping shared checkpoint blobs alive until both source and child are erased.
-:::
+Fork copies a saved session under a new name, so you can take a conversation in two directions. Removing one copy leaves the other intact. Run `fdc session remove SESSION_ID` when you no longer need the saved state.
 
 ## fdc token
 
 Create, list, or revoke access tokens for your network.
-
-:::note
-Creates, lists, and revokes scoped API bearer tokens for control's authenticated `api_https` listener.
-:::
 
 ```sh
 fdc token create --ttl 3600
@@ -397,7 +394,7 @@ fdc token list
 fdc token revoke TOKEN_ID
 ```
 
-`--ttl` gives the token’s lifetime in seconds. See [credential storage and release trust](/fdc-cli/workloads-and-security/security-and-auth/).
+Clients send the token as a bearer credential to your network's HTTPS API. `--ttl` gives its lifetime in seconds. Create prints the token once, so save it then. See [credential storage and release trust](/fdc-cli/workloads-and-security/security-and-auth/).
 
 ## fdc profile
 
@@ -418,7 +415,7 @@ Check for a signed release or install an update to the CLI and selected componen
 fdc update --check
 ```
 
-FDC verifies the signed manifest and reports the current and available versions. To preview the files it would install, use `--dry-run`. Run `fdc update` to install.
+FDC verifies the signed manifest and reports the current and available versions. Use `--dry-run` to list the files it would install. Run `fdc update` to install.
 
 | Flag | When to use it |
 | --- | --- |

@@ -3,15 +3,15 @@ title: Networks and join keys
 description: Start an FDC cluster, check connected workers, and learn how join keys work.
 ---
 
-Start an FDC cluster on one machine or connect workers across your network. A join key lets you invite a device and choose what it can do.
+Start an FDC cluster on one machine, then use join keys to add devices. Each key sets what a device is allowed to do and how long the offer lasts.
 
 ## Create a cell
 
-Each FDC cluster pairs a control service that manages coordination with workers that run models. You can run both on the same machine.
+Each FDC cluster pairs a control service that manages coordination with workers that run models. Both run on one machine if you want them to.
 
 In [your host configuration](/fdc-cli/reference/configuration/), add a `[control]` section, a `[worker]` section, or both. Point control at its etcd database and tell each worker how to reach control. On a LAN, set where each service listens and which address it announces. Give each service the TLS credentials it needs to connect.
 
-Preview which services FDC would start. If your file includes both roles, the preview prints `Would start control, worker`.
+Check the file before you start anything. If it includes both roles, this prints `Would start control, worker`.
 
 ```sh
 fdc apply ./config/host.toml --dry-run
@@ -26,38 +26,76 @@ fdc status
 
 ## Invite and enroll a device
 
-An invite can expire, limit how many times it can be used, and share access to specific pools or libraries. Clients send requests and workers run models. A device can join as either or both, and each role gets its own credentials. Keep the join key private.
+Clients send requests and workers run models. A device joins as either or both, and each role gets its own credentials.
 
-:::note[Availability]
-Enrolling with a join key (`fdc join`), creating/listing/inspecting/revoking invites (`fdc invite`), and approving/revoking devices (`fdc devices approve|revoke`) are implemented in `0markill/fdc` (`9b27d5a7`).
-:::
-
-These are the CLI forms for creating, checking, and revoking an invite. Set the lifetime in seconds with `--ttl` and the number of uses with `--max-uses`. Repeat `--pool` or `--library` to include more than one.
+Create a key on a machine with operator access. Set what it grants with `--role`, its lifetime in seconds with `--ttl`, and the number of uses with `--max-uses`. Repeat `--pool` or `--library` to include more than one.
 
 ```sh
-fdc invite create --ttl 3600 --max-uses 1 --approve-nodes --pool local --library shared
+fdc invite create --ttl 3600 --max-uses 1 --role client+worker --pool local --library shared
 fdc invite list
-fdc invite inspect TICKET_ID
-fdc invite revoke TICKET_ID --revoke-devices
+fdc invite inspect INVITE_ID
+fdc invite revoke INVITE_ID --revoke-devices
 ```
 
-For a join request, `--role` accepts `client`, `worker`, or `client+worker` and defaults to `client`. You can read a key from a file, one line of stdin, or `FDC_JOIN_KEY` if you omit both input flags.
+FDC shows the key once. Anyone who has it can join until it expires or runs out of uses, so share it privately.
+
+On the new device, join with a role the key grants. `--role` defaults to `client`. FDC reads the key from a file, one line of stdin, or `FDC_JOIN_KEY` if you omit both input flags.
 
 ```sh
 fdc join --key-file ./join-key.txt --role client
 fdc join --stdin --role client+worker < ./join-key.txt
 ```
 
+Joining fills an empty context. If yours already holds a connection, name a new one, as in `fdc --context office join`. FDC saves these files in `~/.fdc/contexts/<name>/`:
+
+| Files | Saved for | What they do |
+| --- | --- | --- |
+| `client.toml`, `ca-cert.pem` | Every device | The control address, and the certificate that proves you reached the right network |
+| `client-cert.pem`, `client-key.pem`, `server-name`, `api-origin` | Clients | The client's identity and the API address. `fdc run` works from here. |
+| `worker-cert.pem`, `worker-key.pem` | Workers | The worker's identity when it connects to control |
+
+### Start a worker after it joins
+
+Joining saves the worker's credentials. To run it, start from the `worker.toml` template in the engine package and set these fields:
+
+```toml
+schema_version = 2
+worker_id = "WORKER_UUID"
+
+[identity]
+peer_key_ref = "file:worker-peer.key"
+
+[control]
+mode = "static"
+endpoints = ["https://control.example.org:7443"]
+
+[security]
+mode = "mtls"
+certificate_ref = "file:/home/you/.fdc/contexts/default/worker-cert.pem"
+private_key_ref = "file:/home/you/.fdc/contexts/default/worker-key.pem"
+trust_bundle_ref = "file:/home/you/.fdc/contexts/default/ca-cert.pem"
+```
+
+Use the `endpoint` from `client.toml` as the control address. Give every worker its own `worker_id`, a UUIDv7, and its own peer key, a file of 32 random bytes:
+
+```sh
+(umask 077; head -c 32 /dev/urandom > worker-peer.key)
+```
+
+Point the `[worker]` section of your host config at this file, then run `fdc host start --config ./config/host.toml`.
+
+If `fdc join` printed `(worker approval pending)`, [approve the worker](#inspect-and-manage-devices) so it can take work. A single-use worker key skips that step unless you created it with `--approve-nodes`.
+
 ## Inspect and manage devices
 
-List the workers visible to your connection, then use a worker ID from the list to inspect it.
+List the devices that have joined, then use an ID from the list to inspect one.
 
 ```sh
 fdc devices list
 fdc devices inspect DEVICE_ID
 ```
 
-Approve a pending worker or revoke an enrolled device directly from control:
+Approve a pending worker, or revoke a device to cut off its access:
 
 ```sh
 fdc devices approve DEVICE_ID

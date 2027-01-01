@@ -3,7 +3,7 @@ title: Automatic adapter loading and aLoRA
 description: See how FDC loads and caches adapters and how aLoRA can reuse the start of a prompt.
 ---
 
-FDC can keep frequently used adapters in memory, cache verified copies on disk, and unload idle adapters to free memory. With activated LoRA, or aLoRA, it can also reuse the start of a prompt when you switch between compatible adapters.
+FDC loads an adapter when you activate it, keeps a verified copy on disk, and unloads idle adapters when policy lets it free the memory. With activated LoRA, or aLoRA, you can also keep the shared start of a prompt warm as you switch between compatible adapters.
 
 ## How workers load and unload adapters
 
@@ -14,36 +14,35 @@ FDC can keep frequently used adapters in memory, cache verified copies on disk, 
 | `Elastic` | The worker can unload the adapter once it's idle and policy allows it to free the memory. |
 | `Pinned` | The adapter stays in memory as long as its assignment calls for it. |
 
-By default, workers cache files when they're needed. You can also arrange for selected worker pools to cache them ahead of time. Workers can share authorized copies to avoid downloading the same file repeatedly. If a store limits downloads, a worker may have to wait for its copy.
+By default, a worker caches a file the first time it needs it. You can also have selected worker pools cache files ahead of time. Workers share authorized copies, so the same file isn't downloaded over and over. If a store limits downloads, a worker waits its turn.
 
-A disk copy and a loaded adapter have separate lifetimes. A worker can still serve an adapter in memory after its disk copy is gone. Before unloading an adapter, FDC stops sending it new work, waits for active requests to finish, and then frees the memory. Requests can run once a worker group has the exact set of adapters they need ready.
+A disk copy and a loaded adapter have separate lifetimes. A worker keeps serving an adapter from memory after its disk copy is gone. Before unloading an adapter, FDC stops sending it new work, waits for active requests to finish, and then frees the memory. A request runs once a worker group has loaded the exact set of adapters it asks for.
 
-Inspect the adapter to see its record and any available worker state.
+Inspect the adapter to see its record and the state each worker reports.
 
 ```sh
 fdc adapter inspect ADAPTER_ID
 ```
 
-:::note
-`fdc adapter warm` validates the adapter and calls `ClusterControl/WarmAdapter`, which currently returns `Unimplemented` until `AdapterResidencyController` / `WarmHints` is wired into the deployment owner loop.
-
-```sh
-fdc adapter warm ADAPTER_ID --to-disk
-```
-:::
+`fdc adapter warm` isn't available yet and returns `Unimplemented`; [activate the adapter](/fdc-cli/adapters-and-routing/mixture-of-loras/#activate-an-adapter-set) to load it.
 
 ## Reuse the start of a prompt with aLoRA
 
-An aLoRA adapter kicks in only after a trigger in the prompt. Until that point, the base model has done the same work for requests that share the same opening text and compatible model state. For example, if two requests start with the same instructions and document, FDC can reuse that work when they switch to different compatible aLoRA adapters.
+An aLoRA adapter takes effect only after a trigger in the prompt. Everything before the trigger is plain base-model work, so it's the same for every compatible adapter. When two requests start with the same instructions and document and then use different aLoRA adapters, FDC can read that shared part once.
 
-This reuse can use saved prompt state already in memory or restore it when available. On supported setups, that state can also pass from the machines reading prompts to the ones streaming replies.
+The gain depends on how much text comes before the trigger and how many requests share it. Put the stable text first and the trigger as late as you can.
 
-:::tip
-To try this preview, add the following name to `performance_enhancements` at the top level of each participating worker and control config, before any tables. If you already have a list, add it to that list.
-:::
+aLoRA reuse builds on `exact_prefix_reuse`, and both need a block size. Set all three in each participating worker config, with `performance_enhancements` at the top, before any table:
 
 ```toml
-performance_enhancements = ["alora_effective_prefix_reuse"]
+performance_enhancements = ["exact_prefix_reuse", "alora_effective_prefix_reuse"]
+
+[process]
+runtime_prefix_block_tokens = 64
 ```
 
-The `exact_prefix_reuse` setting covers ordinary exact prompt reuse. The aLoRA setting adds reuse across compatible adapter requests before their triggers. To see what it changes for you, compare the same model and workload with the aLoRA setting enabled and disabled.
+Your list replaces the worker's default, so leaving out `exact_prefix_reuse` turns it off. If you already have a list or a `[process]` table, add these entries to it. FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`, and the value has to fit within `runtime_context_tokens`.
+
+Add `alora_effective_prefix_reuse` to the list in each participating control config too, then restart the roles.
+
+With a block size set, `exact_prefix_reuse` covers ordinary repeat prompts. To see what the aLoRA setting adds, replay the same requests with and without `alora_effective_prefix_reuse` in the list and [compare the time to first token](/fdc-cli/models/execution-and-tuning/#measure-the-change).

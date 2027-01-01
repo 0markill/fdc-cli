@@ -3,15 +3,20 @@ title: Execution and tuning
 description: What each FDC execution feature does when you turn it on, and the tradeoff that decides whether it pays off.
 ---
 
-FDC runs well with no tuning. Pooling, SSD streaming, and exact prefix reuse are already on. This page covers what they do for you, then the features you opt in to when your traffic calls for them.
+FDC runs well with no tuning. Pooling and SSD streaming are already on, and exact prefix reuse starts once you give it a block size. This page covers what they do for you, then the features you opt in to when your traffic calls for them.
 
 ## Turn features on
 
-Name opt-in features in `performance_enhancements`, at the top of your worker and control configs and before any table. Restart the roles to apply the change.
+Name opt-in features in `performance_enhancements`, at the top of your worker and control configs and before any table. Your list replaces the worker's default, `exact_prefix_reuse`, so keep that name in it. This worker config reuses repeated prompts and adds aLoRA prefix reuse:
 
 ```toml
-performance_enhancements = ["alora_effective_prefix_reuse"]
+performance_enhancements = ["exact_prefix_reuse", "alora_effective_prefix_reuse"]
+
+[process]
+runtime_prefix_block_tokens = 64
 ```
+
+Both names need `runtime_prefix_block_tokens`. Add it to your existing `[process]` table, then restart the roles to apply the change. See [performance settings](/fdc-cli/reference/configuration/#performance) for its limits.
 
 The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs/performance-configuration.md) list every name, where it goes, and the settings it reads.
 
@@ -33,23 +38,24 @@ Every boundary between machines adds one network hop per pass. Keep the workers 
 
 **SSD streaming** is on by default. Workers keep as many layers in memory as they can and read the rest from NVMe for every pass. The model runs instead of failing to load, and disk read speed sets the pace of the streamed layers. Each layer you move into memory makes every token faster.
 
-`fdc discover` tells you what to expect before you deploy:
+Once a model is deployed, `fdc discover` shows its memory tier:
 
-| Result | What happens |
+| Tier | What it means |
 | --- | --- |
-| `Resident` | The whole model fits in memory and runs at full speed. |
-| `SsdStreamed` | The model runs, and some layers stream from disk. |
-| `CannotFit` | The connected workers are too small. Add a worker or choose a smaller quantization. |
+| `RESIDENT` | The model file fits in one worker's free memory. |
+| `unknown` | It doesn't fit in one worker, or no worker has reported its memory yet. The model still runs if it's split across workers or streamed from disk. |
+
+To see whether the model is taking requests, [check its `readiness`](/fdc-cli/models/discovery-and-catalogs/#find-a-model).
 
 **MoE offload** is opt-in. Mixture-of-experts models use a few experts per token, so FDC keeps the busy ones in GPU memory and fetches the others as tokens need them. Speed follows the cache hit rate: steady topics reuse the same experts, and mixed traffic fetches more.
 
 ## Skip repeated prompt work
 
-**Exact prefix reuse** is on by default. When a request starts with the same tokens as an earlier one, FDC loads the saved KV blocks and reads only what's new. Coding agents gain the most, because they send the same system prompt and repo context on every turn. Put the stable text first, since reuse stops at the first token that differs.
+**Exact prefix reuse** is in the worker's default feature list, and it starts once you set `runtime_prefix_block_tokens` in the worker's `[process]` table. When a request starts with the same tokens as an earlier one, FDC loads the saved KV blocks and reads only what's new, in whole blocks of that size. Coding agents gain the most, because they send the same system prompt and repo context on every turn. Put the stable text first, since reuse stops at the first token that differs.
 
 **Cache-affine routing** is opt-in. Requests that carry the same `prompt_cache_key` go to the worker group that already holds their prefix. When several arrive together, prefix coalescing computes the shared part once. The tradeoff is balance: a popular key concentrates load on one group.
 
-**aLoRA prefix reuse** is opt-in. Switching between compatible adapters keeps the shared prompt warm up to each adapter's trigger. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
+**aLoRA prefix reuse** is opt-in and builds on exact prefix reuse, so it needs [both names and the block size](#turn-features-on). Switching between compatible adapters keeps the shared prompt warm up to each adapter's trigger. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
 
 ## Draft ahead and verify
 

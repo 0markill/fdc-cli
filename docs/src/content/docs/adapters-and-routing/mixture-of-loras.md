@@ -3,13 +3,13 @@ title: Mixture-of-LoRAs
 description: Load a set of adapters together and control where the gateway can send requests.
 ---
 
-Tell your cluster which adapters to load together for a base model. If you use a gateway, you can also define where requests go and when they can use an external provider.
+Load several adapters together on one base model. With a gateway, routes decide where each request goes and whether it may use an external provider.
 
 ## Activate an adapter set
 
-First [register the adapters](/fdc-cli/adapters-and-routing/adapter-lifecycle/) for the same base deployment. Repeat `--adapter` for every adapter you want in the set. FDC saves that choice. A worker group can serve it once the group has loaded the exact set.
+First [register the adapters](/fdc-cli/adapters-and-routing/adapter-lifecycle/) for the same base deployment. Repeat `--adapter` for every adapter you want in the set. A worker group starts serving the set once it has loaded every adapter in it.
 
-The activation command reports the activation record. Save its revision for when you want to deactivate the set. You can also inspect an individual adapter to see its details.
+Activation prints a revision. Save it, because you need it to deactivate the set.
 
 ```sh
 fdc adapter activate --base DEPLOYMENT_ID --adapter ADAPTER_A --adapter ADAPTER_B
@@ -23,19 +23,15 @@ fdc adapter deactivate --base DEPLOYMENT_ID --adapter ADAPTER_A --adapter ADAPTE
   --revision ACTIVATION_REVISION
 ```
 
-:::note
-Naming an activation atomically with `--as ALIAS` fails closed with `Unimplemented` until transactional alias binding is wired in control. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/) for how workers prepare and cache adapters.
-:::
+`fdc adapter activate --as` isn't available yet; use the activation revision instead.
+
+See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/) for how workers prepare and cache adapters.
 
 ## Route and provider command forms
 
-A route helps the gateway choose where to send a request. It can use local rules to choose among available candidates. A provider can help choose a route, execute a model request, or do both.
+A route picks a destination for each request from a list of candidates, using your local rules. A provider is an outside service that chooses the route, runs the model request, or does both.
 
-:::note
-Manage durable, revisioned routes and providers directly from the CLI (`fdc route` / `fdc provider`) through the gateway's HMAC-authenticated `/v1/admin/*` API, or configure initial routes in your [gateway config](/fdc-cli/reference/configuration/#gateway).
-:::
-
-These are the CLI forms for managing routes.
+Set your first routes in the [gateway config](/fdc-cli/reference/configuration/#gateway). After that, manage them from the CLI while the gateway runs. Your changes survive reloads and restarts.
 
 ```sh
 fdc route create --config ./route.toml
@@ -48,7 +44,7 @@ fdc route disable ROUTE_ID
 fdc route remove ROUTE_ID
 ```
 
-The provider command uses `--purpose` to distinguish route decisions (`decision`), model calls (`execution`), or both (`both`).
+When you add a provider, `--purpose` sets its job: `decision` to choose routes, `execution` to run model requests, or `both`.
 
 ```sh
 fdc provider add --config ./provider.toml --purpose decision
@@ -60,7 +56,7 @@ fdc provider remove PROVIDER_ID
 
 ## External API fallback
 
-Your policy can authorize using an external service to choose a route or to run a model request. Those are separate permissions. Before sending work outside your cluster, FDC checks the request's privacy settings, what the caller can do, and which destinations are available. Private workloads stay within FDC. The gateway can pass ready alternatives in order to control, which makes the final decision about where the request can run.
+Private workloads stay within FDC. For everything else, your policy grants two separate permissions: one lets an external service choose a route, and the other lets it run the model request. Before any work leaves your cluster, FDC checks the request's privacy settings, the caller's permissions, and which destinations are available. The gateway ranks the options that are ready, and control makes the final choice.
 
 To apply your gateway config, validate it and start the gateway. Validation prints `valid` when it succeeds.
 

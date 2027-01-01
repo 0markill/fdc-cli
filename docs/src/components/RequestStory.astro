@@ -23,7 +23,7 @@ const beats = [
     name: 'Split',
     title: 'A long prompt no longer freezes everyone else.',
     text: 'FDC reuses the KV blocks it already computed for this prefix and reads only the new part. With the prefill and decode split on, a separate worker reads the prompt and hands its KV over, so replies in flight keep their pace. The handoff costs bandwidth, so put both workers on a fast link.',
-    mode: 'Prefix reuse is on by default. The split is opt-in.',
+    mode: 'Prefix reuse starts once you set a block size. The split is opt-in.',
     href: '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies',
     link: 'Split prompt reading from replies',
   },

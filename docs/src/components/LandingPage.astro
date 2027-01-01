@@ -34,7 +34,7 @@ const features = [
     items: [
       ['Mixed-hardware pooling', '/fdc-cli/networking-and-scale/hosts-and-hardware/', 'NVIDIA CUDA, Apple Metal and CPU workers serve one model together. Each extra machine in the chain adds a network hop, so keep a group on one LAN.'],
       ['SSD streaming', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'A model bigger than memory runs anyway. Token speed follows disk read speed for the layers that stream.'],
-      ['Exact prefix reuse', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Requests that share a system prompt or repo context skip recomputing it.'],
+      ['Exact prefix reuse', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Set a block size, and requests that share a system prompt or repo context skip recomputing it.'],
       ['Checkpoints and drain', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Replies move to a healthy worker when a node drains or disappears. Epoch fencing keeps the old node out.'],
       ['Sleep and wake', '/fdc-cli/deployment/spot-and-elastic-scaling/#scale-as-traffic-changes', 'Idle deployments give their memory back and load again on demand.'],
     ],

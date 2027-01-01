@@ -3,11 +3,11 @@ title: Adapter lifecycle
 description: Register a LoRA adapter, check its status, and replace or remove it.
 ---
 
-A LoRA adapter changes how a base model behaves using a small file of learned weights. Register it with FDC so you can load it for a deployed model, then update or remove it as your needs change.
+A LoRA adapter changes how a base model behaves using a small file of learned weights.
 
 ## Register and inspect an adapter
 
-Use a compatible base deployment and put the adapter file somewhere its workers can read it. Registration tells FDC which exact file to use. It records the revision, hash algorithm, hash, and file size. Replace the example IDs, hash, and byte length with your own values.
+Put the adapter file somewhere the base deployment's workers can read it. Registration pins the exact file by its revision, hash algorithm, hash, and size. Replace the example IDs, hash, and byte length with your own values.
 
 ```sh
 fdc adapter register ADAPTER_ID --base DEPLOYMENT_ID \
@@ -26,7 +26,7 @@ If you trained the adapter on the original model before converting that model to
 
 ## Replace or remove
 
-To update an adapter in place, inspect it and copy its record revision. Pass that value as `--expected-revision` so the replacement checks that the record hasn't changed since you looked. Workers that have the adapter loaded can keep serving the current version while preparing its replacement.
+To update an adapter in place, inspect it and copy its record revision. Pass that value as `--expected-revision` so the replacement checks that the record hasn't changed since you looked. Workers that have the adapter loaded keep serving the current version while they prepare its replacement.
 
 ```sh
 fdc adapter replace ADAPTER_ID --expected-revision RECORD_REVISION \
@@ -43,10 +43,14 @@ fdc adapter remove ADAPTER_ID
 
 ## Bulk sync
 
-Bulk sync is meant to reconcile multiple adapter records from a local file. The CLI form is `fdc adapter sync <path> [--prune]`. Pruning would also remove entries left out of the file.
+List your adapters in a TOML or JSON manifest and register them together:
 
-:::note
-`fdc adapter sync ./adapters.toml` validates TOML/JSON adapter manifests and registers missing adapters. `--prune` fails closed until `ListAdapters` and `DeleteAdapter` carry an inventory-wide CAS revision.
-:::
+```sh
+fdc adapter sync ./adapters.toml
+```
+
+FDC checks the whole manifest first, then registers the adapters that are missing. If one is already registered with a different revision, hash, or size, sync stops before registering anything. Use `fdc adapter replace` for that one.
+
+`fdc adapter sync --prune` isn't available yet; remove old adapters with `fdc adapter remove`.
 
 Next, [tell your cluster which adapters to load](/fdc-cli/adapters-and-routing/mixture-of-loras/).

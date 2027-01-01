@@ -30,11 +30,35 @@ Build one image and use it in every example below. It needs:
 
 - FDC with the host components.
 - `/etc/fdc/host.toml` with a `[worker]` section and no `[control]` section, so the node starts only a worker.
-- The `worker.toml` it points to, with `[control].endpoints` set to your control machine and `[security]` set to the credentials that `fdc join` saves.
-- A boot step that writes a unique `worker_id` into `worker.toml` before the host starts. Nodes built from one image would otherwise share an ID.
-- An `[ephemeral]` section in `worker.toml`. The worker then watches for its reclaim notice and drains by itself. It's opt-in, and the [engine docs](https://github.com/0markill/fdc/tree/main/docs) list its settings.
+- The `worker.toml` it points to. Set `[control]` to `mode = "static"` with your control machine in `endpoints`. Set `[security]` to the `worker-cert.pem`, `worker-key.pem`, and `ca-cert.pem` that `fdc join` saves in `~/.fdc/contexts/default/`. [See the fields](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins).
+- A boot step that writes a unique `worker_id` into `worker.toml` and creates a new key file for `[identity].peer_key_ref` before the host starts. Nodes built from one image would otherwise share an identity.
+- An `[ephemeral]` section in `worker.toml`, so the worker watches for its reclaim notice and drains by itself. It's opt-in:
 
-The [configuration reference](/fdc-cli/reference/configuration/) covers the rest of both files.
+```toml
+[ephemeral]
+orphan_grace_millis = 300000
+termination_action = "systemctl poweroff"
+
+[ephemeral.notice_source]
+kind = "file"
+path = "/run/fdc-reclaim-notice"
+```
+
+All three settings are required, and a misspelled key stops the worker from starting.
+
+- `notice_source` is where the reclaim notice appears. When it does, the worker drains and exits.
+- `orphan_grace_millis` covers a worker that has lost its cluster. After this long with no control connection and no work, it runs `termination_action`, so a stranded node stops costing you money.
+- `termination_action` is one program and its arguments, split on spaces. It runs without a shell, so put pipes, quotes, or `&&` in a script and name the script here.
+
+| `kind` | Settings | Counts as a notice |
+| --- | --- | --- |
+| `file` | `path`. A relative path starts from the folder that holds `worker.toml`. | The file exists and isn't empty. |
+| `http_probe` | `url` and `timeout_millis` | The URL returns status 200. |
+| `sigusr1` | None. Linux and macOS only. | The worker process receives `SIGUSR1`. |
+
+The HTTP probe sends no custom headers, which EC2's IMDSv2 and GCP's metadata server both require. On those clouds, have a small watcher write the notice file.
+
+The [configuration reference](/fdc-cli/reference/configuration/) covers the rest of both files. The cloud examples below haven't been run on live accounts yet, so reclaim a test node before you depend on them.
 
 ## Create a join key
 
@@ -46,7 +70,7 @@ Pick the kind of key that matches how your nodes start.
 fdc invite create --ttl 3600 --max-uses 1 --role worker --pool spot-gpu
 ```
 
-**One key for the whole group.** A reusable key lasts until its TTL runs out, and you approve each worker that uses it.
+**One key for the whole group.** A reusable key lasts until its TTL runs out, and you approve each worker that uses it. Until you do, the node's `fdc join` output ends with `(worker approval pending)`.
 
 ```sh
 fdc invite create --ttl 86400 --role worker --pool spot-gpu
@@ -97,7 +121,7 @@ reclaimed() {
 }
 
 until reclaimed >/dev/null 2>&1; do sleep 5; done
-fdc host stop
+fdc host stop --config /etc/fdc/host.toml
 ```
 
 ## GCP Spot VMs
@@ -128,7 +152,7 @@ systemd-run --unit=fdc-worker --setenv=HOME=/root \
 #!/usr/bin/env bash
 export HOME=/root
 export PATH="$HOME/.local/bin:$PATH"
-fdc host stop
+fdc host stop --config /etc/fdc/host.toml
 ```
 
 ## Kubernetes spot pools
@@ -159,7 +183,10 @@ spec:
           image: registry.example.org/fdc-worker:latest
           command: ["sh", "-c"]
           args:
-            - fdc join --role worker && exec fdc host start --config /etc/fdc/host.toml
+            - |
+              mkdir -p /var/lib/fdc && cp /etc/fdc/*.toml /var/lib/fdc/ &&
+              fdc join --role worker &&
+              exec fdc host start --config /var/lib/fdc/host.toml
           env:
             - name: FDC_JOIN_KEY
               valueFrom:
@@ -169,7 +196,7 @@ spec:
           lifecycle:
             preStop:
               exec:
-                command: ["fdc", "host", "stop"]
+                command: ["fdc", "host", "stop", "--config", "/var/lib/fdc/host.toml"]
           volumeMounts:
             - name: config
               mountPath: /etc/fdc
@@ -184,7 +211,7 @@ spec:
             name: fdc-worker-config
 ```
 
-The Pods share one ConfigMap, so have your image copy the config to a writable folder, set that Pod's `worker_id`, and start from the copy. Each new Pod also joins as a new device. With a reusable key, approve it with `fdc devices approve`.
+The ConfigMap is shared and read-only, and the host writes its management socket beside `host.toml`. That's why each Pod starts and stops from its own copy in `/var/lib/fdc`. Run your boot step right after the copy to set that Pod's `worker_id` and peer key. Relative paths in `worker.toml` start from the copy's folder. Each new Pod also joins as a new device. With a reusable key, approve it with `fdc devices approve`.
 
 Replace the image with your own. Add a toleration if your spot pool has a taint, and a GPU limit if its nodes have GPUs.
 
@@ -196,11 +223,13 @@ To connect clusters or serve clients from outside, add the [relay and gateway ma
 
 Run a [self-hosted relay](/fdc-cli/networking-and-scale/self-hosted-relay/) on a small public VPS. Home machines and cloud workers both dial out to it, so you open no ports at home. Traffic stays encrypted end to end, and the relay only ever sees ciphertext.
 
-Check it from the relay machine:
+To check it, set `admin_socket` to a local socket path in `relay.toml` and restart the relay. Then run this on the relay machine, as the user that runs the relay:
 
 ```sh
-fdc relay status
+FDC_RELAY_CONFIG=/path/to/relay.toml fdc relay status
 ```
+
+Without `admin_socket`, the relay still works, but status reports `configured_unreachable`.
 
 A relayed hop takes two trips across the internet. Keep the layers of one model on one side, and give the other side its own replica group or prefill work.
 
@@ -218,10 +247,11 @@ fdc host drain WORKER_ID --deadline-millis 30000
 
 **Spiky batch work? Queue it.** [Deadline jobs](/fdc-cli/workloads-and-security/deadline-jobs/) run when capacity frees up. Add `--allow-external-fallback` to let your policy send a job to an external API when the cluster can't finish it in time.
 
-**Sharing a machine? Cap it.** This example keeps FDC to 16 GiB of memory and 100 GiB of disk:
+**Sharing a machine? Cap it.** This example keeps FDC to 16 GiB of memory and 100 GiB of disk. On a machine that joined the network, `--config` names the host file it started from:
 
 ```sh
-fdc host limits --max-memory-bytes 17179869184 --max-storage-bytes 107374182400
+fdc host limits --config /etc/fdc/host.toml \
+  --max-memory-bytes 17179869184 --max-storage-bytes 107374182400
 ```
 
 ## Put cheap nodes to work
