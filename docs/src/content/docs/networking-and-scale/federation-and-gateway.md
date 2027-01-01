@@ -180,7 +180,7 @@ The gateway rejects fields it doesn't know, so send only the ones you need. To k
 | Answer from `/v1/route` | What it means |
 | --- | --- |
 | `400` | The body isn't valid, or it has a field the gateway doesn't know. |
-| `401` | The token is missing, expired, or for something else. Get a new one. |
+| `401` | The token is missing, expired, or for something else. Get a new one. If a new token fails too, check the route's [hosted decision model](#host-the-decision-model-on-your-own-cluster). |
 | `403` | You can't use this route, or the route refused to choose. See [`on_decision_error`](#use-a-decision-model-to-pick-specialists). |
 | `404` | There's no route with that name. |
 | `503` | The gateway is busy, or no cluster in the directory is healthy and up to date for this route. Try again after `Retry-After`. |
@@ -215,9 +215,12 @@ When a cluster can't take a routed request, the `x-fdc-replay-disposition` heade
 
 ## Use a decision model to pick specialists
 
-When no rule matches, a route can ask a model to rank the candidates. A small one on your own cluster is enough. It gets the route name, the candidate names, and the request's hints. It never gets the prompt, so give your specialists names that say what they do.
+When no rule matches, a route can ask a model to rank the candidates. It never gets the prompt. There are two ways to connect one:
 
-Add the model to `gateway.toml`, then name it on the route:
+- **A chat model over HTTP.** It gets the route name, the candidate names, and the request's hints, so give your specialists names that say what they do.
+- **[A decision model hosted on your cluster](#host-the-decision-model-on-your-own-cluster).** It gets only the hints you allow, and can say it doesn't know.
+
+For a chat model, add it to `gateway.toml`, then name it on the route:
 
 ```toml
 [[providers]]
@@ -226,7 +229,7 @@ kind = "openai_compatible"               # Also "anthropic_compatible" or "local
 endpoint = "https://control.example.org:8443/v1/chat/completions"   # The full request URL.
 model = "small-router"
 purpose = "decision"                     # "decision", "execution", or "both".
-locality = "local"                       # "remote" providers are skipped for private requests.
+locality = "local"                       # Or "remote".
 credential_ref = "file:/etc/fdc/gateway/chooser-api.key"   # Or "env:VAR", or "" for none.
 timeout_ms = 2000
 enabled = true
@@ -240,6 +243,8 @@ on_decision_error = "local_rule_fallback"
 
 The gateway checks an `https` endpoint against the operating system's trusted certificates. If your cluster uses a private certificate authority, install it on the gateway's machine first.
 
+A private request skips this provider unless its endpoint is a loopback IP address, `127.0.0.1` or `[::1]`. `locality = "local"` and `localhost` aren't enough. To have a model choose for private requests, use a hosted decision model.
+
 Add a provider that needs a credential, or a `local` one that isn't on a loopback address, to `gateway.toml` and restart. `fdc provider add` refuses a credential or address the file doesn't already list, so that someone who can change routes can't send your keys elsewhere.
 
 `on_decision_error` covers every request that no rule or decision model settles, including on routes that have no decision model:
@@ -249,6 +254,80 @@ Add a provider that needs a credential, or a `local` one that isn't on a loopbac
 | `fail_closed` (default) | Refuses the request with `403`. |
 | `local_rule_fallback` | Picks by `ready`, then by `priority`. |
 | `base_model_fallback` | Uses the route's base model. |
+
+### Host the decision model on your own cluster
+
+The gateway can use a [decision model you've deployed](/fdc-cli/models/deploying-models/#serve-a-decision-model) on any cluster in `directory.json`. There's no API key to store, because each decision uses the caller's own permissions.
+
+1. Deploy the decision model on the cluster that will host it. That cluster's control needs the [`[gateway]` table](#1-create-keys-and-turn-on-gateway-support).
+
+2. In `directory.json`, add `control_url` to that cluster's entry and list the model in both `models` and `ready_models`. Raise `revision`, then run `fdc gateway reload`.
+
+   ```json
+   {
+     "cell_id": "018f0000-0000-7000-8000-000000000010",
+     "authority_revision": 1,
+     "healthy": true,
+     "observed_unix": 1798761600,
+     "ttl_seconds": 300,
+     "control_url": "https://control-a.example.org:8443",
+     "models": ["my-model", "code-reviewer", "small-decider"],
+     "ready_models": ["my-model", "code-reviewer", "small-decider"],
+     "routes": ["assistant-auto"]
+   }
+   ```
+
+   `control_url` is the address of control's `api_https` listener: `https`, a host, and a port, with no path. The gateway only trusts CAs in its `ca_pem` file, so add the CA that signed this control's certificate.
+
+3. In `gateway.toml`, add the provider, name it on the route, and restart the gateway:
+
+   ```toml
+   [[providers]]
+   provider_id = "chooser"
+   kind = "local_deployment"
+   endpoint = "fdc://018f0000-0000-7000-8000-000000000010"   # The cell_id from step 2.
+   model = "small-decider"
+   purpose = "decision"
+   locality = "local"
+   credential_ref = ""
+   timeout_ms = 2000
+   enabled = true
+   abstain_below = 0.6                      # Optional. Needs an LFM3 decision model.
+   routing_hint_keys = ["task"]             # Optional. Without it, no hints are sent.
+
+   [[routes]]
+   route_id = "assistant-auto"
+   decision_provider_id = "chooser"
+   on_decision_error = "local_rule_fallback"
+   # The rest of the route goes here.
+   ```
+
+Callers need permission to use the decision model as well as the specialists. If you limit a token with `fdc gateway delegate --model`, include the decision model. If the model isn't on the caller's home cluster, the two clusters also need to be [linked](/fdc-cli/reference/configuration/#enable-gateway-delegations-and-federation-on-control).
+
+#### What the model sees
+
+The gateway sends one `choice` question to `/v1/systemone`. It holds the hints named in `routing_hint_keys`, and the candidates as `c0`, `c1`, and so on, in the order they appear in the route. Candidates the caller can't use are left out before numbering. The model never gets the prompt, the route name, or the names of your specialists and adapters.
+
+So the model has to know what each number stands for. Use one tuned on this route's candidates, and keep their order the same. The gateway turns the answer back into your candidates and leaves their adapters and weights as you set them. If only one candidate is left, the gateway picks it without asking.
+
+#### When there's no answer
+
+With `abstain_below`, the gateway adds an "I don't know" option. The model picks it when its best candidate has less than that share of the probability. Other decision models refuse the setting, so the route would fall back every time.
+
+| What happened | What the gateway does |
+| --- | --- |
+| The model abstained, timed out, wasn't ready, or refused the connection. Or control answered with an error such as `400` or `503`, or with something the gateway can't use. | Tries `local_decision_provider_id` if the route has one, then follows `on_decision_error`. |
+| The caller's access was refused, revoked, or expired. Or `control_url` is missing, can't be looked up, redirects, or fails its certificate check. Or the cluster's directory entry is out of date. | Stops and answers `401`. It doesn't fall back. |
+
+`local_decision_provider_id` has to name a provider with an `fdc://` or loopback IP address.
+
+`fdc route preview` has no caller to act for, so it can't ask a hosted model. It works when a rule matches or only one candidate is left. `fdc provider test` can't check an `fdc://` provider. Send a real request and run `fdc route explain` with its `request_id` instead.
+
+#### How access is checked
+
+For each decision, the gateway turns the caller's token into a narrower one with the `DecisionScoring` scope. It's good for one decision model on one cluster, for one route, and only until the shortest of `timeout_ms`, `delegation_ttl_seconds`, and the caller's own expiry. It can't run a normal request or reach an outside provider.
+
+The home cluster checks the caller's access before the model runs and again before the answer is released. The decision has its own ID, so the caller's request can still run once afterwards. See [tokens for hosted decisions](/fdc-cli/workloads-and-security/security-and-auth/#tokens-for-hosted-decisions).
 
 ## Warm cold specialists in the background
 

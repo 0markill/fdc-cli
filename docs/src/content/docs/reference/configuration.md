@@ -398,7 +398,7 @@ reenable_hysteresis_rounds = 2
 max_batch_occupancy = 8
 max_context_tokens = 4096
 max_rtt_micros = 5000
-tree_branch_threshold_rtt_micros = 1000
+tree_branch_threshold_rtt_micros = 1000  # Branch only at or above this round trip. 0 always allows it.
 
 # How FDC weighs the cost of a draft. 1000 is neutral.
 rtt_amortization_factor_milli = 1000
@@ -416,6 +416,23 @@ max_concurrent_reproducible_verifications = 1
 # [speculative.draft_models]
 # "sha256:TARGET_SHA256" = ["sha256:DRAFT_SHA256"]
 ```
+
+For `strategy = "eagle3"`, tell each worker which EAGLE-3 head belongs to which model. This goes in `worker.toml`, with one entry per model:
+
+```toml
+[[eagle3_draft]]
+path = "heads/eagle3-a.gguf"             # Relative to this file's folder.
+sha256 = "HEAD_SHA256"                   # The head file, as 64 hex digits.
+target_artifact_digest = "sha256:TARGET_SHA256"   # The model it drafts for.
+# device_ids = ["CUDA0"]                 # Optional. Where the head runs.
+```
+
+Two worker features change how drafting runs. Both are off until you name them in the worker's [`performance_enhancements`](#performance), next to `speculative_decoding`:
+
+- `bounded_draft_kv` works with `strategy = "draft_model"`. It has no settings of its own. FDC works out how much to keep from the draft model's context length.
+- `branched_eagle3` works with `strategy = "eagle3"`. In `[speculative]`, set `max_width` and `max_nodes` above 1 and `tree_branch_threshold_rtt_micros = 0`. In the worker's `[process]` table, set `runtime_pool_tokens`.
+
+[Draft ahead and verify](/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify) explains when each one helps.
 
 ### Trial a feature on live traffic
 
@@ -522,6 +539,8 @@ runtime_prefix_block_tokens = 64                 # Optional. Turns on prompt reu
                                                  # use every device FDC finds.
 # runtime_compute_threads = 8                    # Optional. Threads for larger batches.
 # runtime_step_sequences = 1                     # Optional. Requests in one step. Default 1.
+# runtime_pool_tokens = 16384                    # Optional. One KV cache of this many tokens, shared
+                                                 # by a model's requests. Needed by branched_eagle3.
 # runtime_prefill_chunk_tokens = 128             # Optional. Read long prompts in smaller pieces.
 # runtime_parallel_sampling = true               # Optional. Default true.
 # runtime_fast_top_p = true                      # Optional. Default true.
@@ -687,6 +706,8 @@ nvme_cache_bytes = 10737418240                   # 10 GiB.
 nvme_reuse_threshold = 2                         # Write a block once it has been used this often.
 nvme_max_in_flight_writes = 2
 ```
+
+To write blocks to disk when they're first made, instead of waiting for `nvme_reuse_threshold`, add `kv_creation_tier_placement` to the worker's [`performance_enhancements`](#performance). It needs every setting above, and does nothing without the disk tier. See [how it decides what to write](/fdc-cli/models/execution-and-tuning/#save-new-prompt-blocks-to-disk-right-away).
 
 ### Read models from a bucket
 
@@ -908,7 +929,8 @@ gateway_id = "gateway-1"                         # Different on every replica.
 
 certificate_pem = "/etc/fdc/gateway/tls.pem"
 private_key_pem = "/etc/fdc/gateway/tls-key.pem"
-ca_pem = "/etc/fdc/gateway/ca.pem"               # Lets the CLI verify the gateway.
+ca_pem = "/etc/fdc/gateway/ca.pem"               # Lets the CLI verify the gateway, and the gateway
+                                                 # verify clusters it asks for decisions.
 
 # Three different files of 32 random bytes each.
 admin_key = "/etc/fdc/gateway/admin.key"           # Status, reload, and route changes.
@@ -938,7 +960,8 @@ affinity = "request"                     # Optional. A standalone gateway only s
 on_decision_error = "local_rule_fallback"
 # max_alternatives = 2                   # Optional. Default: every candidate.
 # decision_provider_id = "router-model"  # Optional. A provider below that picks the candidate.
-# local_decision_provider_id = "router-model"   # Optional. Used when the first one can't be.
+# local_decision_provider_id = "chooser" # Optional. Used when the first one can't be. Its endpoint
+                                         # has to be fdc://, 127.0.0.1, or [::1].
 
 [[routes.candidates]]
 candidate_id = "code-reviewer"           # A model name or an adapter set's --as name.
@@ -973,10 +996,25 @@ target_model = "code-reviewer"           # A candidate_id above.
 # endpoint = "https://control.example.org:8443/v1/chat/completions"   # The full request URL.
 # model = "small-router"
 # purpose = "decision"                   # "decision", "execution", or "both".
-# locality = "local"                     # Or "remote", which private requests never use.
+# locality = "local"                     # Or "remote".
 # credential_ref = "env:ROUTER_API_KEY"  # Or "file:/path", or "" for none.
 # timeout_ms = 2000
 # enabled = true
+
+# Optional. A decision model deployed on one of your clusters. These values are fixed for
+# an fdc:// endpoint: kind, purpose, locality, and an empty credential_ref.
+# [[providers]]
+# provider_id = "chooser"
+# kind = "local_deployment"
+# endpoint = "fdc://018f0000-0000-7000-8000-000000000010"   # A cell_id from directory.json.
+# model = "small-decider"                # The decision model's public name. Not a route name.
+# purpose = "decision"
+# locality = "local"
+# credential_ref = ""
+# timeout_ms = 2000
+# enabled = true
+# abstain_below = 0.6                    # Optional. Above 0, up to 1. Needs an LFM3 decision model.
+# routing_hint_keys = ["task"]           # Optional. Hints the model may see. Default: none.
 
 # Optional. Ask a cluster to load a specialist that a route picked but isn't ready.
 # Every setting is required unless it's marked optional.
@@ -996,11 +1034,17 @@ target_model = "code-reviewer"           # A candidate_id above.
 
 Routes and providers you change from the CLI are saved beside the directory file and replace the ones here.
 
+`abstain_below` and `routing_hint_keys` only work with an `fdc://` endpoint. On any other provider, the gateway refuses the config. See [how a hosted decision model picks a candidate](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster).
+
+A private request only uses a decision provider whose endpoint is `fdc://` or a loopback IP address, `127.0.0.1` or `[::1]`. It skips every other one, even with `locality = "local"`, and `localhost` doesn't count as loopback.
+
 `directory.json` lists your clusters. Use each cluster's own ID for `cell_id`, and set `observed_unix` to the time you checked it, in Unix seconds. The gateway skips a cluster once its entry is older than `ttl_seconds`, so keep the file fresh. After each update, raise `revision` and run `fdc gateway reload`. The gateway refuses a changed file whose `revision` hasn't gone up.
 
 `authority_revision` has to match the cluster's own value. `fdc gateway delegate --scope discovery` prints both the cell ID and the revision.
 
 `models` lists everything the cluster serves, and `ready_models` lists what is loaded right now. The gateway prefers names in `ready_models`, so leave that list out if you can't keep it current.
+
+`control_url` is optional. Set it on a cluster that hosts a decision model. It's the `https` address of that control's `api_https` listener, with no path, and the gateway sends its decision requests there. The decision model has to be in both `models` and `ready_models`, or the gateway falls back without asking it. The gateway only trusts certificates signed by a CA in `ca_pem`, so add the CA that signed this control's certificate to that file.
 
 ```json
 {
@@ -1012,8 +1056,9 @@ Routes and providers you change from the CLI are saved beside the directory file
       "healthy": true,
       "observed_unix": 1798761600,
       "ttl_seconds": 300,
-      "models": ["my-model", "code-reviewer"],
-      "ready_models": ["my-model", "code-reviewer"],
+      "control_url": "https://control-a.example.org:8443",
+      "models": ["my-model", "code-reviewer", "small-decider"],
+      "ready_models": ["my-model", "code-reviewer", "small-decider"],
       "routes": ["coder-auto"]
     }
   ]
@@ -1146,14 +1191,19 @@ FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`. The value h
 | --- | --- | --- | --- |
 | `exact_prefix_reuse` | Worker and control | Repeated prompts skip the part already read | `runtime_prefix_block_tokens` in the worker's `[process]` |
 | `speculative_decoding` | Worker and control | Several tokens from one pass | The [`[speculative]`](#draft-ahead-with-speculative-decoding) table in control |
+| `bounded_draft_kv` | Worker only | A `draft_model` drafter keeps working on prompts longer than its own context | `speculative_decoding` in both files, `strategy = "draft_model"`, and a full-attention draft model on the same worker as the target |
+| `branched_eagle3` | Worker only | An EAGLE-3 head tries several next tokens at once instead of one chain | `speculative_decoding` in both files, `strategy = "eagle3"`, an [`[[eagle3_draft]]`](#draft-ahead-with-speculative-decoding) entry, and `runtime_pool_tokens`, with the whole model on one worker |
 | `pd_disaggregation` | Worker and control | One group reads prompts while another writes replies | At least two ready groups for the model, and a fast link between them |
 | `ring_context_parallel_prefill` | Worker and control | Several groups share the reading of one long prompt | A fast link between the groups |
 | `streaming_weight_residency` | Worker only | Runs a Llama or Qwen3.5 model that doesn't fit in memory by reading its layers from the SSD | `uncached_direct_weight_io` in the same list, when the model is bigger than the machine's memory |
 | `moe_expert_caching` | Worker only | Keeps recently used experts of a mixture-of-experts model in memory and reads the rest from the SSD | The same |
+| `kv_creation_tier_placement` | Worker only | New prompt blocks are saved to disk when they're made, not after they've been reused | `exact_prefix_reuse` in the same list, and RAM and disk tiers in [`[state]`](#keep-more-prompts-in-the-cache) |
 | `alora_effective_prefix_reuse` | Worker only | aLoRA adapters share the start of a prompt | `exact_prefix_reuse` in the same list |
 | `subfloor_prompt_chunks` | Worker and control | Long prompts are read in smaller pieces, so they interrupt active replies for less time | In the policy’s `[inference]` table, `allow_subfloor_chunks = true` and a `target_itl_millis` goal for the gap between tokens |
 | `cpu_variants` | Worker only | The worker picks the packaged build that matches its CPU | Nothing else. The gain depends on your CPU and model, so measure it. |
 | `owned_group_handoffs` | Worker only | Less copying when a worker passes data to the next group | Memory set aside in `[network].owned_handoff_bytes`. When that fills up, the worker copies as usual. |
+
+`kv_creation_tier_placement`, `bounded_draft_kv`, and `branched_eagle3` only go in `worker.toml`. Control refuses to start if you list one in `control.toml`. In the engine source they're bits 57, 58, and 59 of the feature set. Each worker's capability list shows whether a feature is on as `state:enabled:<name>`.
 
 If you build from source, `FDC_GGML_BACKENDS` selects the native backends, such as `CPU;BLAS;METAL` on a Mac with those toolchains.
 

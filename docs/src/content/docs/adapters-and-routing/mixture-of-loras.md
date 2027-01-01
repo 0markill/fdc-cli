@@ -63,7 +63,7 @@ fdc route disable ROUTE_ID
 fdc route remove ROUTE_ID
 ```
 
-When you add a provider, `--purpose` sets its job: `decision` to choose routes, `execution` to run model requests, or `both`.
+When you add a provider, `--purpose` sets its job: `decision` to choose routes, `execution` to run model requests, or `both`. `fdc provider test` checks providers with an `http` or `https` endpoint. It can't check a [decision model on your own cluster](#let-a-decision-model-pick-the-mixture).
 
 ```sh
 fdc provider add --config ./provider.toml --purpose decision
@@ -72,6 +72,28 @@ fdc provider inspect PROVIDER_ID
 fdc provider test PROVIDER_ID
 fdc provider remove PROVIDER_ID
 ```
+
+### Let a decision model pick the mixture
+
+A route's candidates can be adapter sets you named with `--as`, so choosing a candidate chooses a whole mixture. When no rule matches, a [decision model deployed on your own cluster](/fdc-cli/models/deploying-models/#serve-a-decision-model) can make that choice. Add it as a provider, then name it on the route with `decision_provider_id`:
+
+```toml
+provider_id = "chooser"
+kind = "local_deployment"
+endpoint = "fdc://018f0000-0000-7000-8000-000000000010"   # The cluster's cell_id in directory.json.
+model = "small-decider"
+purpose = "decision"
+locality = "local"
+credential_ref = ""
+timeout_ms = 2000
+enabled = true
+abstain_below = 0.6
+routing_hint_keys = ["task"]
+```
+
+The model never sees your adapters. The gateway sends only the hints named in `routing_hint_keys` and numbers the candidates `c0`, `c1`, and so on. It turns the answer back into the candidate you configured, so the model can't change which adapters are in a set or how they're weighted.
+
+If the model isn't sure enough, can't be reached, or takes longer than `timeout_ms`, the gateway tries the route's `local_decision_provider_id`, then follows [`on_decision_error`](/fdc-cli/networking-and-scale/federation-and-gateway/#use-a-decision-model-to-pick-specialists). See [the full setup](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster).
 
 ### Validate and run the gateway
 

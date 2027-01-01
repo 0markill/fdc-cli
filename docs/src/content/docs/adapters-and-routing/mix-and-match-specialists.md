@@ -103,7 +103,7 @@ A [gateway route](/fdc-cli/networking-and-scale/federation-and-gateway/) gives y
 
 1. **Who's asking.** It drops every specialist the caller isn't allowed to use. For a private request, it also drops anything that would run outside your clusters.
 2. **Your rules.** If the request carries a hint you've written a rule for, such as `task=review`, the rule picks the specialist.
-3. **A decision model, if you set one.** It ranks the specialists that are left. It sees their names, the route name, and the request's hints, never the prompt.
+3. **A decision model, if you set one.** It ranks the specialists that are left. A chat model sees their names, the route name, and the request's hints. A [decision model hosted on your cluster](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster) sees only the hints you allow. Neither sees the prompt.
 4. **Your fallback.** If nothing has decided yet, `on_decision_error` says whether to refuse the request, go by priority, or use the base model.
 
 Add the route to `gateway.toml`:

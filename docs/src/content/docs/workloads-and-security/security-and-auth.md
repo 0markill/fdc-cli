@@ -78,6 +78,17 @@ fdc token list
 fdc token revoke TOKEN_ID
 ```
 
+### Tokens for hosted decisions
+
+When a route uses a [decision model hosted on your cluster](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster), the gateway doesn't use a key of its own. It derives a child token from the caller's token, with a scope called `DecisionScoring`. The child can never do more than the caller:
+
+- **One job.** It works only on `POST /v1/systemone`, for one `choice` question to one decision model, for one route on one cluster. It can't run a normal request or use an outside provider. A token for running a request can't be used to score one.
+- **A short life.** It ends at the earliest of the provider's `timeout_ms`, the gateway's `delegation_ttl_seconds`, and the caller's own expiry.
+- **Revoked with the caller.** While the model runs, the caller's home cluster records the decision as one of their active streams. `fdc devices revoke` ends it like any other. Access is checked again before the scores are released and before the gateway hands out a target, so a caller revoked partway through gets `401`.
+- **Its own operation ID.** A decision gets a new `decision_op_id`. It doesn't use up the caller's `op_id`, so the real request can still run once. Sending that request a second time gets `409`.
+
+The model sees only the hints you list in `routing_hint_keys`, and numbers in place of candidate names. Private requests can use a hosted decision model. They skip every other decision provider unless its endpoint is a loopback IP address, `127.0.0.1` or `[::1]`.
+
 ## Logging and release trust
 
 FDC keeps prompts and responses out of logs, metrics, and standard traces. If you explicitly opt in to text capture, matching traces can include that content. Check who can access the trace destination and how long it keeps data before enabling capture. See [OpenTelemetry settings](/fdc-cli/workloads-and-security/diagnostics-and-observability/#opentelemetry-genai).

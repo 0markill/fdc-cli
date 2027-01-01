@@ -57,6 +57,31 @@ A cluster can only serve work while it can prove it still has permission. If a c
 
 Workers can stream replies without looking up every token in etcd. They use the approved data connection for that assignment, such as QUIC or TCP, or a supported path for nearby devices. If peers can’t connect directly, a configured [relay](/fdc-cli/networking-and-scale/self-hosted-relay/) can connect them. The inference data stays encrypted between the peers.
 
+## How decision models run
+
+[`POST /v1/systemone`](/fdc-cli/models/deploying-models/#serve-a-decision-model) answers questions with probabilities instead of generated text. The work is split into four layers:
+
+| Layer | What it does |
+| --- | --- |
+| `fdc-core` | Holds the rules for a valid request and a valid answer. Control checks the answer against them before it sends a `200`. |
+| `fdc-template-helper` | Turns the state and questions into the model's prompt, and turns raw scores into answers. It runs as a separate process, and is the only part that links llama.cpp's `common` library. |
+| `fdc_stage_decision` | The native call that runs the model and returns raw scores. It has no sampler and writes no tokens. |
+| `fdc-runtime` | Connects the other three on the worker, and reserves memory for the work before it starts. |
+
+Requests and answers travel between control and workers as their own message type, `UtilityOperationKind::Decision`, added in wire protocol version 34. Control and workers only connect when their versions match, so update them together.
+
+For a routed request, the gateway can [ask one of these models to pick a candidate](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster). That call goes from the gateway to control over HTTPS, with a token that's only good for that decision.
+
+## Cache and drafting internals
+
+Three worker features are based on published methods. Each is [off until you name it](/fdc-cli/reference/configuration/#performance).
+
+**`kv_creation_tier_placement` (FlatCake)** decides where a prompt block goes when it's made. Each complete block is offered to RAM and queued for the disk. One writer serves the queue, and blocks that have already been reused go first. The rest compete on how much work they save per byte. Neighboring blocks of one prompt are joined into a single write. The worker weighs the bytes it wrote but never used against the blocks it loaded back from disk and used. When waste gets ahead, it stops writing new blocks for about that many bytes, then tries again. A block loaded from RAM doesn't count as a win for the disk.
+
+**`bounded_draft_kv` (MagicDec)** limits the draft model's KV cache. It keeps the first 1 to 4 tokens and the most recent half of the draft model's context, and drops the middle when the cache is nearly full. It only does this between checked tokens, never partway through a guess. FDC tracks the full length of the text separately from what the cache still holds. If undoing a guess needs tokens that were dropped, FDC rebuilds the draft cache from the text. The target model's cache is never shortened.
+
+**`branched_eagle3`** drafts a tree on one KV sequence, one branch at a time. The first level can have up to `max_width` branches, the second up to 2, and deeper levels have 1. The target checks every node in one pass. FDC saves the target's internal features for each node, so when a branch wins, the drafter continues from that branch's own features. The adaptive controller picks the width for each round.
+
 ## Component boundaries
 
 If you’re reading the engine source, these are the component names you’ll see. The `fdc-*` roles are written in Rust. Workers run the model itself through llama.cpp, which is C++, and the adapter tools are Python.

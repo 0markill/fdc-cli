@@ -309,7 +309,7 @@ fdc route remove ROUTE_ID
 
 `--config` points to the rules you want to add or update. Saved routes survive gateway reloads and restarts.
 
-Preview shows which candidates a saved route picks, in order, without sending them a request. It can ask a local decision model to choose, but never a remote one. To see what a route does with the hints your app sends, add `--hint` once for each.
+Preview shows which candidates a saved route picks, in order, without sending them a request. It can ask a local decision model to choose, but never a remote one or one behind an `fdc://` address. To see what a route does with the hints your app sends, add `--hint` once for each.
 
 ```sh
 fdc route preview ROUTE_ID --hint task=review --hint lang=rust
@@ -364,7 +364,7 @@ fdc provider test PROVIDER_ID
 fdc provider remove PROVIDER_ID
 ```
 
-`--config` points to the provider settings. Choose `--purpose decision` to let the provider help select a route, `--purpose execution` to let it run a request, or `--purpose both` for both jobs. Your routing and privacy policy decides when a request leaves your cluster.
+`--config` points to the provider settings. Choose `--purpose decision` to let the provider help select a route, `--purpose execution` to let it run a request, or `--purpose both` for both jobs. `fdc provider test` can't check an `fdc://` provider. Your routing and privacy policy decides when a request leaves your cluster.
 
 ## fdc integrations
 

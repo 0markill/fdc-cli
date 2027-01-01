@@ -62,6 +62,88 @@ fdc status
 
 You can send requests to `my-model` once a worker group is ready. If the deployment stays in preparation, check that your workers are connected, can read and verify the files, and have enough capacity.
 
+## Serve a decision model
+
+A decision model, also called a System One model, answers fixed questions about some text instead of writing a reply. It picks an option, gives a score, or says how likely something is, and returns a probability for each answer. Use one to sort tickets, check a rule, or [pick a specialist for a request](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster).
+
+Deploy it like any other model. FDC recognizes it from the GGUF file. The whole model has to fit on one worker. These families work, with text only: OpenJev, Lev, Kev, Granite Switch, Nimble, Laya, pplx-decider, vllm-decision2, vllm-d3, LFM2-D1, LFM3-D1, H2O Lightning, Clef, and Nemotron Decision. MiniCPM OCR Jev isn't supported, because it needs images.
+
+Send the text to judge as `state` and your questions to `POST /v1/systemone`:
+
+```sh
+curl -sS --cacert ./control-ca.pem \
+  -H "Authorization: Bearer $FDC_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "small-decider",
+    "state": {
+      "ticket": "I was charged twice for my order last week and nobody has replied.",
+      "plan": "pro"
+    },
+    "questions": {
+      "refund": {
+        "type": "noul",
+        "instructions": "Is the customer asking for money back?"
+      },
+      "team": {
+        "type": "choice",
+        "criteria": {
+          "billing": "Charges, refunds, and invoices",
+          "technical": "Bugs and outages"
+        }
+      },
+      "urgency": {
+        "type": "score",
+        "criteria": ["can wait", "this week", "today", "right now"]
+      }
+    }
+  }' \
+  https://control.example.org:8443/v1/systemone
+```
+
+The answers come back together, in the order you asked. The numbers here are only examples:
+
+```json
+{
+  "model": "small-decider",
+  "answers": {
+    "refund": { "type": "noul", "noul": 0.75 },
+    "team": {
+      "type": "choice",
+      "choice": "billing",
+      "abstained": false,
+      "confidence": 0.5,
+      "probabilities": { "billing": 0.75, "technical": 0.25 }
+    },
+    "urgency": {
+      "type": "score",
+      "score": 2.0,
+      "legend": { "0": "can wait", "1": "this week", "2": "today", "3": "right now" },
+      "confidence": 0.5,
+      "probabilities": { "0": 0.0, "1": 0.25, "2": 0.5, "3": 0.25 }
+    }
+  },
+  "usage": { "input_tokens": 120, "output_tokens": 0 }
+}
+```
+
+`state` can be a string or any JSON value. Each question has a `type`, optional `instructions`, and the fields for that type:
+
+| `type` | What you send | What you get |
+| --- | --- | --- |
+| `choice` | `criteria`: an object of at least two options. Each value describes the option, or is `null`. | `choice`, and a probability for each option |
+| `score` | `criteria`: a list of at least two levels, lowest first | `score`, a position on the list counted from 0. It can fall between two levels. |
+| `noul` | Optional `criteria`: an object that describes `true` and `false` | `noul`, the probability that the answer is true |
+| `number` (LFM3 only) | `range`: `[low, high]`. Optional `step` and `unit`. | `number`, and `interval`, its 10th and 90th percentiles |
+
+Three more fields only work with LFM3 models. Any other model answers `400` if you send one:
+
+- `score_readout` sets how a `score` is read from its probabilities: `mean`, `median`, or `argmax`. LFM3 models use `median` if you leave it out. Other models always use the mean.
+- `abstain_below` lets a `choice` say it doesn't know. Add an option described as `"I don't know"` and set a share above 0, up to 1. If the best of the other options has less than that share of their combined probability, the model picks the "I don't know" option and `abstained` is `true`.
+- `set_size` limits how many questions the model reads in one pass.
+
+Images, audio, video, file fields, `multiple: true`, and fields FDC doesn't know get `400`. When the model isn't ready or the cluster is busy, you get `503` with `Retry-After`.
+
 ## Drain and remove
 
 Use the deployment ID from `fdc models` to take the model out of service. FDC stops taking new requests for it and gives requests it already accepted time to finish. It removes the deployment record after the drain succeeds. This example gives the drain 30 seconds.

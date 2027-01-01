@@ -36,6 +36,7 @@ The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs
 | Long prompts hold up replies in progress | [Prefill and decode split](#split-prompt-reading-from-replies) | The speed of the link between the two groups |
 | One prompt is too long for one worker to read quickly | [Ring context parallelism](#split-prompt-reading-from-replies) | The speed of the links between those workers |
 | Repeat prompts go to a worker that hasn't seen them | [Cache-affine routing](#skip-repeated-prompt-work) | How much of each prompt repeats |
+| Saved prompts are gone from memory before they're needed again | [Saving new blocks to disk](#save-new-prompt-blocks-to-disk-right-away) | How often old prompts come back, and the speed of your SSD |
 | The model doesn't fit in memory | [Another machine](#pool-layers-across-machines), or [SSD streaming](#run-a-model-bigger-than-memory) | Memory across your machines, or the speed of your SSD |
 
 ## Pool layers across machines
@@ -93,6 +94,39 @@ A key that gets most of your traffic can overload one copy while the others sit 
 
 **aLoRA prefix reuse** does the same across aLoRA adapters. These adapters start working at a trigger partway through the prompt, so the text before it can be shared. It needs [both names and the block size](#turn-features-on). See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
 
+### Save new prompt blocks to disk right away
+
+A worker can keep saved prompt blocks in RAM and on an SSD as well as in GPU memory. Normally a new block goes to RAM first and is written to disk only after it has been reused `nvme_reuse_threshold` times. A block that gets pushed out of RAM before then is lost, and the next request that needs it reads that text again.
+
+With `kv_creation_tier_placement`, based on FlatCake, the worker offers each new block to RAM and queues it for the disk at the same time. A block that doesn't fit in RAM can still be saved to disk. This helps when many long prompts come back after a while, such as agent sessions that pause between turns.
+
+It goes in `worker.toml` only, and needs the RAM and disk tiers:
+
+```toml
+performance_enhancements = ["exact_prefix_reuse", "kv_creation_tier_placement"]
+
+[process]
+runtime_prefix_block_tokens = 64
+
+[state]
+paged_kv_enabled = true
+host_cache_bytes = 1073741824
+nvme_cache_dir = "../state/kv-cache"
+nvme_cache_bytes = 10737418240
+nvme_reuse_threshold = 2
+nvme_max_in_flight_writes = 2
+```
+
+Writes happen in the background and give way to other work:
+
+- Blocks that have already been reused are written before new ones.
+- Loading a block for a waiting request pauses new writes.
+- When all `nvme_max_in_flight_writes` slots are taken, the blocks that save the most work per byte go first and the rest are skipped.
+- New blocks never push other saved blocks off the disk. Once the disk tier is full, they're skipped.
+- If most of what it writes is never used, the worker stops writing new blocks for a while, then tries again.
+
+More blocks are written to the SSD than before, so expect more wear. See [the cache settings](/fdc-cli/reference/configuration/#keep-more-prompts-in-the-cache).
+
 ## Draft ahead and verify
 
 A model normally writes one token per pass. With drafting, a cheap drafter guesses the next few tokens, and your model checks them all in one pass. It keeps the correct ones and replaces the first wrong one, so one pass can write several tokens. Your model decides every token.
@@ -122,6 +156,49 @@ With four guesses and 80% of them right, that's 3.36 tokens per pass. At 40%, it
 | `draft_model` | Spare or spot machines running a small model. If a drafter leaves, your model carries on alone. |
 
 Keep remote drafters on the same fast network as the model. Over a slow link, waiting for guesses takes longer than they save.
+
+### Draft on prompts longer than the draft model's context
+
+A small draft model often has a shorter context than the model it drafts for. Once a prompt is longer than that, drafting stops and your model carries on alone.
+
+With `bounded_draft_kv`, based on MagicDec, the draft model keeps only part of the conversation: the first few tokens and the most recent half of its context. It drops the middle whenever its memory fills up, and keeps guessing. Your model still checks every guess against the full conversation and decides every token. Guesses can miss more often when they depend on text the draft model has dropped.
+
+Add it to the list in `worker.toml`, and keep `speculative_decoding` in both files:
+
+```toml
+performance_enhancements = ["exact_prefix_reuse", "speculative_decoding", "bounded_draft_kv"]
+```
+
+It applies to `strategy = "draft_model"` when the draft model runs on the same worker as your model. The draft model has to use full attention. With a hybrid, recurrent, or sliding-window draft model, FDC drafts the ordinary way.
+
+### Try several next tokens with EAGLE-3
+
+EAGLE-3 normally guesses one chain of tokens, so a wrong guess early on wastes the rest. With `branched_eagle3`, it guesses a small tree instead: several options for the next token, and up to two for the one after that. Your model checks the whole tree in one pass and keeps the branch that matches, so it still decides every token.
+
+1. In `worker.toml`, add the name, set a shared KV pool, and point to the EAGLE-3 head for your model:
+
+   ```toml
+   performance_enhancements = ["exact_prefix_reuse", "speculative_decoding", "branched_eagle3"]
+
+   [process]
+   runtime_pool_tokens = 16384
+
+   [[eagle3_draft]]
+   path = "heads/eagle3-a.gguf"
+   sha256 = "HEAD_SHA256"
+   target_artifact_digest = "sha256:TARGET_SHA256"
+   ```
+
+2. In `control.toml`, keep `speculative_decoding` in the list and set these in the [`[speculative]` table](/fdc-cli/reference/configuration/#draft-ahead-with-speculative-decoding):
+
+   ```toml
+   strategy = "eagle3"
+   max_width = 2
+   max_nodes = 8
+   tree_branch_threshold_rtt_micros = 0
+   ```
+
+The whole model has to run on one worker. Each extra branch borrows a free request slot and room in the KV pool, so set the deployment's `concurrency` above the number of requests you expect at once. When there's no room, or a request asks for exact repeatability, FDC guesses a single chain.
 
 ## Split prompt reading from replies
 

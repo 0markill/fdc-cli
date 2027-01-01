@@ -23,6 +23,19 @@ Run `fdc adapter sync --prune` to register what's missing from your manifest and
 
 [View the v0.4.1 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.1), or [download it](/fdc-cli/releases/downloads/).
 
+## On the engine's main branch
+
+These landed after v0.4.1. They're in the [engine source](https://github.com/0markill/fdc), not in the v0.4.1 download. They use a new wire protocol version, so update control and workers together.
+
+- **Decision models.** Deploy a System One model and ask it to choose, score, or judge text through `POST /v1/systemone`. Every answer comes with probabilities. [Serve a decision model](/fdc-cli/models/deploying-models/#serve-a-decision-model)
+- **Decision models for routing.** Point a gateway route at a decision model on your own cluster with an `fdc://` address. It sees only the hints you allow, uses the caller's own permissions, and can say it doesn't know. [Host the decision model](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster)
+- **Stricter private routing.** A private request now skips every decision provider except an `fdc://` one or one on a loopback IP address. `local_decision_provider_id` has to name one of those too, or the gateway refuses the config. [Provider settings](/fdc-cli/reference/configuration/#gateway)
+- **New prompt blocks saved to disk.** `kv_creation_tier_placement` writes a block to the SSD when it's made instead of waiting for it to be reused. [Save new prompt blocks](/fdc-cli/models/execution-and-tuning/#save-new-prompt-blocks-to-disk-right-away)
+- **Drafting on long prompts.** `bounded_draft_kv` keeps a small draft model working after the prompt outgrows its context. [Draft on long prompts](/fdc-cli/models/execution-and-tuning/#draft-on-prompts-longer-than-the-draft-models-context)
+- **Branched EAGLE-3.** `branched_eagle3` guesses several next tokens at once and checks them in one pass. [Try several next tokens](/fdc-cli/models/execution-and-tuning/#try-several-next-tokens-with-eagle-3)
+
+The last three are off until you name them in `worker.toml`.
+
 ## Also in v0.4
 
 v0.4.0 brought model setup, client sessions, and updates together in one CLI. Start with a local model, then add more workers or connect clusters as your setup grows.
