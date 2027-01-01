@@ -11,8 +11,7 @@ const beats = [
     text: 'FDC loads a model file (GGUF) and serves it to your apps. Your prompts stay on your machine. Llama and Qwen3.5 models too big for your memory can still run: FDC reads their layers from the SSD for every word, which is slow.',
     how: [
       { where: 'Terminal', lang: 'sh', code: 'fdc create --model ./my-model.gguf' },
-      { where: 'worker.toml, only if the model doesn’t fit in memory', lang: 'toml', code: `performance_enhancements = [
-  "exact_prefix_reuse",
+      { where: 'worker.toml, only if the model doesn’t fit in memory', lang: 'toml', code: `performance_enhancements_add = [
   "streaming_weight_residency",
   "uncached_direct_weight_io",
 ]` },
@@ -29,10 +28,10 @@ const beats = [
     how: [
       { where: 'On your first machine', lang: 'sh', code: `fdc invite create --ttl 3600 --max-uses 1 \\
   --role worker` },
-      { where: 'On the machine you’re adding', lang: 'sh', code: `fdc join --key-file ./join-key.txt --role worker
-fdc host start --config ./config/host.toml` },
+      { where: 'On the machine you’re adding (join writes its config)', lang: 'sh', code: `fdc join --key-file ./join-key.txt --role worker
+fdc host start --config ~/.fdc/hosts/default/host.toml` },
     ],
-    status: 'Built in. Control needs a network address first.',
+    status: 'Built in. Both machines need network addresses first.',
     on: true,
     href: '/fdc-cli/getting-started/quickstart/#4-add-a-second-machine',
     link: 'Add a second machine',
@@ -59,8 +58,8 @@ fdc run codex -- codex --model code-reviewer` },
     how: [
       { where: 'worker.toml: reuse prompts', lang: 'toml', code: `[process]
 runtime_prefix_block_tokens = 64` },
-      { where: 'Top of worker.toml and control.toml: split the work', lang: 'toml', code: `performance_enhancements = [
-  "exact_prefix_reuse", "pd_disaggregation",
+      { where: 'Top of worker.toml and control.toml: split the work', lang: 'toml', code: `performance_enhancements_add = [
+  "pd_disaggregation",
 ]` },
     ],
     status: 'fdc create --model turns on reuse. The split is opt-in.',
@@ -72,8 +71,8 @@ runtime_prefix_block_tokens = 64` },
     title: 'Write several words per step',
     text: 'A model normally writes one word, or part of one, per step. With drafting, a fast helper guesses the next few and your model checks them together. It keeps the correct guesses and replaces the first wrong one. The more guesses are right, the faster the reply.',
     how: [
-      { where: 'Top of worker.toml and control.toml', lang: 'toml', code: `performance_enhancements = [
-  "exact_prefix_reuse", "speculative_decoding",
+      { where: 'Top of worker.toml and control.toml', lang: 'toml', code: `performance_enhancements_add = [
+  "speculative_decoding",
 ]` },
       { where: 'control.toml (excerpt)', lang: 'toml', code: `[speculative]
 strategy = "ngram"  # Guesses from earlier text.

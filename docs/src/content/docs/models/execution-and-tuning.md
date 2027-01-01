@@ -3,30 +3,34 @@ title: Execution and tuning
 description: What each performance feature does, the exact setting that turns it on, and when it helps.
 ---
 
-You don't have to tune anything to start. FDC splits a model across your machines by default, and `fdc create --model` turns on prompt reuse. Everything else on this page is opt-in. Each section says what the feature does, how to turn it on, and when it helps.
+You don't have to tune anything to start. FDC splits a model across your machines by default, and `fdc create --model` turns on prompt reuse. Everything else on this page is opt-in. Each section says what the feature does, how to turn it on, and when it helps. To find out which ones fit your cluster, [run `fdc advise`](#ask-fdc-what-to-change).
 
 ## Turn features on
 
-`performance_enhancements` is a list of features. Put it at the top of `worker.toml` and `control.toml`, before any `[table]`, and restart the role to apply a change. If you started with `fdc create --model`, both files are in `~/.fdc/hosts/default/`, or the folder named after your context. Stop the command, edit them, and run it again.
+FDC starts with a set of defaults. To change them, name the features to add or remove at the top of `worker.toml` or `control.toml`, before any `[table]`, and restart the role. If you started with `fdc create --model`, both files are in `~/.fdc/hosts/default/`, or the folder named after your context. Stop the command, edit them, and run it again.
 
 | What you write | What you get |
 | --- | --- |
 | Nothing | The engine's defaults, limited to what your config supports |
-| A list of names | Exactly those features |
-| `[]` | Every feature off, for a clean baseline |
+| `performance_enhancements_add = ["name"]` | The defaults, plus the features you name |
+| `performance_enhancements_remove = ["name"]` | The defaults, without the features you name |
+| `performance_enhancements = ["name"]` | Only the features you name. Every default is off. |
+| `performance_enhancements = []` | Every feature off, for a clean baseline |
 
-By default, FDC turns on prompt reuse once you set a block size, lossless compression of the data workers send each other, and other small speedups. [See every default](/fdc-cli/reference/configuration/#performance). The opt-in features below stay off until you name them.
+By default, FDC turns on prompt reuse once you set a block size, lossless compression of the data workers send each other, and other small speedups. [See every default](/fdc-cli/reference/configuration/#performance). The opt-in features below stay off until you add them.
 
-Your list replaces the defaults, so include everything you want to keep. This worker config keeps prompt reuse and adds aLoRA reuse:
+This worker config keeps every default and adds aLoRA reuse:
 
 ```toml
-performance_enhancements = ["exact_prefix_reuse", "alora_effective_prefix_reuse"]
+performance_enhancements_add = ["alora_effective_prefix_reuse"]
 
 [process]
 runtime_prefix_block_tokens = 64
 ```
 
-If you already have a `[process]` table, add the line to it. A misspelled name stops the role from starting. See [performance settings](/fdc-cli/reference/configuration/#performance) for every name on this page and what it needs.
+If you already have a `[process]` table, add the line to it. To add several features, put all their names in one list. You can add and remove in the same file, but don't combine either one with `performance_enhancements`. That stops the role from starting, and so does a misspelled name. See [performance settings](/fdc-cli/reference/configuration/#performance) for every name on this page and what it needs.
+
+The add and remove settings aren't in the v0.4.1 download. There, write the whole list in `performance_enhancements`, and include `exact_prefix_reuse` to keep prompt reuse. [See what came after v0.4.1](/fdc-cli/releases/whats-new/#on-the-engines-main-branch)
 
 The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs/performance-configuration.md) list every name, where it goes, and the settings it reads.
 
@@ -39,6 +43,31 @@ The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs
 | Saved prompts are gone from memory before they're needed again | [Saving new blocks to disk](#save-new-prompt-blocks-to-disk-right-away) | How often old prompts come back, and the speed of your SSD |
 | The model doesn't fit in memory | [Another machine](#pool-layers-across-machines), or [SSD streaming](#run-a-model-bigger-than-memory) | Memory across your machines, or the speed of your SSD |
 
+## Ask FDC what to change
+
+`fdc advise` looks at the traffic your cluster is serving, what your workers can do, and your current settings, then suggests changes that fit. Run it after you add a machine or when your traffic changes. It needs an operator connection, which `fdc create --model` sets up.
+
+```sh
+fdc advise
+```
+
+Each suggestion shows what FDC measured, anything that's in the way, and the exact lines or update to use. Depending on what it finds, it can suggest that you:
+
+- let a model add copies instead of staying at one
+- share requests between copies with `least_predicted_work`, once two or more groups are ready
+- add a feature that fits your traffic, such as drafting or the prefill and decode split
+
+Add `--watch` to leave it running and see new advice as machines join or traffic changes.
+
+FDC can make some changes while the cluster runs. Those are marked `live_policy_update`. Copy the suggestion's ID, preview the update, then apply it:
+
+```sh
+fdc advise --apply --id RECOMMENDATION_ID --dry-run
+fdc advise --apply --id RECOMMENDATION_ID
+```
+
+This makes one capacity or policy change. If the deployment has changed since FDC gave the advice, control refuses the update, so run `fdc advise` again. When a suggestion edits a config file, make the edit yourself and restart the role. See [every flag](/fdc-cli/reference/cli/#fdc-advise).
+
 ## Pool layers across machines
 
 A model is a stack of layers that run in order. When it doesn't fit on one machine, FDC gives each worker a run of layers that fits in its memory. Each worker runs its layers and sends the result straight to the next one. GPUs, Macs, and CPU servers can hold different amounts of the same model.
@@ -49,11 +78,10 @@ This is on by default. To use it, [add a worker](/fdc-cli/networking-and-scale/n
 
 By default, FDC only runs a model that fits in memory, on one worker or split across several. If it doesn't fit, you can add a machine or turn on SSD streaming.
 
-**SSD streaming** keeps one or two layers in memory at a time and reads every layer from the SSD for each token. Add both names to the worker's list:
+**SSD streaming** keeps one or two layers in memory at a time and reads every layer from the SSD for each token. Add both names in `worker.toml`:
 
 ```toml
-performance_enhancements = [
-  "exact_prefix_reuse",
+performance_enhancements_add = [
   "streaming_weight_residency",
   "uncached_direct_weight_io",
 ]
@@ -72,7 +100,7 @@ Once a model is deployed, `fdc discover` shows its memory tier:
 
 To see whether the model is taking requests, [check its `readiness`](/fdc-cli/models/discovery-and-catalogs/#find-a-model).
 
-**MoE offload** is for mixture-of-experts models, which use only a few of their parts, called experts, for each token. FDC caches the experts used most recently and reads the others from the SSD as tokens need them. Add `moe_expert_caching` to the worker's list. If the model is bigger than the machine's memory, add `uncached_direct_weight_io` too. Replies slow down when the topic changes often, because more experts have to be read.
+**MoE offload** is for mixture-of-experts models, which use only a few of their parts, called experts, for each token. FDC caches the experts used most recently and reads the others from the SSD as tokens need them. Add `moe_expert_caching` to `performance_enhancements_add` in `worker.toml`. If the model is bigger than the machine's memory, add `uncached_direct_weight_io` too. Replies slow down when the topic changes often, because more experts have to be read.
 
 ## Skip repeated prompt work
 
@@ -85,14 +113,14 @@ To see whether the model is taking requests, [check its `readiness`](/fdc-cli/mo
 runtime_prefix_block_tokens = 64
 ```
 
-**Cache-affine routing** matters when you run several copies of a model. Each copy remembers only the prompts it has read, so related requests should go to the same one. Two things turn it on:
+**Cache-affine routing** matters when you run several copies of a model. Each copy remembers only the prompts it has read, so related requests should go to the same one. It takes two things:
 
-1. In `policy.toml`, set the dispatch stage's `strategy` to `"least_predicted_work"`. The default, `"static_one_group"`, doesn't look at keys.
+1. In `policy.toml`, the dispatch stage needs `strategy = "least_predicted_work"`. New hosts made with `fdc create --model` already have it. If your file says `"static_one_group"`, change it, because that strategy doesn't look at keys.
 2. In each related request, send the same `prompt_cache_key`, such as `"prompt_cache_key": "my-project"`.
 
 A key that gets most of your traffic can overload one copy while the others sit idle.
 
-**aLoRA prefix reuse** does the same across aLoRA adapters. These adapters start working at a trigger partway through the prompt, so the text before it can be shared. It needs [both names and the block size](#turn-features-on). See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
+**aLoRA prefix reuse** does the same across aLoRA adapters. These adapters start working at a trigger partway through the prompt, so the text before it can be shared. It needs [its name and the block size](#turn-features-on). See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
 
 ### Save new prompt blocks to disk right away
 
@@ -103,7 +131,7 @@ With `kv_creation_tier_placement`, based on FlatCake, the worker offers each new
 It goes in `worker.toml` only, and needs the RAM and disk tiers:
 
 ```toml
-performance_enhancements = ["exact_prefix_reuse", "kv_creation_tier_placement"]
+performance_enhancements_add = ["kv_creation_tier_placement"]
 
 [process]
 runtime_prefix_block_tokens = 64
@@ -131,12 +159,12 @@ More blocks are written to the SSD than before, so expect more wear. See [the ca
 
 A model normally writes one token per pass. With drafting, a cheap drafter guesses the next few tokens, and your model checks them all in one pass. It keeps the correct ones and replaces the first wrong one, so one pass can write several tokens. Your model decides every token.
 
-Drafting needs a name in both files and a table in one:
+Drafting needs its name in both files and a table in one:
 
-1. At the top of `worker.toml` and `control.toml`, add `speculative_decoding` to the list:
+1. At the top of `worker.toml` and `control.toml`, add `speculative_decoding`:
 
    ```toml
-   performance_enhancements = ["exact_prefix_reuse", "speculative_decoding"]
+   performance_enhancements_add = ["speculative_decoding"]
    ```
 
 2. In `control.toml`, paste the [full `[speculative]` table](/fdc-cli/reference/configuration/#draft-ahead-with-speculative-decoding). Start with `strategy = "ngram"`, which needs no second model.
@@ -163,10 +191,10 @@ A small draft model often has a shorter context than the model it drafts for. On
 
 With `bounded_draft_kv`, based on MagicDec, the draft model keeps only part of the conversation: the first few tokens and the most recent half of its context. It drops the middle whenever its memory fills up, and keeps guessing. Your model still checks every guess against the full conversation and decides every token. Guesses can miss more often when they depend on text the draft model has dropped.
 
-Add it to the list in `worker.toml`, and keep `speculative_decoding` in both files:
+Add it in `worker.toml`, and keep `speculative_decoding` in both files:
 
 ```toml
-performance_enhancements = ["exact_prefix_reuse", "speculative_decoding", "bounded_draft_kv"]
+performance_enhancements_add = ["speculative_decoding", "bounded_draft_kv"]
 ```
 
 It applies to `strategy = "draft_model"` when the draft model runs on the same worker as your model. The draft model has to use full attention. With a hybrid, recurrent, or sliding-window draft model, FDC drafts the ordinary way.
@@ -178,7 +206,7 @@ EAGLE-3 normally guesses one chain of tokens, so a wrong guess early on wastes t
 1. In `worker.toml`, add the name, set a shared KV pool, and point to the EAGLE-3 head for your model:
 
    ```toml
-   performance_enhancements = ["exact_prefix_reuse", "speculative_decoding", "branched_eagle3"]
+   performance_enhancements_add = ["speculative_decoding", "branched_eagle3"]
 
    [process]
    runtime_pool_tokens = 16384
@@ -189,7 +217,7 @@ EAGLE-3 normally guesses one chain of tokens, so a wrong guess early on wastes t
    target_artifact_digest = "sha256:TARGET_SHA256"
    ```
 
-2. In `control.toml`, keep `speculative_decoding` in the list and set these in the [`[speculative]` table](/fdc-cli/reference/configuration/#draft-ahead-with-speculative-decoding):
+2. In `control.toml`, keep `speculative_decoding` in `performance_enhancements_add` and set these in the [`[speculative]` table](/fdc-cli/reference/configuration/#draft-ahead-with-speculative-decoding):
 
    ```toml
    strategy = "eagle3"
@@ -204,25 +232,74 @@ The whole model has to run on one worker. Each extra branch borrows a free reque
 
 Reading a prompt (prefill) and writing a reply (decode) compete for the same hardware, so one long prompt can hold up every reply in progress.
 
-With the **prefill and decode split**, one worker group reads the prompt, then sends its saved state to another group that writes the reply. You need at least two ready groups for the model. Add the name to the list in every `worker.toml` and `control.toml`:
+With the **prefill and decode split**, one worker group reads the prompt, then sends its saved state to another group that writes the reply. You need at least two ready groups for the model. Add the name in every `worker.toml` and `control.toml`:
 
 ```toml
-performance_enhancements = ["exact_prefix_reuse", "pd_disaggregation"]
+performance_enhancements_add = ["pd_disaggregation"]
 ```
 
 Each request pays for that transfer once. It's worth it when long prompts arrive while other people are chatting, and the groups share a fast link. For short prompts or a single user, leave it off.
 
-With **ring context parallelism**, several groups each read part of one very long prompt and pass their state around a ring, so the reply starts sooner. Use `ring_context_parallel_prefill` in the same places. The groups need a fast link to each other.
+With **ring context parallelism**, several groups each read part of one very long prompt and pass their state around a ring, so the reply starts sooner. Add `ring_context_parallel_prefill` in the same places. The groups need a fast link to each other.
 
 ## Measure the change
 
-Set `performance_enhancements = []` in every worker and control config, restart the roles, and record a baseline. Then name one feature, or remove the line to test the defaults, and replay the same requests. [Turn on metrics](/fdc-cli/workloads-and-security/diagnostics-and-observability/#opentelemetry-genai) and compare:
+Set `performance_enhancements = []` in every worker and control config, restart the roles, and record a baseline. Next, remove the line and replay the same requests to measure the defaults. Then use `performance_enhancements_add` to try one feature at a time. [Turn on metrics](/fdc-cli/workloads-and-security/diagnostics-and-observability/#opentelemetry-genai) and compare:
 
 | Metric | What moves it |
 | --- | --- |
 | `gen_ai.server.time_to_first_token` | Prefix reuse, ring context, and cache-affine routing |
 | `gen_ai.server.time_per_output_token` | Drafting, layer placement, and the prefill and decode split |
 | `gen_ai.server.request.duration` | The whole request, from start to finish |
+
+## Let FDC test a change on live traffic
+
+By default, FDC only gives [advice](#ask-fdc-what-to-change), which adds no work to your requests. If you'd rather have FDC test a change and keep it only when it wins, allow it in `control.toml`. There are two ways:
+
+| | Bounded trials | Execution trials |
+| --- | --- | --- |
+| What FDC compares | Two ways to handle a request, using groups that are already running | Your running setup and a copy on a worker with different settings |
+| What you need | At least two ready groups for the model | Another worker with the feature on and room for the copy |
+| Where you set it | `[autonomous_optimization]` | `[[execution_trials.candidates]]` |
+
+Both need limits from you. Testing stops when it reaches them.
+
+### Bounded trials
+
+FDC handles some requests the usual way and similar ones the new way, then compares the results. You list what it may try. This example tests the prefill and decode split:
+
+```toml
+performance_enhancements_add = ["pd_disaggregation"]   # At the top, and in every worker.toml too.
+
+[autonomous_optimization]
+mode = "bounded_trials"                    # The default, "suggest", only gives advice.
+families = ["multi_group_treatments"]
+authorized_treatments = ["pd_disaggregation"]
+minimum_matched_samples = 20               # Comparisons FDC needs before it decides.
+max_exploration_loss_nanos = 500000000     # How much slower one test answer may be: 0.5 seconds.
+cumulative_budget_nanos = 20000000000      # Total time testing may cost: 20 seconds.
+```
+
+FDC keeps the change only if it's at least 5% better on one measure and no worse on the others. You can adjust both limits. It keeps checking a winner, and goes back to your usual setup if the winner gets worse.
+
+FDC can also test drafting, aLoRA prompt reuse, saving new prompt blocks to disk, and other dispatch strategies. Saving blocks to disk also needs `storage_write_authorized = true`, because it writes more to your SSD. See [what each one needs](/fdc-cli/reference/configuration/#let-control-run-bounded-trials).
+
+### Execution trials
+
+An execution trial tests a worker feature. Turn the feature on for a spare worker and leave it off where the model runs now. FDC copies one worker's share of the model to the spare. With `baseline_mode = "incumbent"`, your running setup keeps serving beside the copy, and FDC compares the two on matching requests.
+
+Choose what counts as better with `policy_metric`:
+
+| `policy_metric` | What has to improve |
+| --- | --- |
+| `ttft` | Time to the first token |
+| `complete_answer` | Time to the whole answer |
+| `itl` | The gap between tokens |
+| `goodput` | Tokens per second over the whole answer |
+
+If the copy wins, it serves the kind of request you tested, and your existing setup serves everything else. FDC keeps watching. If the copy gets worse later, FDC lets it finish its requests and closes it. Your existing setup isn't touched.
+
+Set `max_deployment_exploration_loss_nanos` to cap the total for all the trials on a deployment. FDC saves that total, so restarting control doesn't reset it. Copy the [full example](/fdc-cli/reference/configuration/#trial-a-feature-on-live-traffic).
 
 ## Tune the network
 

@@ -45,17 +45,17 @@ An aLoRA adapter takes effect only after a trigger in the prompt. Everything bef
 
 The gain depends on how much text comes before the trigger and how many requests share it. Put the stable text first and the trigger as late as you can.
 
-aLoRA reuse builds on `exact_prefix_reuse`, and both need a block size. Set all three in each worker's `worker.toml`, with `performance_enhancements` at the top, before any table:
+Add the feature and a block size in each worker's `worker.toml`. Put `performance_enhancements_add` at the top, before any table:
 
 ```toml
-performance_enhancements = ["exact_prefix_reuse", "alora_effective_prefix_reuse"]
+performance_enhancements_add = ["alora_effective_prefix_reuse"]
 
 [process]
 runtime_prefix_block_tokens = 64
 ```
 
-Your list replaces the engine's defaults, so leaving out `exact_prefix_reuse` turns it off. If you already have a list or a `[process]` table, add these entries to it. FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`, and the value has to fit within `runtime_context_tokens`.
+Your other defaults stay on, including `exact_prefix_reuse`, which aLoRA reuse needs. If you already have a `performance_enhancements_add` list or a `[process]` table, add these entries to it. If your file has an exact `performance_enhancements` list instead, add both names there, because you can't use the two settings together. FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`, and the value has to fit within `runtime_context_tokens`.
 
 This is a worker setting, so control doesn't need it. Restart the workers to apply it. It's off until you add it. [See the performance settings](/fdc-cli/reference/configuration/#performance)
 
-With a block size set, `exact_prefix_reuse` covers ordinary repeat prompts. To turn every optimization off for a baseline, set `performance_enhancements = []`. To see what the aLoRA setting adds, replay the same requests with and without `alora_effective_prefix_reuse` in the list and [compare the time to first token](/fdc-cli/models/execution-and-tuning/#measure-the-change).
+With a block size set, `exact_prefix_reuse` covers ordinary repeat prompts. To turn every optimization off for a baseline, replace the `performance_enhancements_add` line with `performance_enhancements = []`. To see what the aLoRA setting adds, replay the same requests with and without `alora_effective_prefix_reuse` and [compare the time to first token](/fdc-cli/models/execution-and-tuning/#measure-the-change).

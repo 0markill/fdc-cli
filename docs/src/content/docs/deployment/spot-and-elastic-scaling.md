@@ -52,7 +52,7 @@ Build one image and use it in every example below. It needs:
 
 - FDC with the host components.
 - `/etc/fdc/host.toml` with a `[worker]` section and no `[control]` section, so the node starts only a worker.
-- The `worker.toml` it points to. Set `[control]` to `mode = "static"` with your control machine in `endpoints`. Set `[security]` to the `worker-cert.pem`, `worker-key.pem`, and `ca-cert.pem` that `fdc join` saves in `~/.fdc/contexts/default/`. [See the fields](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins).
+- The `worker.toml` it points to. Set `[control]` to `mode = "static"` with your control machine in `endpoints`. Set `[security]` to the `worker-cert.pem`, `worker-key.pem`, and `ca-cert.pem` that `fdc join` saves in `~/.fdc/contexts/default/`. [See the fields](/fdc-cli/networking-and-scale/networks-and-join-keys/#write-the-worker-config-yourself). `fdc join` also writes a starter config to `~/.fdc/hosts/default/`. These examples don't use it, because your image already has one.
 - A boot step that writes a unique `worker_id` into `worker.toml` and creates a new key file for `[identity].peer_key_ref` before the host starts. Nodes built from one image would otherwise share an identity.
 - An `[ephemeral]` section in `worker.toml`, so the worker watches for its reclaim notice and drains by itself. It's opt-in:
 
@@ -123,7 +123,7 @@ Pick the kind of key that matches how your nodes start.
 fdc invite create --ttl 3600 --max-uses 1 --role worker --pool spot-gpu
 ```
 
-**One key for the whole group.** A reusable key lasts until its TTL runs out, and you approve each worker that uses it. Until you do, the node's `fdc join` output ends with `(worker approval pending)`.
+**One key for the whole group.** A reusable key lasts until its TTL runs out, and you approve each worker that uses it. Until you do, the node's `fdc join` output says `(worker approval pending)`.
 
 ```sh
 fdc invite create --ttl 86400 --role worker --pool spot-gpu

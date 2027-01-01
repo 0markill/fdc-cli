@@ -15,7 +15,7 @@ Each setup on this page combines features FDC already has. You get the commands 
 | [Run a model too big for one machine](#a-model-too-big-for-one-machine) | Any mix of Macs, NVIDIA GPUs, and CPU servers |
 
 :::note[Steps marked "main branch"]
-These use code that landed after v0.4.1, so they aren't in the v0.4.1 download. They are decision models, gateway routes to your own clusters, `kv_creation_tier_placement`, `bounded_draft_kv`, and `branched_eagle3`. Everything else on this page is in v0.4.1. [Read about the changes since v0.4.1](/fdc-cli/releases/whats-new/#on-the-engines-main-branch)
+These use code that landed after v0.4.1, so they aren't in the v0.4.1 download. They are decision models, gateway routes to your own clusters, `kv_creation_tier_placement`, `bounded_draft_kv`, and `branched_eagle3`. `fdc advise`, `performance_enhancements_add`, and the worker config that `fdc join` writes are new since v0.4.1 too. Everything else on this page is in v0.4.1. [Read about the changes since v0.4.1](/fdc-cli/releases/whats-new/#on-the-engines-main-branch)
 :::
 
 ## Home automation
@@ -51,12 +51,19 @@ Run control on a machine that stays on, and [give it an address on your network]
 fdc invite create --ttl 3600 --max-uses 1 --role worker
 ```
 
-On the new machine, join, [write its worker config](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins), and start it:
+On the new machine, join. FDC writes a config for the worker:
 
 ```sh
 fdc join --key-file ./join-key.txt --role worker
-fdc host start --config ./config/host.toml
 ```
+
+[Set its network address](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins) in `~/.fdc/hosts/default/worker.toml`, then start it:
+
+```sh
+fdc host start --config ~/.fdc/hosts/default/host.toml
+```
+
+As you add machines, run `fdc advise`. It measures your cluster and [tells you what to change](/fdc-cli/models/execution-and-tuning/#ask-fdc-what-to-change).
 
 To free a gaming PC before you play, run `fdc host drain WORKER_ID --deadline-millis 30000`, then stop the host. To share only part of its memory, [set a limit](/fdc-cli/networking-and-scale/hosts-and-hardware/#placement-and-limits).
 
@@ -444,7 +451,7 @@ FDC uses the machines that join, and your cloud's autoscaler starts and stops th
 | A mixture-of-experts model doesn't fit | Keeps recently used experts in memory and reads the rest from the SSD | `moe_expert_caching` and `uncached_direct_weight_io` |
 | A Llama or Qwen3.5 model doesn't fit | Reads every layer from the SSD for each token | `streaming_weight_residency` and `uncached_direct_weight_io` |
 
-Add the names to [`performance_enhancements`](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) in `worker.toml`. Your list replaces the defaults, so keep `exact_prefix_reuse` in it.
+Add both names to [`performance_enhancements_add`](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) at the top of `worker.toml`. Your other defaults stay on.
 
 If you can add a machine on the same network, try that before the SSD. A 42 GB model on a 7 GB/s drive takes at least 6 seconds per token, which can suit an overnight job but not a chat. Try your own machines in the [simulator](/fdc-cli/interactive-simulator/) first.
 

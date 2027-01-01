@@ -34,8 +34,12 @@ These landed after v0.4.1. They're in the [engine source](https://github.com/0ma
 - **New prompt blocks saved to disk.** `kv_creation_tier_placement` writes a block to the SSD when it's made instead of waiting for it to be reused. [Save new prompt blocks](/fdc-cli/models/execution-and-tuning/#save-new-prompt-blocks-to-disk-right-away)
 - **Drafting on long prompts.** `bounded_draft_kv` keeps a small draft model working after the prompt outgrows its context. [Draft on long prompts](/fdc-cli/models/execution-and-tuning/#draft-on-prompts-longer-than-the-draft-models-context)
 - **Branched EAGLE-3.** `branched_eagle3` guesses several next tokens at once and checks them in one pass. [Try several next tokens](/fdc-cli/models/execution-and-tuning/#try-several-next-tokens-with-eagle-3)
+- **Change one feature, keep the defaults.** `performance_enhancements_add` and `performance_enhancements_remove` adjust the defaults, so you don't have to list everything you want to keep. [Turn features on](/fdc-cli/models/execution-and-tuning/#turn-features-on)
+- **Advice as you grow.** `fdc advise` measures your cluster and tells you what to change as you add machines or your traffic shifts. [Ask FDC what to change](/fdc-cli/models/execution-and-tuning/#ask-fdc-what-to-change)
+- **Easier second machine.** `fdc join --role worker` writes the worker's config, and hosts newly made with `fdc create --model` accept it and share requests between copies. [Start a worker after it joins](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins)
+- **Tests on live traffic.** Let FDC try a change within limits you set, and keep it only while it wins. Your current setup keeps running. [Let FDC test a change](/fdc-cli/models/execution-and-tuning/#let-fdc-test-a-change-on-live-traffic)
 
-The last three are off until you name them in `worker.toml`.
+`kv_creation_tier_placement`, `bounded_draft_kv`, and `branched_eagle3` are off until you name them in `worker.toml`. Tests on live traffic are off until you set them up in `control.toml`.
 
 ## Also in v0.4
 

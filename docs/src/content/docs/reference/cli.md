@@ -1,6 +1,6 @@
 ---
 title: CLI reference
-description: Syntax and behavior for all 27 top-level FDC commands.
+description: Syntax and behavior for all 28 top-level FDC commands.
 ---
 
 Add `--help` to any command, such as `fdc deploy --help`, to see the flags in your installed version. In the examples, replace values such as `DEPLOYMENT_ID` with your own.
@@ -23,6 +23,8 @@ fdc create --model /path/to/my-model.gguf
 With `--model`, FDC sets up credentials, etcd, control, and a worker on this machine, then serves the file under its own name. Here that's `my-model`. Everything listens on loopback, so only this machine can reach it. Leave the command running while you use the network.
 
 FDC writes the config files to `~/.fdc/hosts/default/`, or to a folder named after your `--context`. To change a setting, stop the command, edit `worker.toml`, `control.toml`, or `policy.toml` there, and run it again.
+
+A new host is ready for more machines. Its worker pool takes any approved worker with the label `pool = "local"`, which [fdc join](#fdc-join) gives each new worker, and requests go to the copy with the least work waiting (`strategy = "least_predicted_work"`). FDC doesn't change the files of a host you already have.
 
 To choose the addresses, roles, or limits yourself, start from a host file:
 
@@ -48,7 +50,61 @@ fdc join --key-file ./join-key.txt --role client
 
 Use `--key-file` to read a saved key or `--stdin` to read a line from standard input. With neither flag, FDC reads `FDC_JOIN_KEY`. The `--role` choices are `client`, `worker`, and `client+worker`. The default is `client`, and the key must grant the role you ask for.
 
-FDC saves the connection and its credentials in your active context, which has to be empty. To keep an existing connection, name a new context with `--context`. A client is ready for [fdc run](#fdc-run) as soon as it joins. A worker also needs a [worker config](/fdc-cli/networking-and-scale/networks-and-join-keys/#invite-and-enroll-a-device), and the output ends with `(worker approval pending)` if an operator has to approve it first.
+FDC saves the connection and its credentials in your active context, which has to be empty. To keep an existing connection, name a new context with `--context`. A client is ready for [fdc run](#fdc-run) as soon as it joins.
+
+With `worker` or `client+worker`, FDC also writes a host file that runs just a worker, in `~/.fdc/hosts/default/` or a folder named after your context. The worker has its own ID and the label `pool = "local"`, and it connects to your control with the certificates it got when it joined. The output shows where the file is, and says `(worker approval pending)` if an operator has to approve the worker first.
+
+```sh
+fdc join --key-file ./join-key.txt --role worker
+fdc host start --config ~/.fdc/hosts/default/host.toml
+```
+
+The generated addresses only work on this machine. Before you start a worker on a separate machine, [set addresses the other machines can reach](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins). If that folder already exists, FDC leaves it as it is and says so. The device has still joined.
+
+## fdc advise
+
+See what to change as your cluster grows or its traffic shifts.
+
+```sh
+fdc advise
+fdc advise --deployment my-model --watch
+```
+
+FDC looks at measured traffic, what your workers can do, and each deployment's current settings. It can suggest adding copies, switching the dispatch strategy once several groups are ready, or adding a performance feature that fits your traffic. With nothing to suggest, it prints `No current recommendations.` You need operator access to the network.
+
+Each suggestion shows:
+
+- its ID, and the policy revision it was based on
+- what FDC measured, and whether that evidence is `complete`, `partial`, or `evidence_unavailable`
+- anything in the way, such as too few ready groups
+- what to do, with the exact config lines or update
+- how you can apply it
+
+| Shown as | How to apply it |
+| --- | --- |
+| `live_policy_update` | Use `--apply`. The cluster keeps running. |
+| `config_restart_required` | Edit the config file it names, then restart that role. |
+| `suggest_only` | Follow the guidance. There's nothing for FDC to apply. |
+
+To apply a live update, preview it with `--dry-run` first:
+
+```sh
+fdc advise --apply --id RECOMMENDATION_ID --dry-run
+fdc advise --apply --id RECOMMENDATION_ID
+```
+
+FDC makes that one capacity or policy change and prints `Applied` with the ID. If the deployment has changed since the advice was given, control refuses the update. Run `fdc advise` again for a fresh suggestion.
+
+| Flag | When to use it |
+| --- | --- |
+| `--deployment <ID or name>` | See advice for one deployment, by ID or public model name. |
+| `--json` | Get the same details as JSON for a script. You can't combine it with `--apply`. |
+| `--watch` | Keep running and print new advice as machines join or traffic changes. It works with `--deployment` and `--json`. |
+| `--id <ID>` | Pick one suggestion. |
+| `--apply` | Make one live change. You can leave out `--id` when there's only one live suggestion. |
+| `--dry-run` | With `--apply`, show the exact update without sending it. |
+
+To let FDC test changes itself, within limits you set, see [how to test a change on live traffic](/fdc-cli/models/execution-and-tuning/#let-fdc-test-a-change-on-live-traffic).
 
 ## fdc apply
 

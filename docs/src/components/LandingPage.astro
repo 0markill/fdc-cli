@@ -62,6 +62,7 @@ const features = [
     title: 'On by default',
     intro: 'These work once your machines are connected.',
     items: [
+      ['Advice as you grow', '/fdc-cli/models/execution-and-tuning/#ask-fdc-what-to-change', 'FDC measures your cluster and tells you what to turn on as you add machines or your traffic changes. You see the numbers behind each suggestion and the exact change to make.', 'fdc advise'],
       ['Split a model across machines', '/fdc-cli/networking-and-scale/hosts-and-hardware/', 'NVIDIA GPUs, Macs and CPU servers each run some of the model’s layers. Every extra machine adds a network hop.', 'fdc join --key-file ./join-key.txt --role worker'],
       ['Prompt reuse', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'FDC keeps its work on the start of a prompt and reuses it when the same text comes back. `fdc create --model` sets this up. In your own `worker.toml`, set the block size.', 'runtime_prefix_block_tokens = 64'],
       ['Refuse late work', '/fdc-cli/deployment/spot-and-elastic-scaling/#what-happens-when-a-node-is-reclaimed', 'When another machine takes over a reply, FDC ignores anything the old one still sends. There’s nothing to set.'],
@@ -69,14 +70,14 @@ const features = [
   },
   {
     title: 'Opt-in performance features',
-    intro: 'Add the name to `performance_enhancements` at the top of `worker.toml` and restart. The first three go in `control.toml` too.',
+    intro: 'Add the name to `performance_enhancements_add` at the top of `worker.toml` and restart. Your defaults stay on. The first three go in `control.toml` too.',
     items: [
       ['Drafting', '/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify', 'A fast helper guesses the next few words and your model checks them together. It also needs a `[speculative]` table in `control.toml`. Wrong guesses waste work.', '"speculative_decoding"'],
       ['Separate prompt reading', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'One group reads long prompts while another writes replies. Each request is copied between them once, so use a fast link.', '"pd_disaggregation"'],
       ['Share one very long prompt', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Several machines each read part of the same prompt, so the reply starts sooner. They need a fast link too.', '"ring_context_parallel_prefill"'],
       ['Read layers from the SSD', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'Runs Llama and Qwen3.5 models that don’t fit in memory. Every word waits for the disk. Add `uncached_direct_weight_io` too.', '"streaming_weight_residency"'],
       ['Load experts as needed', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'Mixture-of-experts models use a few parts, called experts, per word. FDC caches recent ones and reads the rest from the SSD.', '"moe_expert_caching"'],
-      ['Prompt reuse across aLoRA adapters', '/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora', 'An aLoRA adapter starts working partway through a prompt. When you switch adapters, FDC doesn’t read the text before that point again. Keep `exact_prefix_reuse` in the list.', '"alora_effective_prefix_reuse"'],
+      ['Prompt reuse across aLoRA adapters', '/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora', 'An aLoRA adapter starts working partway through a prompt. When you switch adapters, FDC doesn’t read the text before that point again.','"alora_effective_prefix_reuse"'],
     ],
   },
   {
@@ -87,7 +88,9 @@ const features = [
       ['Gateway', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'One HTTPS address that picks a specialist or cluster for each request. It’s another service to run.', 'fdc gateway serve --config ./gateway.toml'],
       ['Checkpoints', '/fdc-cli/deployment/spot-and-elastic-scaling/#turn-on-checkpoints', 'Save encrypted progress so another machine can finish a reply. Saving uses some bandwidth and storage. Set it in `worker.toml`.', '[state.checkpoint]'],
       ['Spot instances', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Run workers on cheap cloud GPUs that can be taken back. A worker stops taking requests when the notice arrives. Set it in `worker.toml`.', '[ephemeral]'],
-      ['Several copies of a model', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Spread requests across copies. Give related requests the same `prompt_cache_key`, and FDC prefers the copy that has already read the text they share. Set it in `policy.toml`.', 'strategy = "least_predicted_work"'],
+      ['Several copies of a model', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Spread requests across copies. Give related requests the same `prompt_cache_key`, and FDC prefers the copy that has already read the text they share. New `fdc create` hosts are set up for this. On others, set it in `policy.toml`.', 'strategy = "least_predicted_work"'],
+      ['Test a change on live traffic', '/fdc-cli/models/execution-and-tuning/#bounded-trials', 'FDC tries a change on a few matching requests, within time limits you set. It keeps the change only while it beats your current setup. Set it in `control.toml`.', '[autonomous_optimization]'],
+      ['Test a worker feature side by side', '/fdc-cli/models/execution-and-tuning/#execution-trials', 'FDC runs a copy with the new setting beside your current setup and compares them. If the copy gets slower later, FDC closes only the copy. Set it in `control.toml`.', 'baseline_mode = "incumbent"'],
       ['Relay', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Connect machines behind home routers and firewalls. Relayed traffic is slower than a direct connection.', 'fdc relay serve --config ./relay.toml'],
       ['Background jobs', '/fdc-cli/workloads-and-security/deadline-jobs/', 'Queue work with a deadline and collect the result later.', 'fdc job submit'],
     ],
@@ -117,7 +120,7 @@ const integrations = [
 
     <div class="lp-pitch">
       <p>
-        FDC serves open-weight models, such as Llama and Qwen, on computers you control. Start with one laptop. When a model is too big for it, add a gaming PC, a Mac or a server, and FDC splits the model between them.
+        FDC serves open-weight models, such as Llama and Qwen, on computers you control. Start with one laptop. When a model is too big for it, add a gaming PC, a Mac or a server, and FDC splits the model between them. As you grow, FDC measures your cluster and tells you what to turn on.
       </p>
       <p>
         Your apps connect through the OpenAI or Anthropic API. FDC is built in Rust, encrypts traffic between your machines, and lets in only the devices you invite.
@@ -187,7 +190,7 @@ const integrations = [
         </div>
       ))}
     </div>
-    <p class="lp-note">When you write your own <code>performance_enhancements</code> list, FDC turns on only what’s in it. Include <code>exact_prefix_reuse</code> to keep prompt reuse. <a href="/fdc-cli/reference/configuration/#performance">See the performance settings</a></p>
+    <p class="lp-note">To turn off a default, name it in <code>performance_enhancements_remove</code>. To choose every feature yourself, write a <code>performance_enhancements</code> list instead, and FDC turns on only what’s in it. <a href="/fdc-cli/reference/configuration/#performance">See the performance settings</a></p>
   </section>
 
   <section class="lp-workflow" aria-labelledby="lp-workflow">

@@ -70,11 +70,16 @@ Create a single-use key:
 fdc invite create --ttl 3600 --max-uses 1 --role worker
 ```
 
-Save the key as `join-key.txt` on the second machine. Install FDC there as in step 1, then join and start [its worker config](/fdc-cli/reference/configuration/#worker):
+Save the key as `join-key.txt` on the second machine. Install FDC there as in step 1, then join:
 
 ```sh
 fdc join --key-file ./join-key.txt --role worker
-fdc host start --config ./config/host.toml
+```
+
+FDC writes the worker's config for you. Open `~/.fdc/hosts/default/worker.toml` and [set an address your other machines can reach](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins), then start the worker:
+
+```sh
+fdc host start --config ~/.fdc/hosts/default/host.toml
 ```
 
 Back on the first machine, check that the worker is connected:
@@ -83,6 +88,8 @@ Back on the first machine, check that the worker is connected:
 fdc devices list
 fdc status
 ```
+
+Once your apps are sending requests, run `fdc advise`. It measures your cluster and [tells you what to change](/fdc-cli/models/execution-and-tuning/#ask-fdc-what-to-change).
 
 ## Next
 

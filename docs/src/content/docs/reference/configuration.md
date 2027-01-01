@@ -18,7 +18,7 @@ Each file below is complete. Copy it, change the names, paths, and IDs, and keep
 | [`relay.toml`](#relay) | None | A meeting point for machines behind NAT |
 | `integration.toml` | 1 | How FDC launches a client. See the [plugin manifest guide](/fdc-cli/integrations/custom-plugins/). |
 
-`fdc create --model` writes the host, control, worker, deployment, and policy files for you, with certificates, in `~/.fdc/hosts/<context>/`. Write your own when you run roles on separate machines.
+`fdc create --model` writes the host, control, worker, deployment, and policy files for you, with certificates, in `~/.fdc/hosts/<context>/`. When a machine joins as a worker, `fdc join` writes its host and worker files there too. Write your own when you need something different.
 
 **How to read the examples**
 
@@ -68,8 +68,9 @@ fdc apply ./config/host.toml --dry-run
 ```toml
 schema_version = 2
 
-# Optional. Leave this out to get the engine's defaults. [] turns every feature off.
-# performance_enhancements = []
+# Optional. Leave both out to get the engine's defaults. See Performance below.
+# performance_enhancements_add = ["pd_disaggregation"]            # Defaults, plus these.
+# performance_enhancements_remove = ["pipelined_prompt_forecast"]  # Defaults, without these.
 
 # A UUIDv7. Give every control server its own.
 control_node_id = "018f0000-0000-7000-8000-000000000001"
@@ -368,7 +369,7 @@ clock_uncertainty_millis = 250           # How far apart your machines' clocks c
 
 ### Draft ahead with speculative decoding
 
-This table sets how [drafting](/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify) guesses tokens and when it stops. The table does nothing by itself. Also add `speculative_decoding` to [`performance_enhancements`](#performance) in both `control.toml` and `worker.toml`.
+This table sets how [drafting](/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify) guesses tokens and when it stops. The table does nothing by itself. Also add `speculative_decoding` to [`performance_enhancements_add`](#performance) in both `control.toml` and `worker.toml`.
 
 Every field is required, except the ones marked optional. Values ending in `_milli` are thousandths, so `250` means 25%.
 
@@ -427,7 +428,7 @@ target_artifact_digest = "sha256:TARGET_SHA256"   # The model it drafts for.
 # device_ids = ["CUDA0"]                 # Optional. Where the head runs.
 ```
 
-Two worker features change how drafting runs. Both are off until you name them in the worker's [`performance_enhancements`](#performance), next to `speculative_decoding`:
+Two worker features change how drafting runs. Both are off until you name them in the worker's [`performance_enhancements_add`](#performance), next to `speculative_decoding`:
 
 - `bounded_draft_kv` works with `strategy = "draft_model"`. It has no settings of its own. FDC works out how much to keep from the draft model's context length.
 - `branched_eagle3` works with `strategy = "eagle3"`. In `[speculative]`, set `max_width` and `max_nodes` above 1 and `tree_branch_threshold_rtt_micros = 0`. In the worker's `[process]` table, set `runtime_pool_tokens`.
@@ -436,11 +437,11 @@ Two worker features change how drafting runs. Both are off until you name them i
 
 ### Trial a feature on live traffic
 
-A trial sends a few matching requests through a feature, compares them with the rest, and keeps the feature only if it wins. Every limit is required, so a trial can't cost more than you allow.
+An execution trial copies one worker's share of a model to another worker that has the feature you want to try. It sends a few matching requests through the copy, compares them with the rest, and keeps the copy only if it wins. Add one `[[execution_trials.candidates]]` block for each thing to try. FDC runs them in order.
 
 ```toml
 [[execution_trials.candidates]]
-performance_enhancements = ["native_output_handoffs"]   # What to try.
+performance_enhancements = ["owned_group_handoffs"]     # What to try.
 # cpu_variants = false                                  # Optional. Only workers with this on or off.
 # Optional. Start once this phase takes this long. Phases: queue_wait, compute_wait,
 # group_lock, group_send, input_wait, mixed_delta_copy, entry_credit.
@@ -459,7 +460,8 @@ entry_occupancy_min = 0                  # Requests already running on the first
 entry_occupancy_max = 4
 
 # What counts as a win.
-policy_metric = "complete_answer"        # "ttft" or "complete_answer".
+baseline_mode = "incumbent"              # Optional. "disabled" (default) or "incumbent".
+policy_metric = "complete_answer"        # "ttft", "complete_answer", "itl", or "goodput".
 minimum_improvement_ppm = 50000          # Parts per million. 50000 is 5%.
 confidence_error_ppm = 50000             # Accept a 5% chance of a wrong call.
 observation_window_millis = 600000       # 10 minutes.
@@ -468,11 +470,76 @@ minimum_successes_per_side = 50
 # Where it stops.
 max_ttft_millis = 5000
 max_complete_answer_millis = 60000
+# max_itl_millis = 100                   # Optional. Longest gap between tokens.
 max_trial_admissions = 200               # More than minimum_successes_per_side.
 max_exploration_loss_nanos = 12000000000000   # Total time at risk. 200 minutes.
+# Optional. The total for every trial on a deployment. Saved in etcd, so a restart doesn't reset it.
+max_deployment_exploration_loss_nanos = 24000000000000   # 400 minutes.
 ```
 
-List the same feature in the worker's `performance_enhancements`, so there are workers to try it on.
+Every limit is required unless it's marked optional. `policy_metric` is the goal: time to the first token (`ttft`), time to the whole answer (`complete_answer`), the gap between tokens (`itl`), or tokens per second over the whole answer (`goodput`).
+
+`baseline_mode` chooses what the copy has to beat:
+
+| `baseline_mode` | What FDC compares with | After a win |
+| --- | --- | --- |
+| `incumbent` | Your setup as it runs now. It keeps serving throughout. | The copy serves the kind of request you tested, and your setup serves the rest. FDC keeps checking, and closes only the copy if it gets worse. |
+| `disabled` | The same model with these worker features off. FDC reloads the serving group that way first. | The copy replaces that part of the group. |
+
+If you have several candidates, give them all the same `baseline_mode` and `max_deployment_exploration_loss_nanos`.
+
+Add the feature to `performance_enhancements_add` on at least one worker that has room for the copy. With `incumbent`, leave it off on the worker that runs the model now, or both sides will be the same. The feature in this example, `owned_group_handoffs`, also needs `owned_handoff_bytes` in that worker's `[network]` table.
+
+These worker features can be tested: `subfloor_prompt_chunks`, `owned_group_handoffs`, `concurrent_group_sends`, `native_output_handoffs`, `compute_transfer_overlap`, `lossless_activation_coding`, `exact_prefix_reuse`, `traffic_classes`, and, once control has a `[speculative]` table and the feature on, `speculative_decoding`.
+
+### Let control run bounded trials
+
+`[autonomous_optimization]` lets control test another way to handle requests, using groups that are already running. Without this table, or with `mode = "suggest"`, control only gives [advice](/fdc-cli/models/execution-and-tuning/#ask-fdc-what-to-change) and adds no work to your requests.
+
+```toml
+[autonomous_optimization]
+mode = "bounded_trials"                  # "suggest" (default) or "bounded_trials".
+
+# What control may test.
+families = ["multi_group_treatments"]    # Also "speculation" and "dispatch_strategy".
+authorized_treatments = ["pd_disaggregation"]
+# allowed_dispatch_strategies = ["power_of_two_work_v1"]   # Optional. For "dispatch_strategy".
+# storage_write_authorized = true        # Optional. Default false. Needed for kv_creation_tier_placement.
+
+# What testing may cost. 1000000000 nanoseconds is 1 second.
+max_exploration_loss_nanos = 500000000   # The most one test answer may run over its match.
+cumulative_budget_nanos = 20000000000    # Optional. Total per deployment. Default max_exploration_loss_nanos.
+minimum_matched_samples = 20             # Comparisons needed before control decides.
+
+# What counts as a win, in hundredths of a percent. 500 is 5%.
+# required_improvement_bps = 500         # Optional. Default 500. 1 to 10000.
+# How much worse a winner may be on each measure. Optional. Default 0, no worse at all.
+# max_ttft_regression_bps = 0            # Time to the first token.
+# max_itl_regression_bps = 0             # Gap between tokens.
+# max_complete_regression_bps = 0        # Time to the whole answer.
+# max_goodput_regression_bps = 0         # Tokens per second. At most 10000.
+
+# max_regimes = 16                       # Optional. Kinds of request to track at once. 1 to 256.
+```
+
+Every test needs at least two ready groups for the model. Some need more:
+
+| What to test | `families` | Where to list it | What has to be ready |
+| --- | --- | --- | --- |
+| `pd_disaggregation`, `ring_context_parallel_prefill` | `multi_group_treatments` | `authorized_treatments` | The feature added in control and every worker |
+| `alora_effective_prefix_reuse`, `kv_creation_tier_placement` | `multi_group_treatments` | `authorized_treatments` | One group with the feature on and another with it off |
+| `speculative_ngram`, `speculative_suffix` | `speculation` | `authorized_treatments` | One group with drafting on and another with it off |
+| `least_predicted_work`, `power_of_two_work_v1`, `min_predicted_ttft_v1` | `dispatch_strategy` | `allowed_dispatch_strategies` | A `strategy` in `policy.toml` other than `static_one_group` |
+
+`kv_creation_tier_placement` writes more to your SSD, so control refuses it unless `storage_write_authorized = true`. `execution_trials` and `measured_moves` are valid family names too, but listing them here doesn't start anything. Set up execution trials [in their own block](#trial-a-feature-on-live-traffic).
+
+**Set the budget.** Make `cumulative_budget_nanos` at least `max_exploration_loss_nanos` times `minimum_matched_samples`, or no test starts. In the example, that's 0.5 seconds times 20, or 10 seconds.
+
+**Test dispatch strategies on their own.** They use the limits differently. Control sets aside the whole request deadline for each test request and takes it from `max_exploration_loss_nanos`. With a 60-second deadline and 20 samples, set `max_exploration_loss_nanos` to at least `1200000000000` and leave out `cumulative_budget_nanos`, which then uses the same value. The `_bps` settings don't apply: a new strategy has to be faster to the first token and no worse on anything else.
+
+**What happens after a win.** Control uses the winner for that kind of request and keeps checking it. If the winner gets worse, control goes back to what you had. Background jobs and saved sessions are never part of a test.
+
+Control saves what each test may cost before it starts, and doesn't give unused time back. After control restarts, testing waits until the deployment's policy changes.
 
 ## Worker
 
@@ -481,10 +548,11 @@ List the same feature in the worker's `performance_enhancements`, so there are w
 ```toml
 schema_version = 2
 
-# Optional. Leave this out to get the engine's defaults. [] turns every feature off.
-# performance_enhancements = ["exact_prefix_reuse"]
+# Optional. Leave both out to get the engine's defaults. See Performance below.
+# performance_enhancements_add = ["pd_disaggregation"]          # Defaults, plus these.
+# performance_enhancements_remove = ["coalesced_prefix_copy"]   # Defaults, without these.
 
-# A UUIDv7. Give every worker its own, and list it in policy.toml.
+# A UUIDv7. Give every worker its own. policy.toml picks workers by this ID or by label.
 worker_id = "018f0000-0000-7000-8000-000000000003"
 
 [identity]
@@ -707,7 +775,7 @@ nvme_reuse_threshold = 2                         # Write a block once it has bee
 nvme_max_in_flight_writes = 2
 ```
 
-To write blocks to disk when they're first made, instead of waiting for `nvme_reuse_threshold`, add `kv_creation_tier_placement` to the worker's [`performance_enhancements`](#performance). It needs every setting above, and does nothing without the disk tier. See [how it decides what to write](/fdc-cli/models/execution-and-tuning/#save-new-prompt-blocks-to-disk-right-away).
+To write blocks to disk when they're first made, instead of waiting for `nvme_reuse_threshold`, add `kv_creation_tier_placement` to the worker's [`performance_enhancements_add`](#performance). It needs every setting above, and does nothing without the disk tier. See [how it decides what to write](/fdc-cli/models/execution-and-tuning/#save-new-prompt-blocks-to-disk-right-away).
 
 ### Read models from a bucket
 
@@ -816,10 +884,10 @@ external_route_allowed = false           # false keeps every request in your clu
 
 # Groups of workers. Each pool uses exact_worker_ids or a selector.
 [[worker_pools]]
-name = "local"                           # The deployment's target pool must list exact IDs.
+name = "local"                           # What target_worker_pool in deployment.toml refers to.
 exact_worker_ids = ["018f0000-0000-7000-8000-000000000003"]
 
-# Optional. A pool that follows worker labels.
+# Optional. A pool that follows worker labels, so new workers need no edit here.
 # [[worker_pools]]
 # name = "rack-1"
 # selector = { match_labels = { zone = "rack-1" } }
@@ -842,6 +910,16 @@ fallthrough_on = []
 ```
 
 With several copies of a model, `least_predicted_work` spreads requests across them.
+
+The policy that `fdc create --model` writes for a new host is ready for more machines. Its `local` pool takes any approved worker with the label `pool = "local"`, which `fdc join` gives each new worker, and it uses `least_predicted_work`:
+
+```toml
+[[worker_pools]]
+name = "local"
+selector = { match_labels = { pool = "local" } }
+```
+
+FDC leaves the files of an existing host alone. To get the same result there, edit `policy.toml` yourself. The label alone doesn't give a worker access. It still has to enroll, be approved, and reach control and the model files.
 
 ### Allow an external provider
 
@@ -898,7 +976,7 @@ A context is a saved connection to an FDC network. Each command reads its addres
 | `~/.fdc/contexts/<name>/client.toml` | The operator connection with `schema_version = 1`, `endpoint`, and `[security]`. |
 | `~/.fdc/contexts/<name>/api-origin` | The upstream HTTPS origin for a client launched through FDC. Use the origin alone, such as `https://localhost:8443`, with no path beyond `/`. |
 | `~/.fdc/contexts/<name>/api-token` | The credential for that upstream API. On Unix, use an owner-only regular file with mode `0600` in a private context directory. |
-| `~/.fdc/hosts/<name>/` | The host, control, worker, deployment, and policy files `fdc create --model` writes for that context. |
+| `~/.fdc/hosts/<name>/` | The host, control, worker, deployment, and policy files `fdc create --model` writes for that context. On a machine that joined as a worker, just the host and worker files, written by `fdc join`. |
 | `~/.fdc/plugins/<id>/integration.toml` | An integration you installed for your account. |
 | `~/.fdc/rollback/<id>.json` | The private record FDC uses to undo its integration config changes. |
 | `~/.fdc/publisher.ed25519` | The optional trusted publisher key for updates. `fdc create` requires it when you install signed components. |
@@ -1144,15 +1222,17 @@ grants = []
 
 ## Performance
 
-`performance_enhancements` goes at the top of a worker or control config, before any table. It has three modes:
+These settings go at the top of a worker or control config, before any table:
 
 | What you write | What you get |
 | --- | --- |
 | Nothing | The engine's defaults, limited to what your config supports |
-| A list of names | Exactly those features |
-| `[]` | Every feature off, for a clean baseline |
+| `performance_enhancements_add = ["name"]` | The defaults, plus the features you name |
+| `performance_enhancements_remove = ["name"]` | The defaults, without the features you name |
+| `performance_enhancements = ["name"]` | Only the features you name. Every default is off. |
+| `performance_enhancements = []` | Every feature off, for a clean baseline |
 
-When you leave the list out, these are on:
+These are the defaults:
 
 | Role | On by default |
 | --- | --- |
@@ -1161,21 +1241,24 @@ When you leave the list out, these are on:
 
 Everything else stays off until you name it.
 
-**Use the defaults.** Leave the list out and set a block size, which prompt reuse needs:
+**Use the defaults.** Set a block size, which prompt reuse needs:
 
 ```toml
 [process]
 runtime_prefix_block_tokens = 64
 ```
 
-**Choose the features yourself.** Your list replaces the defaults, so name everything you want. This worker config adds prompt reuse across compatible aLoRA adapters:
+**Add or remove a feature.** Name only what you want to change. FDC keeps the other defaults. This worker config adds prompt reuse across compatible aLoRA adapters, and turns off one of the defaults:
 
 ```toml
-performance_enhancements = ["exact_prefix_reuse", "alora_effective_prefix_reuse"]
+performance_enhancements_add = ["alora_effective_prefix_reuse"]
+performance_enhancements_remove = ["coalesced_prefix_copy"]
 
 [process]
 runtime_prefix_block_tokens = 64
 ```
+
+You can use either line without the other.
 
 **Turn everything off.** Use this as the baseline when you compare results:
 
@@ -1183,7 +1266,18 @@ runtime_prefix_block_tokens = 64
 performance_enhancements = []
 ```
 
-These are excerpts, so add the lines to your existing file. Restart the role to apply a change. With a list of your own, a misspelled name, a repeated name, or a missing setting stops the role from starting.
+These are excerpts, so add the lines to your existing file. Restart the role to apply a change.
+
+Some features need others:
+
+- When you remove a feature, the defaults that depend on it turn off too. Removing `exact_prefix_reuse` also turns off `coalesced_prefix_copy`. In control, removing `measured_placement_selection` also turns off `measured_cut_balance` and `measured_member_search`.
+- When you add a feature, everything it needs has to be on. If something is missing, the role doesn't start. The table below lists what each one needs.
+
+These also stop a role from starting:
+
+- `performance_enhancements` in the same file as `performance_enhancements_add` or `performance_enhancements_remove`, even if a list is empty
+- A misspelled or repeated name, or the same name in both the add and remove lists
+- A feature that belongs to the other role
 
 FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`. The value has to fit within `runtime_context_tokens`.
 
@@ -1195,10 +1289,10 @@ FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`. The value h
 | `branched_eagle3` | Worker only | An EAGLE-3 head tries several next tokens at once instead of one chain | `speculative_decoding` in both files, `strategy = "eagle3"`, an [`[[eagle3_draft]]`](#draft-ahead-with-speculative-decoding) entry, and `runtime_pool_tokens`, with the whole model on one worker |
 | `pd_disaggregation` | Worker and control | One group reads prompts while another writes replies | At least two ready groups for the model, and a fast link between them |
 | `ring_context_parallel_prefill` | Worker and control | Several groups share the reading of one long prompt | A fast link between the groups |
-| `streaming_weight_residency` | Worker only | Runs a Llama or Qwen3.5 model that doesn't fit in memory by reading its layers from the SSD | `uncached_direct_weight_io` in the same list, when the model is bigger than the machine's memory |
+| `streaming_weight_residency` | Worker only | Runs a Llama or Qwen3.5 model that doesn't fit in memory by reading its layers from the SSD | `uncached_direct_weight_io` as well, when the model is bigger than the machine's memory |
 | `moe_expert_caching` | Worker only | Keeps recently used experts of a mixture-of-experts model in memory and reads the rest from the SSD | The same |
-| `kv_creation_tier_placement` | Worker only | New prompt blocks are saved to disk when they're made, not after they've been reused | `exact_prefix_reuse` in the same list, and RAM and disk tiers in [`[state]`](#keep-more-prompts-in-the-cache) |
-| `alora_effective_prefix_reuse` | Worker only | aLoRA adapters share the start of a prompt | `exact_prefix_reuse` in the same list |
+| `kv_creation_tier_placement` | Worker only | New prompt blocks are saved to disk when they're made, not after they've been reused | `exact_prefix_reuse`, which is on by default once you set a block size, and RAM and disk tiers in [`[state]`](#keep-more-prompts-in-the-cache) |
+| `alora_effective_prefix_reuse` | Worker only | aLoRA adapters share the start of a prompt | `exact_prefix_reuse`, which is on by default once you set a block size |
 | `subfloor_prompt_chunks` | Worker and control | Long prompts are read in smaller pieces, so they interrupt active replies for less time | In the policy’s `[inference]` table, `allow_subfloor_chunks = true` and a `target_itl_millis` goal for the gap between tokens |
 | `cpu_variants` | Worker only | The worker picks the packaged build that matches its CPU | Nothing else. The gain depends on your CPU and model, so measure it. |
 | `owned_group_handoffs` | Worker only | Less copying when a worker passes data to the next group | Memory set aside in `[network].owned_handoff_bytes`. When that fills up, the worker copies as usual. |

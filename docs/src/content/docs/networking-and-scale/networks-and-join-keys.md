@@ -79,7 +79,35 @@ Joining fills an empty context. If yours already holds a connection, name a new 
 
 ### Start a worker after it joins
 
-Joining saves the worker's credentials. To run it, start from the `worker.toml` template in the engine package and set these fields:
+When a device joins with `--role worker` or `--role client+worker`, FDC also writes a config that runs just a worker. It goes in `~/.fdc/hosts/default/`, or a folder named after your context:
+
+| File or folder | What it's for |
+| --- | --- |
+| `host.toml` | Starts the worker, and no control service |
+| `worker.toml` | Holds a new worker ID, the label `pool = "local"`, your control's address, and the certificates from joining |
+| `models/` | Model files for this worker |
+
+Hosts made with `fdc create --model` send requests to approved workers that have the `pool = "local"` label, so you don't have to list the worker in `policy.toml`.
+
+The generated addresses only work on the same machine. If this worker runs on a separate machine, edit these lines in the `[network]` table of its `worker.toml` first. Replace `10.0.0.12` with this machine's own address:
+
+```toml
+transports = [{ transport = "quic", listen = "0.0.0.0:7445", advertise = "10.0.0.12:7445" }]
+libp2p_bind = "0.0.0.0:7446"
+libp2p_advertise = "10.0.0.12:7446"
+```
+
+Control and your other workers need reachable addresses too, and control's certificate has to cover the address that workers connect to. Make sure the worker can read the model files the deployment names, then start it:
+
+```sh
+fdc host start --config ~/.fdc/hosts/default/host.toml
+```
+
+If `fdc join` printed `(worker approval pending)`, [approve the worker](#inspect-and-manage-devices) so it can take work. A single-use worker key skips that step unless you created it with `--approve-nodes`.
+
+#### Write the worker config yourself
+
+FDC never replaces a host folder that's already there. In that case, the device still joins, and `fdc join` tells you that it left the files alone. To add the worker to your own config, start from the `worker.toml` template in the engine package and set these fields:
 
 ```toml
 schema_version = 2
@@ -106,8 +134,6 @@ Use the `endpoint` from `client.toml` as the control address. Give every worker 
 ```
 
 Point the `[worker]` section of your host config at this file, then run `fdc host start --config ./config/host.toml`.
-
-If `fdc join` printed `(worker approval pending)`, [approve the worker](#inspect-and-manage-devices) so it can take work. A single-use worker key skips that step unless you created it with `--approve-nodes`.
 
 ## Inspect and manage devices
 
