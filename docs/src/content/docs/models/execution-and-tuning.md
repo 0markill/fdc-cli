@@ -3,11 +3,21 @@ title: Execution and tuning
 description: What each FDC execution feature does when you turn it on, and the tradeoff that decides whether it pays off.
 ---
 
-FDC runs well with no tuning. Pooling and SSD streaming are already on, and exact prefix reuse starts once you give it a block size. This page covers what they do for you, then the features you opt in to when your traffic calls for them.
+FDC runs well with no tuning. Pooling and SSD streaming are already on, and exact prefix reuse starts once you give it a block size. This page covers what each feature does for you and how to choose the ones that fit your traffic.
 
 ## Turn features on
 
-Name opt-in features in `performance_enhancements`, at the top of your worker and control configs and before any table. Your list replaces the worker's default, `exact_prefix_reuse`, so keep that name in it. This worker config reuses repeated prompts and adds aLoRA prefix reuse:
+`performance_enhancements` controls the optimizations. It goes at the top of your worker and control configs, before any table.
+
+| What you write | What you get |
+| --- | --- |
+| Nothing | The engine's defaults, limited to what your config supports |
+| A list of names | Exactly those features |
+| `[]` | Every feature off, for a clean baseline |
+
+Today a worker's default is `exact_prefix_reuse`, and control has none. The next engine release turns on every safe optimization by default, as long as the settings it needs are in place. Until then, name the others yourself. Features that depend on your operating system or need your permission stay opt-in, such as `distributed_philox_sampling`.
+
+Your list replaces the defaults, so name everything you want. This worker config reuses repeated prompts and adds aLoRA prefix reuse:
 
 ```toml
 performance_enhancements = ["exact_prefix_reuse", "alora_effective_prefix_reuse"]
@@ -20,7 +30,7 @@ Both names need `runtime_prefix_block_tokens`. Add it to your existing `[process
 
 The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs/performance-configuration.md) list every name, where it goes, and the settings it reads.
 
-| Your problem | Turn on | What governs the gain |
+| Your problem | What helps | What governs the gain |
 | --- | --- | --- |
 | Replies stream too slowly | [Drafting](#draft-ahead-and-verify) | How often the target accepts a draft, and the round trip to the drafter |
 | Long prompts stall active chats | [Prefill and decode split](#split-prompt-reading-from-replies) | Bandwidth between the two groups |
@@ -47,19 +57,19 @@ Once a model is deployed, `fdc discover` shows its memory tier:
 
 To see whether the model is taking requests, [check its `readiness`](/fdc-cli/models/discovery-and-catalogs/#find-a-model).
 
-**MoE offload** is opt-in. Mixture-of-experts models use a few experts per token, so FDC keeps the busy ones in GPU memory and fetches the others as tokens need them. Speed follows the cache hit rate: steady topics reuse the same experts, and mixed traffic fetches more.
+**MoE offload** runs mixture-of-experts models that don't fit on your GPU. They use a few experts per token, so FDC keeps the busy ones in GPU memory and fetches the others as tokens need them. Speed follows the cache hit rate: steady topics reuse the same experts, and mixed traffic fetches more.
 
 ## Skip repeated prompt work
 
-**Exact prefix reuse** is in the worker's default feature list, and it starts once you set `runtime_prefix_block_tokens` in the worker's `[process]` table. When a request starts with the same tokens as an earlier one, FDC loads the saved KV blocks and reads only what's new, in whole blocks of that size. Coding agents gain the most, because they send the same system prompt and repo context on every turn. Put the stable text first, since reuse stops at the first token that differs.
+**Exact prefix reuse** is on by default, and it starts once you set `runtime_prefix_block_tokens` in the worker's `[process]` table. When a request starts with the same tokens as an earlier one, FDC loads the saved KV blocks and reads only what's new, in whole blocks of that size. Coding agents gain the most, because they send the same system prompt and repo context on every turn. Put the stable text first, since reuse stops at the first token that differs.
 
-**Cache-affine routing** is opt-in. Requests that carry the same `prompt_cache_key` go to the worker group that already holds their prefix. When several arrive together, prefix coalescing computes the shared part once. The tradeoff is balance: a popular key concentrates load on one group.
+**Cache-affine routing** sends requests that carry the same `prompt_cache_key` to the worker group that already holds their prefix. When several arrive together, prefix coalescing computes the shared part once. The tradeoff is balance: a popular key concentrates load on one group.
 
-**aLoRA prefix reuse** is opt-in and builds on exact prefix reuse, so it needs [both names and the block size](#turn-features-on). Switching between compatible adapters keeps the shared prompt warm up to each adapter's trigger. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
+**aLoRA prefix reuse** builds on exact prefix reuse, so a list of your own needs [both names and the block size](#turn-features-on). Switching between compatible adapters keeps the shared prompt warm up to each adapter's trigger. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
 
 ## Draft ahead and verify
 
-Drafting is opt-in. A cheap drafter proposes the next few tokens, and the target checks them all in one parallel pass. It keeps the ones it agrees with and replaces the first miss, so one pass can write several tokens. The target has the final say on every token.
+Drafting needs a [`[speculative]` table](/fdc-cli/reference/configuration/#draft-ahead-with-speculative-decoding) in your control config. A cheap drafter proposes the next few tokens, and the target checks them all in one parallel pass. It keeps the ones it agrees with and replaces the first miss, so one pass can write several tokens. The target has the final say on every token.
 
 With acceptance rate α and k drafted tokens, a pass writes this many tokens on average:
 
@@ -79,15 +89,15 @@ Place remote drafters close to the target. A long round trip costs more than the
 
 ## Split prompt reading from replies
 
-**Prefill and decode split** is opt-in. One group reads prompts and another writes replies, so a long prompt no longer interrupts replies already streaming. The prefill group sends its KV state to the decode group in bulk or a window of layers at a time.
+With the **prefill and decode split**, one group reads prompts and another writes replies, so a long prompt no longer interrupts replies already streaming. The prefill group sends its KV state to the decode group in bulk or a window of layers at a time.
 
 Each request pays for that transfer once. The split pays off when long prompts arrive alongside active chats and the two groups share a fast link. For short prompts or a single user, leave it off.
 
-**Ring context parallelism** is opt-in. Several workers each read part of one very long prompt and pass KV state around a ring. The first token arrives sooner, and the workers need a fast link to each other.
+With **ring context parallelism**, several workers each read part of one very long prompt and pass KV state around a ring. The first token arrives sooner, and the workers need a fast link to each other.
 
 ## Measure the change
 
-Record a baseline, turn on one feature, and replay the same requests. [Turn on metrics](/fdc-cli/workloads-and-security/diagnostics-and-observability/#opentelemetry-genai) and compare:
+Set `performance_enhancements = []` in every worker and control config, restart the roles, and record a baseline. Then name one feature, or remove the line to test the defaults, and replay the same requests. [Turn on metrics](/fdc-cli/workloads-and-security/diagnostics-and-observability/#opentelemetry-genai) and compare:
 
 | Metric | What moves it |
 | --- | --- |

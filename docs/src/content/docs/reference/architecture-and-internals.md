@@ -7,6 +7,41 @@ FDC connects the app you use to the machines that run your models. Follow a requ
 
 ## From request to worker
 
+```mermaid
+flowchart TB
+  accTitle: FDC request architecture
+  accDescr: The client gets a route and a short-lived token from the gateway, whose Mixture-of-LoRAs router ranks models and adapters. The client takes both to control, which admits the request. Prefill workers hand their state to decode workers. An epoch fence in front of the workers drops packets from earlier assignments. Tokens return to the client through control.
+  client[Client]
+  subgraph edge[Gateway, optional]
+    gateway[Route lookup]
+    router[Mixture-of-LoRAs router<br/>ranks models and adapters]
+    gateway --> router
+  end
+  subgraph cell[FDC cluster]
+    control[Control admission<br/>access, capacity, placement]
+    etcd[(etcd<br/>ownership and epochs)]
+    fence{{Epoch fence<br/>drops packets from old epochs}}
+    subgraph workers[Worker groups]
+      direction LR
+      prefill[Prefill workers<br/>read the prompt]
+      decode[Decode workers<br/>tensor-parallel and MoE shards]
+      prefill -->|KV state| decode
+    end
+    control <--> etcd
+    control -->|assignment and its epoch| fence
+    fence --> workers
+  end
+  client -->|1: asks for a route| gateway
+  router -->|2: destination and token| client
+  client -->|3: request| control
+  workers -->|4: tokens| control
+  control -->|5: streamed reply| client
+  class prefill,decode vram
+  class fence fence
+```
+
+Clients inside one cluster skip the gateway and start at step 3. Prefill and decode run on the same workers unless you [split them](/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies).
+
 1. **Connect.** A client can reach control directly or use the local endpoint set up by `fdc run`. It can also ask a standalone gateway for a route across clusters. The gateway returns the chosen destination, compatible alternatives on that cluster, and a short-lived token for the client to take to control.
 2. **Find a worker.** Control checks what the caller can access and finds a group of workers ready to serve the deployment. If the group has no room for interactive work, control can return a retryable `503`. [Background jobs with a deadline](/fdc-cli/workloads-and-security/deadline-jobs/) have their own scheduling path and an operation ID you can reuse when retrying.
 3. **Run the model.** Workers load the model and use the hardware available to them. FDC can use CPUs, Apple Metal, and NVIDIA CUDA, and combine resources across devices. GPU memory can speed things up. Workers can also use system RAM, Apple unified memory, and SSD streaming when the model and backend support it.

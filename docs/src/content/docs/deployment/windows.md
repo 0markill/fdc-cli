@@ -15,7 +15,7 @@ Run FDC in PowerShell to try it out, or install it as a service to start with Wi
 
    The installer prints the destination. The default is `%LOCALAPPDATA%\FDC`.
 
-2. Open `config\host.toml` there to see which roles will start. Edit the corresponding files under `config\`, start etcd, and put the model files where the worker can read them. See [configuration](/fdc-cli/reference/configuration/#roles-and-artifact-roots).
+2. Open `config\host.toml` there to see which roles will start. Edit the corresponding files under `config\`, start etcd, and put the model files where the worker can read them. See [configuration](/fdc-cli/reference/configuration/#host).
 
 3. Start the host and leave the PowerShell window open while you use it.
 

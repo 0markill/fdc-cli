@@ -70,7 +70,7 @@ Create a single-use key:
 fdc invite create --ttl 3600 --max-uses 1 --role worker
 ```
 
-Save the key as `join-key.txt` on the second machine. Install FDC there as in step 1, then join and start [its worker config](/fdc-cli/reference/configuration/#roles-and-artifact-roots):
+Save the key as `join-key.txt` on the second machine. Install FDC there as in step 1, then join and start [its worker config](/fdc-cli/reference/configuration/#worker):
 
 ```sh
 fdc join --key-file ./join-key.txt --role worker

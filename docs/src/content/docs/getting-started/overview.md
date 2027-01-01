@@ -11,6 +11,34 @@ A CPU and system RAM are enough to start. FDC also uses Apple Metal and unified 
 
 When a model is bigger than memory, FDC streams the remaining layers from SSD, and disk read speed sets the pace of those layers. Leave enough memory for the math, the data coming off disk, and the conversation context the model is using.
 
+## Follow a request
+
+Control checks each request once and picks the workers. The workers then pass model data straight to each other, and the reply streams back as they write it.
+
+```mermaid
+flowchart LR
+  accTitle: The path of a request through FDC
+  accDescr: A client can ask an optional gateway for a route, then sends its request to control. Control admits it to a group of workers, which run the model and stream the reply.
+  client[Your app or coding tool]
+  gateway[Gateway<br/>optional]
+  control[Control<br/>checks access, picks workers]
+  subgraph group[Worker group]
+    direction TB
+    gpu[GPU worker]
+    mac[Mac worker]
+    cpu[CPU worker]
+    gpu <--> mac
+    mac <--> cpu
+  end
+  client -. asks for a route .-> gateway
+  client -->|request| control
+  control <-->|work and tokens| group
+  control -->|streamed reply| client
+  class gpu vram
+```
+
+[Architecture and internals](/fdc-cli/reference/architecture-and-internals/) shows each step in detail.
+
 ## Pick a setup
 
 | If you want to… | Start here |

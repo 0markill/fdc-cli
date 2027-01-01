@@ -35,13 +35,12 @@ const features = [
       ['Mixed-hardware pooling', '/fdc-cli/networking-and-scale/hosts-and-hardware/', 'NVIDIA CUDA, Apple Metal and CPU workers serve one model together. Each extra machine in the chain adds a network hop, so keep a group on one LAN.'],
       ['SSD streaming', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'A model bigger than memory runs anyway. Token speed follows disk read speed for the layers that stream.'],
       ['Exact prefix reuse', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Requests that share a system prompt or repo context skip recomputing it.'],
-      ['Checkpoints and drain', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Replies move to a healthy worker when a node drains or disappears. Epoch fencing keeps the old node out.'],
       ['Sleep and wake', '/fdc-cli/deployment/spot-and-elastic-scaling/#scale-as-traffic-changes', 'Idle deployments give their memory back and load again on demand.'],
     ],
   },
   {
-    title: 'Opt in with performance_enhancements',
-    intro: 'Each one trades something for speed. Turn on the ones that fit your traffic.',
+    title: 'Choose with performance_enhancements',
+    intro: 'Name the ones that fit your traffic, or set [] to turn every optimization off for a baseline. The next engine release turns on every safe one by default, once the settings it needs are in place.',
     items: [
       ['Speculative drafters', '/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify', 'Spare machines, n-gram, SuffixDecoding, MTP or EAGLE-3 drafts ahead. Gains rise with acceptance rate and fall with round-trip time.'],
       ['Prefill and decode split', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Long prompts run on their own workers, so active replies keep their pace. Costs one KV transfer per request.'],
@@ -55,6 +54,7 @@ const features = [
     title: 'Add when you need them',
     intro: 'Separate components and settings, off until you configure them.',
     items: [
+      ['Checkpoints', '/fdc-cli/deployment/spot-and-elastic-scaling/#turn-on-checkpoints', 'Replies carry on from a healthy worker when a node disappears. Epoch fencing keeps the old node out.'],
       ['Spot workers', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Set [ephemeral] and a worker watches for its reclaim notice, then drains.'],
       ['Self-hosted relay', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Connects machines behind NAT. The relay only ever sees ciphertext.'],
       ['Gateway', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'One HTTPS address for models across several clusters.'],

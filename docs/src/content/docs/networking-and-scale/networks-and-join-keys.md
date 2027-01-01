@@ -28,6 +28,29 @@ fdc status
 
 Clients send requests and workers run models. A device joins as either or both, and each role gets its own credentials.
 
+```mermaid
+sequenceDiagram
+  accTitle: How a device joins a network
+  accDescr: The operator creates the network and a join key, and shares the key privately. The new device checks the server against the fingerprint in the key, sends a certificate request, and receives its own certificate. A reusable worker key also needs operator approval.
+  actor operator as Operator
+  participant control as Control
+  participant device as New device
+  operator->>control: fdc create
+  operator->>control: fdc invite create
+  control-->>operator: Join key with the server's fingerprint
+  operator->>device: Share the key privately
+  device->>control: fdc join
+  device->>device: Check the server against the fingerprint
+  device->>control: Certificate request, private key stays here
+  control-->>device: Signed certificate and CA
+  opt Worker joined with a reusable key
+    operator->>control: fdc devices approve
+  end
+  device->>control: Connect over mTLS
+```
+
+The join key carries a fingerprint of the server's public key. The device checks it before sending anything, so a machine posing as your control service can't collect the key. [Security and auth](/fdc-cli/workloads-and-security/security-and-auth/#follow-a-certificate-from-join-to-revocation) follows the certificate after that.
+
 Create a key on a machine with operator access. Set what it grants with `--role`, its lifetime in seconds with `--ttl`, and the number of uses with `--max-uses`. Repeat `--pool` or `--library` to include more than one.
 
 ```sh

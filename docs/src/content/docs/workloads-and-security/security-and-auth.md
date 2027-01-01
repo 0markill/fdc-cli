@@ -24,6 +24,38 @@ FDC gives different jobs separate credentials so a key for one job carries only 
 | etcd | Protect access to the database that holds network records. |
 | File signing | Verify signed lists of byte ranges used to check model files. |
 
+## Follow a certificate from join to revocation
+
+```mermaid
+sequenceDiagram
+  accTitle: The life of a device certificate
+  accDescr: A device checks the server's pinned key, redeems its join key, and receives a certificate for mutual TLS. Renewal issues a second certificate while the first keeps working, and activating the second retires the first. Revoking the device ends its access.
+  actor operator as Operator
+  participant control as Control
+  participant device as Device
+  operator->>control: fdc create, then fdc invite create
+  control-->>operator: Join key with the server key's SPKI pin
+  operator->>device: Share the key privately
+  Note over device: fdc join
+  device->>control: Open TLS and check the pin
+  device->>control: Join key and certificate request
+  control-->>device: Signed certificate and CA
+  device->>control: Requests over mTLS
+  Note over control,device: Renewal
+  device->>control: New certificate request over the current connection
+  control-->>device: Next certificate, staged
+  Note over device: Current certificate keeps working
+  device->>control: Activate, using the next certificate
+  Note over control: Old certificate retired
+  Note over operator,device: Revocation
+  operator->>control: fdc devices revoke
+  control--xdevice: Access ends, open streams included
+```
+
+The device creates its private key and keeps it. Only the certificate request travels to control. If the server's key doesn't match the pin, the join stops before the device sends its secret.
+
+Certificates from `fdc create` last 24 hours. Set the lifetime with `client_credential_ttl_seconds` and `worker_credential_ttl_seconds` in the [control config](/fdc-cli/reference/configuration/#control).
+
 ## Rotate worker certificates while serving
 
 FDC can rotate an enrolled worker’s certificate without planned downtime. It prepares the new certificate while the old one still serves traffic. Before switching, FDC waits for the peers that need to acknowledge the new certificate or blocks peers whose authorization has gone stale. It then activates the new certificate and retires the old one.

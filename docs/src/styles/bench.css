@@ -51,6 +51,46 @@
   color: var(--fdc-muted);
 }
 
+.bench-presets {
+  gap: 0.65rem 1rem;
+  padding-block: 0.85rem;
+}
+
+.bench-presets-label {
+  color: var(--fdc-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.fdc-seg-sm button {
+  min-block-size: 2rem;
+  padding-inline: 0.75rem;
+  font-size: 0.82rem;
+}
+
+.bench-controls select {
+  inline-size: 100%;
+  min-block-size: 2.15rem;
+  padding-inline: 0.55rem;
+  border: 1px solid var(--fdc-edge-strong);
+  border-radius: 6px;
+  background: var(--fdc-ground);
+  color: var(--fdc-ink);
+  font: 500 0.85rem var(--sl-font);
+}
+
+.bench-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.bench-inline-actions > * {
+  flex: 1 1 auto;
+}
+
 .fdc-seg {
   display: flex;
   border: 1px solid var(--fdc-edge-strong);

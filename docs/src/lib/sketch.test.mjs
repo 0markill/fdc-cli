@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BANDWIDTH, MODELS, TIERS, expectedTokensPerPass, passTime, place, samplePass } from './placement.mjs';
+import {
+  BANDWIDTH,
+  GPU_CLASSES,
+  INTERCONNECTS,
+  MODELS,
+  PRESETS,
+  TIERS,
+  batchThroughput,
+  expectedTokensPerPass,
+  passTime,
+  place,
+  samplePass,
+} from './placement.mjs';
 import { POSTERS, frame, reply, storySvg } from './story.mjs';
 
 test('placement keeps every layer and never overfills a machine', () => {
@@ -18,6 +30,34 @@ test('pass time is bytes over bandwidth plus one hop per boundary', () => {
   const pass = passTime({ layerGB: 1, counts: { vram: 6, unified: 0, ram: 0, ssd: 7 } }, 0.01);
   assert.equal(pass.hops, 2);
   assert.ok(Math.abs(pass.total - (6 / BANDWIDTH.vram + 1 + 0.02)) < 1e-9);
+});
+
+test('405B on H200 tensor-parallel beats home NVMe by orders of magnitude', () => {
+  const model = MODELS['405b'];
+  const homePlan = place(model, [
+    { tier: 'vram', capacityGB: PRESETS.home.vram },
+    { tier: 'unified', capacityGB: PRESETS.home.unified },
+    { tier: 'ram', capacityGB: PRESETS.home.ram },
+  ]);
+  const homePass = passTime(homePlan, INTERCONNECTS.lan10g.hopMs / 1000);
+  const h200Plan = place(model, [{ tier: 'vram', capacityGB: PRESETS.h200.vram }]);
+  const h200Pass = passTime(h200Plan, INTERCONNECTS.nvlink.hopMs / 1000, {
+    vramBw: GPU_CLASSES.h200.bw,
+    parallel: 'tp',
+    tpWays: 8,
+    allReduceMsPerLayer: INTERCONNECTS.nvlink.allReduceMsPerLayer,
+  });
+  assert.equal(h200Plan.counts.ssd, 0);
+  assert.ok(homePass.total > 20);
+  assert.ok(h200Pass.total < 0.02);
+  assert.ok(batchThroughput(1 / h200Pass.total, 8) > 4 / h200Pass.total);
+});
+
+test('MoE reads only active weight share per token', () => {
+  const moe = MODELS['235b-moe'];
+  const plan = place(moe, [{ tier: 'vram', capacityGB: 256 }]);
+  const pass = passTime(plan, 0, { vramBw: 900 });
+  assert.ok(Math.abs(pass.readBytes.vram - moe.activeGB) < 1e-6);
 });
 
 test('random passes settle on (1 - a^(k+1)) / (1 - a)', () => {

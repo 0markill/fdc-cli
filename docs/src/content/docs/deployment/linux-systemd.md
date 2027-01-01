@@ -17,7 +17,7 @@ The installer prints `installed /etc/systemd/system/fdc-host.service`. It sets u
 
 ## 2. Configure your host
 
-Open `/opt/fdc/config/host.toml` to see which roles the service will start. Edit the role files next to it. Start etcd at the address in your control config, then supply the model files and identities referenced by the deployment config. The [configuration examples](/fdc-cli/reference/configuration/#roles-and-artifact-roots) explain where these settings go.
+Open `/opt/fdc/config/host.toml` to see which roles the service will start. Edit the role files next to it. Start etcd at the address in your control config, then supply the model files and identities referenced by the deployment config. The [configuration examples](/fdc-cli/reference/configuration/#host) explain where these settings go.
 
 ## 3. Start FDC and check the logs
 

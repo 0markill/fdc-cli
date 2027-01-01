@@ -1,10 +1,10 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import { BANDWIDTH, MODELS } from '../lib/placement.mjs';
+import { GPU_CLASSES, INTERCONNECTS, MODELS, NVME_CLASSES, PRESETS, UNIFIED_CLASSES } from '../lib/placement.mjs';
 import '../styles/bench.css';
 
 const machines = [
-  { tier: 'vram', name: 'Spot GPU', value: 24 },
+  { tier: 'vram', name: 'GPU pool', value: 24 },
   { tier: 'unified', name: 'Mac unified', value: 16 },
   { tier: 'ram', name: 'Server RAM', value: 8 },
 ];
@@ -13,7 +13,7 @@ const machines = [
 <StarlightPage
   frontmatter={{
     title: 'Simulator',
-    description: 'Move memory between machines, draft ahead, split prefill, add a relay and unplug a spot GPU. See what each one does to every token.',
+    description: 'Model dense and MoE workloads across home hardware, LAN pools, 8× spot GPUs, and H200 nodes. Compare pipeline vs. tensor parallelism, drafting, batching, and spot failover.',
     template: 'splash',
     tableOfContents: false,
   }}
@@ -21,7 +21,7 @@ const machines = [
   <div class="fdc-bench fdc-wide not-content">
     <header class="bench-head">
       <h1>See what every token waits for</h1>
-      <p>Move memory between machines, draft ahead, or pull the plug on the spot GPU. The scope runs in real time.</p>
+      <p>Pick a model and a rig, switch between pipeline and tensor parallelism, draft ahead, or unplug the spot GPU. Every number shows the exact bottleneck.</p>
     </header>
 
     <section class="bench" aria-label="Layer bench">
@@ -31,6 +31,13 @@ const machines = [
         </div>
         <p id="model-note"></p>
         <button type="button" class="fdc-toggle" id="pause" aria-pressed="false">Pause</button>
+      </div>
+
+      <div class="bench-bar bench-presets">
+        <span class="bench-presets-label">Rig preset</span>
+        <div class="fdc-seg" id="presets" role="group" aria-label="Cluster presets">
+          {Object.entries(PRESETS).map(([id, { label }]) => <button type="button" data-preset={id} aria-pressed={String(id === 'home')}>{label}</button>)}
+        </div>
       </div>
 
       <div class="bench-map">
@@ -89,12 +96,38 @@ const machines = [
 
       <dl class="bench-readout">
         <div><dt>One pass</dt><dd id="ro-pass"></dd></div>
-        <div><dt>Expected per pass</dt><dd id="ro-expected"></dd></div>
-        <div><dt>Measured per pass</dt><dd id="ro-measured"></dd></div>
-        <div><dt>Speed ceiling</dt><dd id="ro-rate"></dd></div>
+        <div><dt>Single user</dt><dd id="ro-rate"></dd></div>
+        <div><dt>Cluster total</dt><dd id="ro-cluster"></dd></div>
+        <div><dt>Expected / measured</dt><dd id="ro-tokens"></dd></div>
       </dl>
 
       <div class="bench-controls">
+        <fieldset>
+          <legend>Parallelism &amp; batch</legend>
+          <div class="fdc-seg fdc-seg-sm" id="parallel" role="group" aria-label="Parallelism mode">
+            <button type="button" data-parallel="pp" aria-pressed="true">Pipeline</button>
+            <button type="button" data-parallel="tp" aria-pressed="false">Tensor (TP)</button>
+          </div>
+          <label for="tp-ways">TP GPUs <output id="tp-out" for="tp-ways"></output></label>
+          <input id="tp-ways" type="range" min="1" max="8" step="1" value="1" />
+          <label for="batch">Concurrent users <output id="batch-out" for="batch"></output></label>
+          <input id="batch" type="range" min="1" max="16" step="1" value="1" />
+        </fieldset>
+        <fieldset>
+          <legend>Hardware classes</legend>
+          <label for="gpu-class">GPU memory</label>
+          <select id="gpu-class">
+            {Object.entries(GPU_CLASSES).map(([id, { label }]) => <option value={id}>{label}</option>)}
+          </select>
+          <label for="unified-class">Mac unified</label>
+          <select id="unified-class">
+            {Object.entries(UNIFIED_CLASSES).map(([id, { label }]) => <option value={id}>{label}</option>)}
+          </select>
+          <label for="nvme-class">NVMe tier</label>
+          <select id="nvme-class">
+            {Object.entries(NVME_CLASSES).map(([id, { label }]) => <option value={id}>{label}</option>)}
+          </select>
+        </fieldset>
         <fieldset>
           <legend>Drafting</legend>
           <button type="button" class="fdc-toggle" id="draft" aria-pressed="true">Use a drafter</button>
@@ -104,63 +137,83 @@ const machines = [
           <input id="depth" type="range" min="1" max="8" step="1" value="4" />
         </fieldset>
         <fieldset>
-          <legend>Long prompts</legend>
-          <button type="button" class="fdc-toggle" id="split" aria-pressed="false">Split prefill and decode</button>
-          <button type="button" class="fdc-button" id="burst">Send a long prompt</button>
-          <p>Send one with the split off, then on.</p>
-        </fieldset>
-        <fieldset>
-          <legend>Network</legend>
+          <legend>Network, prompts &amp; spot</legend>
+          <label for="interconnect">Interconnect</label>
+          <select id="interconnect">
+            {Object.entries(INTERCONNECTS).map(([id, { label }]) => <option value={id}>{label}</option>)}
+          </select>
           <button type="button" class="fdc-toggle" id="relay" aria-pressed="false">Go through a relay</button>
-          <label for="hop">Delay per hop <output id="hop-out" for="hop"></output></label>
-          <input id="hop" type="range" min="0" max="50" step="1" value="1" />
-        </fieldset>
-        <fieldset>
-          <legend>Spot GPU</legend>
-          <button type="button" class="fdc-button" id="unplug">Unplug the spot GPU</button>
-          <p>Epoch <b id="epoch">4</b></p>
+          <div class="bench-inline-actions">
+            <button type="button" class="fdc-toggle" id="split" aria-pressed="false">Split P/D</button>
+            <button type="button" class="fdc-button" id="burst">Long prompt</button>
+            <button type="button" class="fdc-button" id="unplug">Unplug GPU</button>
+          </div>
+          <p>Epoch <b id="epoch">4</b> · <output id="hop-out"></output></p>
         </fieldset>
       </div>
 
-      <p class="bench-status" id="status" role="status">Everything is connected. Drag a memory bar to start.</p>
+      <p class="bench-status" id="status" role="status">Everything is connected. Try switching to 405B or picking the 8× Spot GPU preset.</p>
     </section>
 
     <section class="bench-notes" aria-labelledby="bench-maths">
       <h2 id="bench-maths">The maths behind it</h2>
       <p>
-        One pass reads every layer once, so its time is bytes divided by bandwidth, plus network hops. The bench assumes {BANDWIDTH.vram} GB/s for GPU memory, {BANDWIDTH.unified} for unified memory, {BANDWIDTH.ram} for server RAM and {BANDWIDTH.ssd} for NVMe, and keeps 2 GB free on each machine. Compute and drafting time come on top, so treat the speed as a ceiling.
+        Decode is memory-bandwidth bound: each pass reads the model's <em>active</em> weights once from where they live. On a dense 405B model that is 243 GB per token; streaming 200+ GB from a 7 GB/s NVMe really takes ~29 seconds per pass. On an MoE model like 235B-A22B, only the active experts (~12.8 GB) are read per token even though all 132 GB stay placed.
       </p>
       <p>
-        With acceptance rate α and k drafted tokens, a pass keeps <code>(1 − α<sup>k+1</sup>) / (1 − α)</code> tokens on average. Each bar on the scope is a random draw, and the measured average settles on that line. The length of the long prompt and the pause after unplugging are illustrative.
+        Switching to <strong>Tensor Parallel (TP)</strong> divides the GPU-resident read across N cards in parallel, adding <code>2 × layers × all-reduce</code> latency per pass. Over 10G LAN, all-reduce eats the win on big models; over 100G RoCE or NVLink, 405B jumps from ~2.5 tok/s pipeline to ~15–65 tok/s single-user (before drafting) and far higher aggregate throughput when multiple requests share one weight read.
       </p>
       <p>
-        This is a sketch for building intuition, separate from FDC’s scheduler. To see whether a deployed model fits in one worker’s free memory and is ready for requests, run <code>fdc discover</code>. For the settings behind each switch, read <a href="/fdc-cli/models/execution-and-tuning/">Execution and tuning</a>.
+        With acceptance rate α and k drafted tokens, speculative verification keeps <code>(1 − α<sup>k+1</sup>) / (1 − α)</code> tokens per pass on average. Compute, drafting, and KV cache overhead sit on top, so treat these figures as bandwidth ceilings. To inspect whether a deployed model fits in one worker's free memory and is ready for requests, run <code>fdc discover</code>. For the flags behind each switch, read <a href="/fdc-cli/models/execution-and-tuning/">Execution and tuning</a>.
       </p>
     </section>
   </div>
 
   <script>
-    import { MODELS, TIERS, expectedTokensPerPass, passTime, place, samplePass } from '../lib/placement.mjs';
+    import {
+      GPU_CLASSES,
+      INTERCONNECTS,
+      MODELS,
+      NVME_CLASSES,
+      PRESETS,
+      TIERS,
+      UNIFIED_CLASSES,
+      batchThroughput,
+      expectedTokensPerPass,
+      passTime,
+      place,
+      samplePass,
+    } from '../lib/placement.mjs';
 
-    const SPAN = 5; // seconds across the scope
+    const SPAN = 5;
     const BURST = 2;
     const FAILOVER = 0.8;
-    const SCALE_GB = 128;
-    const UNIT = 20; // scope height of one token
+    const UNIT = 20;
 
     const $ = (id) => document.getElementById(id);
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const state = { model: '70b', vram: 24, unified: 16, ram: 8, draft: true, alpha: 0.78, k: 4, split: false, relay: false, hop: 1, lost: false, epoch: 4 };
+    const state = {
+      model: '70b',
+      preset: 'home',
+      ...PRESETS.home,
+      draft: true,
+      alpha: 0.78,
+      k: 4,
+      split: false,
+      relay: false,
+      lost: false,
+      epoch: 4,
+    };
 
     let plan;
     let pass;
     let target;
     let drawn;
     const depth = () => (state.draft ? state.k : 0);
-    const gb = (v) => `${v.toFixed(1)} GB`;
+    const gb = (v) => `${v >= 100 ? Math.round(v) : v.toFixed(1)} GB`;
     const seconds = (v) => (v >= 1 ? `${v.toFixed(1)} s` : `${Math.max(1, Math.round(v * 1000))} ms`);
+    const fmtRate = (r) => `${r >= 10 ? Math.round(r) : r.toFixed(r >= 1 ? 1 : 2)} tok/s`;
 
-    // --- scope clock: time is real, each pass takes as long as the plan says ---
     let now = 0;
     let started = 0;
     let passes = [];
@@ -182,7 +235,6 @@ const machines = [
       }
       passes = passes.filter(({ at }) => at > now - SPAN);
     }
-    /** A finished five-second trace, for reduced motion and while paused. */
     function still() {
       passes = [];
       sum = 0;
@@ -195,14 +247,45 @@ const machines = [
       started = now;
     }
 
-    // --- plan: where layers live and what a pass costs ------------------------
+    function applyPreset(id) {
+      const p = PRESETS[id];
+      if (!p) return;
+      state.preset = id;
+      Object.assign(state, p);
+      for (const tier of ['vram', 'unified', 'ram']) {
+        const input = $(`in-${tier}`);
+        input.max = String(p.scaleGB);
+        input.step = p.scaleGB >= 512 ? '16' : p.scaleGB >= 256 ? '8' : '2';
+        input.value = String(state[tier]);
+      }
+      $('gpu-class').value = state.gpuClass;
+      $('unified-class').value = state.unifiedClass;
+      $('nvme-class').value = state.nvmeClass;
+      $('interconnect').value = state.interconnect;
+      $('tp-ways').value = String(state.tpWays);
+      $('batch').value = String(state.batch);
+      for (const btn of $('presets').children) press(btn, btn.dataset.preset === id);
+      for (const btn of $('parallel').children) press(btn, btn.dataset.parallel === state.parallel);
+      restartMean();
+      replan();
+      say(`Loaded ${p.label}. ${MODELS[state.model].label} now runs with ${pass.bottleneckName} as the bottleneck.`);
+    }
+
     function replan() {
       const progress = pass ? Math.max(0, now - started) / pass.total : 0;
       const model = MODELS[state.model];
+      const net = INTERCONNECTS[state.interconnect];
+      const effectiveHop = (net.hopMs / 1000) * (state.relay ? 2 : 1);
       const size = { ...state, vram: state.lost ? 0 : state.vram };
       plan = place(model, TIERS.slice(0, 3).map((tier) => ({ tier, capacityGB: size[tier] })));
-      pass = passTime(plan, (state.hop / 1000) * (state.relay ? 2 : 1));
-      // Keep a pass in flight at the same point through its layers.
+      pass = passTime(plan, effectiveHop, {
+        vramBw: GPU_CLASSES[state.gpuClass].bw,
+        unifiedBw: UNIFIED_CLASSES[state.unifiedClass].bw,
+        ssdBw: NVME_CLASSES[state.nvmeClass].bw,
+        parallel: state.parallel,
+        tpWays: state.lost ? 1 : state.tpWays,
+        allReduceMsPerLayer: net.allReduceMsPerLayer,
+      });
       if (started <= now) started = now - Math.min(progress, 0.999) * pass.total;
 
       const cumulative = (values, total) => {
@@ -216,40 +299,46 @@ const machines = [
       drawn ??= [...target];
 
       $('lane-layers').style.setProperty('--layers', model.layers);
-      $('model-note').textContent = `${model.layers} layers, ${gb(model.weightGB)} of Q4_K_M weights`;
+      const activeText = model.kind === 'moe' ? ` (${gb(model.activeGB)} active/token)` : '';
+      $('model-note').textContent = `${model.layers} layers, ${gb(model.weightGB)} Q4_K_M${activeText}`;
       const resident = model.layers - plan.counts.ssd;
       $('where-layers').textContent = plan.counts.ssd ? `${resident} in memory, ${plan.counts.ssd} on NVMe` : `All ${model.layers} in memory`;
-      const costs = [...TIERS.map((tier) => [pass.read[tier], { vram: 'GPU memory', unified: 'unified memory', ram: 'RAM', ssd: 'NVMe' }[tier]]), [pass.link, 'the network']];
-      const [most, name] = costs.reduce((a, b) => (b[0] > a[0] ? b : a));
-      $('where-time').textContent = `${Math.round((most / pass.total) * 100)}% on ${name}`;
+      $('where-time').textContent = `${Math.round(pass.bottleneckShare * 100)}% on ${pass.bottleneckName}`;
 
+      const scale = Math.max(state.scaleGB, state.vram, state.unified, state.ram, 128);
       for (const tier of TIERS) {
         const used = plan.counts[tier] * plan.layerGB;
         const row = $(`m-${tier}`);
-        row.style.setProperty('--used', Math.min(1, used / SCALE_GB));
+        row.style.setProperty('--used', Math.min(1, used / scale));
         if (tier !== 'ssd') {
-          row.style.setProperty('--cap', state[tier] / SCALE_GB);
+          row.style.setProperty('--cap', state[tier] / scale);
           $(`in-${tier}`).setAttribute('aria-valuetext', `${state[tier]} GB, holds ${plan.counts[tier]} layers`);
         }
+        const readNote = model.kind === 'moe' && used ? `, ${gb(pass.readBytes[tier])} active` : '';
         $(`out-${tier}`).textContent = tier === 'ssd'
-          ? used ? `${plan.counts.ssd} layers, ${gb(used)} read per pass` : 'Idle'
-          : tier === 'vram' && state.lost ? 'Reclaimed' : `${state[tier]} GB, ${plan.counts[tier]} layers`;
+          ? used ? `${plan.counts.ssd} layers, ${gb(pass.readBytes.ssd)} read/pass` : 'Idle'
+          : tier === 'vram' && state.lost ? 'Reclaimed' : `${state[tier]} GB, ${plan.counts[tier]} layers${readNote}`;
       }
 
       const expected = expectedTokensPerPass(state.alpha, depth());
+      const singleRate = expected / pass.total;
+      const clusterRate = batchThroughput(singleRate, state.batch);
       $('ro-pass').textContent = seconds(pass.total);
-      $('ro-expected').textContent = expected.toFixed(2);
-      const rate = expected / pass.total;
-      $('ro-rate').textContent = `${rate >= 10 ? Math.round(rate) : rate.toFixed(rate >= 1 ? 1 : 2)} tok/s`;
+      $('ro-rate').textContent = fmtRate(singleRate);
+      $('ro-cluster').textContent = state.batch > 1 ? `${fmtRate(clusterRate)} (${state.batch}×)` : fmtRate(clusterRate);
+      $('ro-tokens').textContent = `${expected.toFixed(2)} / ${count ? (sum / count).toFixed(2) : '—'}`;
       $('alpha-out').textContent = `${Math.round(state.alpha * 100)}%`;
       $('depth-out').textContent = state.k;
-      $('hop-out').textContent = state.relay ? `${state.hop} ms, twice` : `${state.hop} ms`;
+      $('tp-out').textContent = state.parallel === 'tp' ? `${state.tpWays}×` : 'PP';
+      $('batch-out').textContent = `${state.batch}`;
+      const arNote = pass.allReduce > 0 ? ` · TP all-reduce ${seconds(pass.allReduce)}` : '';
+      $('hop-out').textContent = `${net.hopMs} ms hop${state.relay ? ' ×2 relay' : ''}${arNote}`;
       $('alpha').disabled = $('depth').disabled = !state.draft;
+      $('tp-ways').disabled = state.parallel !== 'tp';
       $('trace-mean').setAttribute('d', `M0 ${180 - expected * UNIT}H1000`);
       refresh();
     }
 
-    // --- drawing --------------------------------------------------------------
     const layerBars = [...$('lane-layers').children];
     const timeBars = [...$('lane-time').querySelectorAll('span')];
     const wedges = [...document.querySelectorAll('.wedges polygon')];
@@ -257,12 +346,12 @@ const machines = [
 
     function draw() {
       const edge = (offset, i) => (i < 0 ? 0 : drawn[offset + i]);
-      const place = (bar, a, b) => {
+      const setBar = (bar, a, b) => {
         bar.style.left = `${a * 100}%`;
         bar.style.width = `${Math.max(0, b - a) * 100}%`;
       };
-      layerBars.forEach((bar, i) => place(bar, edge(0, i - 1), edge(0, i)));
-      timeBars.forEach((bar, i) => place(bar, edge(4, i - 1), edge(4, i)));
+      layerBars.forEach((bar, i) => setBar(bar, edge(0, i - 1), edge(0, i)));
+      timeBars.forEach((bar, i) => setBar(bar, edge(4, i - 1), edge(4, i)));
       wedges.forEach((wedge, i) => {
         const [a, b, c, d] = [edge(0, i - 1), edge(0, i), edge(4, i), edge(4, i - 1)].map((v) => (v * 1000).toFixed(1));
         wedge.setAttribute('points', `${a},0 ${b},0 ${c},100 ${d},100`);
@@ -288,7 +377,6 @@ const machines = [
       band.setAttribute('width', Math.max(0, to - from));
       if (burst && burst.to < now - SPAN) burst = null;
 
-      // Slow passes are long enough to watch. Fast ones would only flicker.
       const slow = pass.total > 0.4;
       const progress = Math.min(1, Math.max(0, (now - started) / pass.total));
       playhead.hidden = !slow || !live();
@@ -296,10 +384,10 @@ const machines = [
       $('scope-note').textContent = started > now ? 'Waiting'
         : slow && live() ? `Next pass lands in ${((1 - progress) * pass.total).toFixed(1)} s`
           : `${(1 / pass.total).toFixed(pass.total > 0.1 ? 1 : 0)} passes per second`;
-      $('ro-measured').textContent = count ? (sum / count).toFixed(2) : 'Waiting';
+      const expected = expectedTokensPerPass(state.alpha, depth());
+      $('ro-tokens').textContent = `${expected.toFixed(2)} / ${count ? (sum / count).toFixed(2) : '—'}`;
     }
 
-    // --- loop -----------------------------------------------------------------
     let playing = true;
     let visible = false;
     let last = 0;
@@ -332,7 +420,6 @@ const machines = [
       if (visible) refresh();
     }).observe(document.querySelector('.bench'));
 
-    // --- controls -------------------------------------------------------------
     const say = (message) => { $('status').textContent = message; };
     const press = (button, on) => button.setAttribute('aria-pressed', String(on));
     const restartMean = () => { sum = 0; count = 0; };
@@ -342,16 +429,41 @@ const machines = [
       state.model = button.dataset.model;
       for (const other of $('models').children) press(other, other === button);
       replan();
+      if (state.model === '405b' && plan.counts.ssd > 50) {
+        say('405B spills heavily onto NVMe on this rig. Click "8× Spot GPU (TP)" or "8× H200 node" to see real cluster speeds.');
+      } else if (state.model === '235b-moe') {
+        say('235B MoE places 132 GB of experts across memory, but reads only ~12.8 GB active per token.');
+      }
+    });
+    $('presets').addEventListener('click', ({ target: button }) => {
+      if (!button.dataset.preset) return;
+      applyPreset(button.dataset.preset);
+    });
+    $('parallel').addEventListener('click', ({ target: button }) => {
+      if (!button.dataset.parallel) return;
+      state.parallel = button.dataset.parallel;
+      for (const other of $('parallel').children) press(other, other === button);
+      if (state.parallel === 'tp' && state.tpWays < 2) {
+        state.tpWays = 4;
+        $('tp-ways').value = '4';
+      }
+      replan();
+      say(state.parallel === 'tp'
+        ? `Tensor Parallel across ${state.tpWays} GPUs. Check the bottleneck — over 10G LAN, all-reduce eats the win.`
+        : 'Pipeline Parallel reads each stage sequentially with one hop per machine boundary.');
     });
     for (const tier of ['vram', 'unified', 'ram']) {
       $(`in-${tier}`).addEventListener('input', ({ target: input }) => { state[tier] = Number(input.value); replan(); });
     }
-    for (const [id, key] of [['alpha', 'alpha'], ['depth', 'k'], ['hop', 'hop']]) {
+    for (const [id, key] of [['alpha', 'alpha'], ['depth', 'k'], ['tp-ways', 'tpWays'], ['batch', 'batch']]) {
       $(id).addEventListener('input', ({ target: input }) => {
         state[key] = Number(input.value);
-        if (key !== 'hop') restartMean();
+        if (key === 'alpha' || key === 'k') restartMean();
         replan();
       });
+    }
+    for (const [id, key] of [['gpu-class', 'gpuClass'], ['unified-class', 'unifiedClass'], ['nvme-class', 'nvmeClass'], ['interconnect', 'interconnect']]) {
+      $(id).addEventListener('change', ({ target: sel }) => { state[key] = sel.value; replan(); });
     }
     const toggle = (id, key, on, off) => $(id).addEventListener('click', () => {
       state[key] = !state[key];
@@ -367,7 +479,6 @@ const machines = [
     $('burst').addEventListener('click', () => {
       if (burst && live() && burst.to > now) return;
       burst = { from: now, to: now + BURST, split: state.split };
-      // Without a split, the workers that write replies stop to read the prompt.
       if (live() && !state.split) started += BURST;
       say(state.split
         ? 'The prefill worker is reading the prompt. Replies keep their pace.'
@@ -381,7 +492,7 @@ const machines = [
       $('epoch').textContent = state.epoch;
       $('m-vram').classList.toggle('is-lost', state.lost);
       $('in-vram').disabled = state.lost;
-      $('unplug').textContent = state.lost ? 'Plug it back in' : 'Unplug the spot GPU';
+      $('unplug').textContent = state.lost ? 'Plug it back in' : 'Unplug GPU';
       replan();
       if (state.lost) {
         if (live()) started = now + FAILOVER;
@@ -404,7 +515,7 @@ const machines = [
       refresh();
     };
 
-    replan();
+    applyPreset('home');
     calm.addEventListener('change', syncMotion);
     syncMotion();
   </script>

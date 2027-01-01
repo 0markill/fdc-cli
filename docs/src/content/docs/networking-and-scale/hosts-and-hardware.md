@@ -5,6 +5,78 @@ description: See what hardware can run your models, start workers, and set resou
 
 FDC runs models on a CPU and speeds up with each layer that fits in GPU memory (VRAM).
 
+## Choose a layout
+
+**Home or office LAN.** One machine runs control, and the others join as workers. Everything connects directly, so this is the fastest way to share one model's layers.
+
+```mermaid
+flowchart LR
+  accTitle: Home LAN layout
+  accDescr: A laptop sends requests to a desktop that runs control and a GPU worker. A Mac and a CPU server on the same network connect directly as workers.
+  laptop[Laptop<br/>fdc run]
+  subgraph lan[One LAN, direct connections]
+    desktop[Desktop<br/>control and GPU worker]
+    mac[Mac<br/>worker]
+    server[CPU server<br/>worker]
+    desktop <--> mac
+    desktop <--> server
+    mac <--> server
+  end
+  laptop --> desktop
+  class desktop vram
+```
+
+**Across the internet.** When machines sit behind NAT, each one dials out to a [relay you run](/fdc-cli/networking-and-scale/self-hosted-relay/). The relay passes encrypted traffic along and can't read it. Keep each model's layers on one side, because a relayed hop is slow.
+
+```mermaid
+flowchart LR
+  accTitle: Internet layout with a self-hosted relay
+  accDescr: Home workers behind NAT and cloud workers each open an outbound connection to a relay on a small public server. Traffic stays encrypted from end to end.
+  subgraph home[Home, behind NAT]
+    control[Control]
+    homegpu[GPU worker]
+    control <--> homegpu
+  end
+  relay[Your relay<br/>small public server]
+  subgraph cloud[Cloud]
+    cloudgpu[GPU worker]
+  end
+  home -->|dials out| relay
+  cloud -->|dials out| relay
+  class homegpu,cloudgpu vram
+```
+
+**Spot GPUs on Kubernetes.** Control and etcd stay on a small on-demand pool. Workers run on cheap spot nodes and [hand their replies over](/fdc-cli/deployment/spot-and-elastic-scaling/) when a node is reclaimed.
+
+```mermaid
+flowchart TB
+  accTitle: Kubernetes layout with a spot pool
+  accDescr: Clients ask a gateway for a route, then send requests to control. Control and etcd run on an on-demand node pool. GPU workers run on a spot pool and save encrypted checkpoints to a shared bucket.
+  clients[Clients]
+  subgraph k8s[Kubernetes cluster]
+    gateway[Gateway]
+    subgraph ondemand[On-demand pool]
+      control[Control]
+      etcd[(etcd)]
+      control <--> etcd
+    end
+    subgraph spot[Spot pool]
+      direction LR
+      one[GPU worker]
+      two[GPU worker]
+      three[GPU worker]
+      one <--> two
+      two <--> three
+    end
+    control <--> spot
+  end
+  bucket[(Checkpoint bucket)]
+  clients -->|route lookup| gateway
+  clients -->|requests| control
+  spot <-->|encrypted checkpoints| bucket
+  class one,two,three vram
+```
+
 ## Start and check a host
 
 See how many logical processors this machine has. `--compare` adds a reminder that comparing backends takes measurements from connected workers.

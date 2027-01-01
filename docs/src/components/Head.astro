@@ -17,3 +17,92 @@ if (isNotFound) {
   href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
 />
 {isNotFound && <meta name="robots" content="noindex" />}
+
+<script>
+  // Draws ```mermaid blocks. Pages without one never download Mermaid, and a
+  // failed download or a syntax error leaves the readable source on the page.
+  const MERMAID = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  const diagrams = [...document.querySelectorAll<HTMLElement>('pre[data-language="mermaid"]')].map((pre) => ({
+    block: pre.closest<HTMLElement>('.expressive-code') ?? pre,
+    source: [...pre.querySelectorAll('.ec-line')].map((line) => line.textContent?.replace(/\n$/, '')).join('\n'),
+    figure: document.createElement('figure'),
+  }));
+  let latest = 0;
+
+  async function draw() {
+    const run = ++latest;
+    let mermaid;
+    try {
+      mermaid = (await import(/* @vite-ignore */ MERMAID)).default;
+    } catch {
+      for (const { block } of diagrams) block.classList.add('is-source');
+      return;
+    }
+    await document.fonts.ready;
+    if (run !== latest) return; // The theme changed again while we waited.
+
+    const css = getComputedStyle(document.documentElement);
+    const token = (name: string) => css.getPropertyValue(name).trim();
+    const ground = token('--fdc-ground');
+    const alt = token('--fdc-ground-alt');
+    const raised = token('--fdc-raised');
+    const edge = token('--fdc-edge-strong');
+    const ink = token('--fdc-ink');
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: 'base',
+      themeVariables: {
+        darkMode: document.documentElement.dataset.theme !== 'light',
+        fontFamily: token('--sl-font'),
+        fontSize: '15px',
+        background: ground,
+        primaryColor: raised,
+        primaryBorderColor: edge,
+        primaryTextColor: ink,
+        secondaryColor: alt,
+        tertiaryColor: alt,
+        lineColor: edge,
+        textColor: ink,
+        titleColor: ink,
+        clusterBkg: alt,
+        clusterBorder: edge,
+        edgeLabelBackground: ground,
+        actorBkg: raised,
+        actorBorder: edge,
+        actorTextColor: ink,
+        actorLineColor: edge,
+        signalColor: edge,
+        signalTextColor: ink,
+        labelBoxBkgColor: alt,
+        labelBoxBorderColor: edge,
+        labelTextColor: ink,
+        loopTextColor: ink,
+        noteBkgColor: alt,
+        noteBorderColor: edge,
+        noteTextColor: ink,
+      },
+    });
+
+    for (const [index, { block, source, figure }] of diagrams.entries()) {
+      try {
+        const { svg } = await mermaid.render(`fdc-diagram-${run}-${index}`, source);
+        if (run !== latest) return;
+        figure.className = 'fdc-diagram not-content';
+        figure.innerHTML = svg;
+        const drawing = figure.querySelector('svg')!;
+        // Small screens scroll the drawing instead of shrinking its labels.
+        drawing.style.minWidth = `${Math.min(parseFloat(drawing.style.maxWidth) || 640, 640)}px`;
+        if (block.isConnected) block.replaceWith(figure);
+        figure.tabIndex = figure.scrollWidth > figure.clientWidth ? 0 : -1;
+      } catch {
+        block.classList.add('is-source');
+      }
+    }
+  }
+
+  if (diagrams.length) {
+    draw();
+    new MutationObserver(draw).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  }
+</script>

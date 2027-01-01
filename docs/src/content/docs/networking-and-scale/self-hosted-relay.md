@@ -5,7 +5,7 @@ description: Connect FDC devices across home, office, or cloud networks through 
 
 Run a relay when your FDC devices can't reach each other directly. A worker on your home Wi-Fi and a cloud machine both dial out to the relay, so neither firewall needs an open port.
 
-FDC uses direct connections by default. To change that for a host that `fdc create --model` sets up, pass `--relay`:
+[Choose a layout](/fdc-cli/networking-and-scale/hosts-and-hardware/#choose-a-layout) shows where a relay fits. FDC uses direct connections by default. To change that for a host that `fdc create --model` sets up, pass `--relay`:
 
 | `--relay` | How devices connect |
 | --- | --- |

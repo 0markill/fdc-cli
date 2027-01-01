@@ -17,7 +17,7 @@ The installer writes and checks `~/Library/LaunchAgents/io.fdc.host.plist`. Look
 
 ## 2. Configure your host
 
-Open `$HOME/.local/fdc/config/host.toml` to see which roles the host starts. Edit the matching role files, start etcd at the configured address, and make the deployment’s model files available. See [where to put each setting](/fdc-cli/reference/configuration/#roles-and-artifact-roots).
+Open `$HOME/.local/fdc/config/host.toml` to see which roles the host starts. Edit the matching role files, start etcd at the configured address, and make the deployment’s model files available. See [where to put each setting](/fdc-cli/reference/configuration/#host).
 
 ## 3. Load and check the agent
 

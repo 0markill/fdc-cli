@@ -7,8 +7,30 @@ Keep one small, stable machine for control. Do the heavy work on spot instances 
 
 ## What happens when a node is reclaimed
 
-1. **The worker gets its notice.** It stops taking new requests and starts to drain.
-2. **Active replies move.** FDC has been saving encrypted KV checkpoints as each reply streams. A healthy worker restores the latest one and carries on from there.
+```mermaid
+sequenceDiagram
+  accTitle: Spot failover
+  accDescr: A spot worker saves encrypted checkpoints while a reply streams. On a reclaim notice it stops taking requests, pauses the reply and saves a last checkpoint. Control starts a new epoch, a healthy worker restores the checkpoint and finishes the reply, and a late packet from the old epoch is rejected.
+  participant cloud as Cloud
+  participant spot as Spot worker
+  participant store as Checkpoint store
+  participant control as Control
+  participant healthy as Healthy worker
+  Note over spot,control: Reply streams at epoch 7
+  spot->>store: Encrypted checkpoints
+  cloud->>spot: Reclaim notice
+  spot->>control: Draining, no new requests
+  spot->>spot: Pause the reply
+  spot->>store: Last checkpoint
+  control->>healthy: Resume at epoch 8
+  store->>healthy: Restore the checkpoint
+  healthy->>control: Reply continues
+  spot--xhealthy: Late packet from epoch 7
+  Note over healthy: Fence rejects the old epoch
+```
+
+1. **The worker gets its notice.** It stops taking new requests and starts to drain. Short replies finish where they are.
+2. **Active replies move.** With [checkpoints on](#turn-on-checkpoints), the worker saves encrypted KV state as each reply streams. A healthy worker restores the latest checkpoint and carries on from there.
 3. **The old node stays out.** Every recovery starts a new epoch. Packets that arrive late from the reclaimed node carry the old epoch, and the fence rejects them.
 
 A node that vanishes with no warning skips step 1. Its replies resume from the last checkpoint, so you pay for the few tokens after it again.
@@ -58,7 +80,38 @@ All three settings are required, and a misspelled key stops the worker from star
 
 The HTTP probe sends no custom headers, which EC2's IMDSv2 and GCP's metadata server both require. On those clouds, have a small watcher write the notice file.
 
-The [configuration reference](/fdc-cli/reference/configuration/) covers the rest of both files. The cloud examples below haven't been run on live accounts yet, so reclaim a test node before you depend on them.
+### Turn on checkpoints
+
+Checkpoints are off until you configure them. To resume on a different machine, save them to an S3-compatible bucket that every worker can reach. Add this to each `worker.toml`:
+
+```toml
+[artifact_stores.checkpoints]
+kind = "s3"
+endpoint = "https://s3.us-east-1.amazonaws.com"
+bucket = "my-fdc-checkpoints"
+region = "us-east-1"
+path_style = false
+access_key_id_file = "secrets/s3-access-key-id"
+secret_access_key_file = "secrets/s3-secret-access-key"
+
+[state.checkpoint]
+enabled = true
+residency = "shared_durable"
+store_name = "checkpoints"
+kek_path = "secrets/checkpoint.key"
+pause_headroom_millis = 500
+max_blob_bytes = 67108864
+```
+
+`kek_path` is a file of 32 random bytes that encrypts every checkpoint. Give all the workers that share the bucket the same file:
+
+```sh
+(umask 077; head -c 32 /dev/urandom > checkpoint.key)
+```
+
+With `residency = "worker_local_only"`, checkpoints stay on the worker's own disk. Those survive a lost connection, but they leave with the node when it's reclaimed.
+
+The [configuration reference](/fdc-cli/reference/configuration/#worker) covers the rest of both files. The cloud examples below haven't been run on live accounts yet, so reclaim a test node before you depend on them.
 
 ## Create a join key
 
@@ -256,7 +309,7 @@ fdc host limits --config /etc/fdc/host.toml \
 
 ## Put cheap nodes to work
 
-These features turn small spot machines into faster replies. They're opt-in through [`performance_enhancements`](/fdc-cli/models/execution-and-tuning/#turn-features-on).
+These features turn small spot machines into faster replies. Name the ones you want in [`performance_enhancements`](/fdc-cli/models/execution-and-tuning/#turn-features-on). The next engine release turns on every safe one by default, once the settings it needs are in place.
 
 | Spare capacity | Use it for | What you get | What governs it |
 | --- | --- | --- | --- |

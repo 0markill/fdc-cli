@@ -81,6 +81,43 @@ code {
   padding-block: 0.25rem;
 }
 
+/* Diagrams: Head.astro draws them. The source holds the space until then. */
+@media (scripting: enabled) {
+  .expressive-code:has(pre[data-language='mermaid']):not(.is-source) {
+    visibility: hidden;
+  }
+}
+
+.fdc-diagram {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid var(--fdc-edge);
+  border-radius: 6px;
+  background: var(--fdc-ground);
+  overflow-x: auto;
+}
+
+.fdc-diagram:focus-visible {
+  outline: 2px solid var(--fdc-ink);
+  outline-offset: 3px;
+}
+
+.fdc-diagram svg {
+  display: block;
+  margin-inline: auto;
+}
+
+/* `class x vram` and `class x fence` in a diagram pick up these tokens. */
+.fdc-diagram .node.vram :is(rect, path, polygon) {
+  stroke: var(--fdc-vram) !important;
+  stroke-width: 2px !important;
+}
+
+.fdc-diagram .node.fence :is(rect, path, polygon) {
+  stroke: var(--fdc-fault) !important;
+  stroke-width: 2px !important;
+}
+
 /* --- Splash pages that bring their own layout ----------------------------- */
 
 main:has(.fdc-wide) .content-panel {
