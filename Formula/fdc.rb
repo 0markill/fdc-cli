@@ -12,14 +12,14 @@ class Fdc < Formula
     end
     on_intel do
       url "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-x86_64-apple-darwin.tar.gz"
-      sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+      sha256 "d278f62a120441f97081e2aa06513dfeeb5ebb40b8e441be372d86e4cc0a2902"
     end
   end
 
   on_linux do
     depends_on arch: :x86_64
     url "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-x86_64-unknown-linux-gnu.tar.gz"
-    sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+    sha256 "cd0d15cd59ac9a054d9e7e9e06740e054f3c679db896cbcd7d07a19b6f198b8b"
   end
 
   def install

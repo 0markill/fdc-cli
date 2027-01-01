@@ -7,7 +7,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.1/fdc-x86_64-pc-windows-msvc.zip",
-      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      "hash": "76af5ccc2f83d9e6401215bf79e5c50b422812e353d26326fa764c807c366a6f"
     }
   },
   "bin": "fdc.exe"
