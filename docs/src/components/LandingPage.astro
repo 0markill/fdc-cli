@@ -14,68 +14,103 @@ const tierName = { vram: 'GPU memory', unified: 'Mac unified memory', ram: 'RAM'
 const unixInstall = 'curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh';
 const windowsInstall = 'irm https://raw.githubusercontent.com/0markill/fdc-cli/main/install.ps1 | iex';
 
-const workflow = `# Start a network and serve a model. The file name becomes the model name.
+const workflow = `# Serve a model and leave it running. The file name becomes its name.
 fdc create --model /path/to/my-model.gguf
 
 # In a second terminal, wait for a ready group.
 fdc status
 
-# Open your coding tool against it. Your own config stays untouched.
+# Open a tool against it. Your own config stays untouched.
 fdc run codex -- codex --model my-model
 
-# Add a machine: mint a single-use key here, redeem it there.
+# Add a machine: make a single-use key here, redeem it there.
 fdc invite create --ttl 3600 --max-uses 1 --role worker
-fdc join --key-file ./join-key.txt --role worker`;
+fdc join --key-file ./join-key.txt --role worker
+
+# Give a specialist its own model name, then ask for it.
+fdc adapter activate --base DEPLOYMENT_ID \\
+  --adapter ADAPTER_ID --as code-reviewer
+fdc run codex -- codex --model code-reviewer`;
+
+const pillars = [
+  {
+    title: 'Built in Rust for speed and safety',
+    text: 'FDC itself is written in Rust. It never stops mid-reply to tidy up memory, and the language blocks most of the memory bugs behind many security holes. You decide how much memory FDC may use on each machine.',
+    href: '/fdc-cli/reference/architecture-and-internals/',
+    link: 'How the engine is built',
+  },
+  {
+    title: 'Private by default',
+    text: 'Prompts and replies are encrypted as they travel between your machines, and a relay that links two homes or offices cannot read them. They stay out of the logs, and no outside AI service sees them, unless you turn that on.',
+    href: '/fdc-cli/workloads-and-security/security-and-auth/',
+    link: 'How your data is protected',
+  },
+  {
+    title: 'You decide who gets in',
+    text: 'Every machine proves who it is before it joins. Invite people with keys that expire, limit what each invite can reach, and cut off a device with one command, even in the middle of a reply.',
+    href: '/fdc-cli/networking-and-scale/networks-and-join-keys/',
+    link: 'Invites and access',
+  },
+];
 
 const features = [
   {
     title: 'On by default',
-    intro: 'These work as soon as your network is up, except exact prefix reuse, which starts once you set a block size.',
+    intro: 'These work as soon as your network is up, except prompt reuse, which starts once you set a block size.',
     items: [
-      ['Mixed-hardware pooling', '/fdc-cli/networking-and-scale/hosts-and-hardware/', 'NVIDIA CUDA, Apple Metal and CPU workers serve one model together. Each extra machine in the chain adds a network hop, so keep a group on one LAN.'],
-      ['SSD streaming', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'A model bigger than memory runs anyway. Token speed follows disk read speed for the layers that stream.'],
-      ['Exact prefix reuse', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Requests that share a system prompt or repo context skip recomputing it.'],
-      ['Sleep and wake', '/fdc-cli/deployment/spot-and-elastic-scaling/#scale-as-traffic-changes', 'Idle deployments give their memory back and load again on demand.'],
+      ['Mixed-hardware pooling', '/fdc-cli/networking-and-scale/hosts-and-hardware/', 'NVIDIA GPUs, Macs and CPU servers run one model together. Each extra machine adds a network hop, so keep a group on one fast network.'],
+      ['SSD streaming', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'A model bigger than memory runs anyway. The part on disk runs at disk speed.'],
+      ['Prompt reuse', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Shared instructions, documents and chat history are read once. Remembering them takes some memory.'],
+      ['Sleep and wake', '/fdc-cli/deployment/spot-and-elastic-scaling/#scale-as-traffic-changes', 'Idle models give their memory back. The next request waits while the model loads again.'],
     ],
   },
   {
-    title: 'Choose with performance_enhancements',
-    intro: 'Name the ones that fit your traffic, or set [] to turn every optimization off for a baseline. The next engine release turns on every safe one by default, once the settings it needs are in place.',
+    title: 'Speedups you can turn on',
+    intro: 'Pick the ones that suit your traffic. The next engine release turns on every safe one by default, once its settings are in place.',
     items: [
-      ['Speculative drafters', '/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify', 'Spare machines, n-gram, SuffixDecoding, MTP or EAGLE-3 drafts ahead. Gains rise with acceptance rate and fall with round-trip time.'],
-      ['Prefill and decode split', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Long prompts run on their own workers, so active replies keep their pace. Costs one KV transfer per request.'],
-      ['Ring context parallelism', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Several workers read one very long prompt together.'],
-      ['Cache-affine routing', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Requests with the same prompt_cache_key land where their prefix is warm.'],
-      ['MoE offload', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'Experts load into GPU memory as tokens need them. Speed follows the expert cache hit rate.'],
-      ['aLoRA prefix reuse', '/fdc-cli/adapters-and-routing/elastic-residency-and-alora/', 'Switch adapters mid-conversation and keep the shared prefix warm.'],
+      ['Drafting with a fast helper', '/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify', 'A small model or pattern matcher guesses ahead and your main model checks. Poor guesses or a slow link shrink the gain.'],
+      ['Separate prompt reading', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Long prompts get their own machines, so active replies keep their pace. Costs one transfer between machines per request.'],
+      ['Long prompts across machines', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Several machines read one very long prompt together. They all need a fast link.'],
+      ['Warm-machine routing', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Requests that carry the same cache key go to the machine that remembers them.'],
+      ['Load experts on demand', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'Mixture-of-experts models load only the parts each token needs. Speed depends on how often those parts are already in GPU memory.'],
+      ['Shared memory for specialists', '/fdc-cli/adapters-and-routing/elastic-residency-and-alora/', 'aLoRA specialists pick up mid-conversation without reading it all again. Needs prompt reuse on.'],
     ],
   },
   {
     title: 'Add when you need them',
-    intro: 'Separate components and settings, off until you configure them.',
+    intro: 'Separate pieces, off until you set them up.',
     items: [
-      ['Checkpoints', '/fdc-cli/deployment/spot-and-elastic-scaling/#turn-on-checkpoints', 'Replies carry on from a healthy worker when a node disappears. Epoch fencing keeps the old node out.'],
-      ['Spot workers', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Set [ephemeral] and a worker watches for its reclaim notice, then drains.'],
-      ['Self-hosted relay', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Connects machines behind NAT. The relay only ever sees ciphertext.'],
-      ['Gateway', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'One HTTPS address for models across several clusters.'],
-      ['Deadline jobs', '/fdc-cli/workloads-and-security/deadline-jobs/', 'Queue work with a due date, with external API fallback where your policy allows it.'],
+      ['Specialists', '/fdc-cli/adapters-and-routing/mix-and-match-specialists/', 'Add LoRA and aLoRA specialists to one base model, then switch or blend them. Each one takes memory while it is loaded.'],
+      ['Gateway', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'One HTTPS address that picks a specialist or a cluster for each request. It is one more service to run.'],
+      ['Checkpoints', '/fdc-cli/deployment/spot-and-elastic-scaling/#turn-on-checkpoints', 'Replies carry on from another machine when one disappears. Saving progress uses some bandwidth.'],
+      ['Spot workers', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'A worker watches for its reclaim notice, then drains before the cloud takes it back.'],
+      ['Self-hosted relay', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Connects machines behind home routers and firewalls. Relayed traffic takes a longer path.'],
+      ['Deadline jobs', '/fdc-cli/workloads-and-security/deadline-jobs/', 'Queue work with a due date. An outside API can step in, but only where your policy allows it.'],
     ],
   },
 ];
 
+const reach = [
+  ['At home', '/fdc-cli/getting-started/quickstart/', 'One laptop, then every machine in the house. Your prompts stay on your own network.'],
+  ['With your team or lab', '/fdc-cli/networking-and-scale/networks-and-join-keys/', 'Bring in people and machines with invites that expire, and choose what each one can use.'],
+  ['Across a community', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Link homes, schools and offices through a relay that passes traffic along without reading it.'],
+  ['Between countries', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'Give separate clusters one address. Each keeps the final say over its own hardware.'],
+];
+
 const integrations = [
-  ['Codex CLI', 'codex'], ['Claude Code', 'claude-code'], ['OpenCode', 'opencode'], ['DeepSeek TUI', 'deepseek-cli'],
-  ['Antigravity', 'antigravity'], ['MCP stdio', 'mcp-stdio'], ['OpenAI SDK', 'openai-sdk'], ['Anthropic SDK', 'anthropic-sdk'],
+  ['OpenAI SDK & apps', 'openai-sdk'], ['Anthropic SDK & apps', 'anthropic-sdk'],
+  ['Codex CLI', 'codex'], ['Claude Code', 'claude-code'], ['OpenCode', 'opencode'],
+  ['DeepSeek TUI', 'deepseek-cli'], ['Antigravity', 'antigravity'], ['MCP stdio', 'mcp-stdio'],
 ];
 ---
 
 <div class="fdc-lp fdc-wide not-content">
   <section class="lp-hero" aria-labelledby="lp-title">
-    <h1 id="lp-title">Pool every machine you own into one inference engine.</h1>
+    <h1 id="lp-title">Own the AI you use.</h1>
 
     <div class="lp-pitch">
       <p>
-        FDC runs open-weight models across GPUs, Macs, CPU servers and cheap spot instances. Start on one laptop and add machines as you need them. More GPU memory makes it faster, and you can start with none.
+        Run open-weight models, and your own mix of specialists, on hardware you control. Start with one laptop at home, then share a pool with your team, your community or the world. FDC is built in Rust for speed and safety, and your prompts stay private by default.
       </p>
       <div class="lp-actions">
         <a class="fdc-button is-primary" href="/fdc-cli/getting-started/quickstart/">Run your first model</a>
@@ -110,6 +145,21 @@ const integrations = [
 
   <RequestStory />
 
+  <section aria-labelledby="lp-ownership">
+    <header class="lp-head">
+      <h2 id="lp-ownership">Yours to run. Safe to share.</h2>
+    </header>
+    <div class="lp-pillars">
+      {pillars.map(({ title, text, href, link }) => (
+        <article>
+          <h3>{title}</h3>
+          <p>{text}</p>
+          <a href={href}>{link}</a>
+        </article>
+      ))}
+    </div>
+  </section>
+
   <section aria-labelledby="lp-features">
     <header class="lp-head">
       <h2 id="lp-features">What you get, and what it costs</h2>
@@ -130,9 +180,9 @@ const integrations = [
   <section class="lp-workflow" aria-labelledby="lp-workflow">
     <div>
       <header class="lp-head">
-        <h2 id="lp-workflow">From one laptop to a pool</h2>
+        <h2 id="lp-workflow">Works with the tools you already use</h2>
         <p>
-          <code>fdc run</code> opens your tool with session-only settings and a short-lived local key. When you quit, both are gone.
+          Any app that speaks the OpenAI or Anthropic API can use your models. <code>fdc run</code> opens a tool with session-only settings and a short-lived local key. When you quit, both are gone.
         </p>
       </header>
       <ul class="lp-tools" aria-label="Integrations">
@@ -142,11 +192,19 @@ const integrations = [
     <Code lang="sh" code={workflow} />
   </section>
 
-  <nav class="lp-next" aria-label="Next steps">
-    <a href="/fdc-cli/getting-started/quickstart/"><strong>Quickstart</strong><span>Serve a model on this machine and connect your coding tool.</span></a>
-    <a href="/fdc-cli/interactive-simulator/"><strong>Simulator</strong><span>Move memory around and watch what it does to every token.</span></a>
-    <a href="/fdc-cli/deployment/spot-and-elastic-scaling/"><strong>Spot scaling</strong><span>Add AWS, GCP or Kubernetes spot workers, and keep replies when they go.</span></a>
-  </nav>
+  <section aria-labelledby="lp-reach">
+    <header class="lp-head">
+      <h2 id="lp-reach">Start at home. Share as far as you like.</h2>
+      <p>The same engine and the same commands, whether you run one machine or join clusters across borders.</p>
+    </header>
+    <nav class="lp-next" aria-label="Where to run FDC">
+      {reach.map(([name, href, text]) => <a href={href}><strong>{name}</strong><span>{text}</span></a>)}
+    </nav>
+    <div class="lp-actions">
+      <a class="fdc-button is-primary" href="/fdc-cli/getting-started/quickstart/">Run your first model</a>
+      <a class="fdc-button" href="/fdc-cli/interactive-simulator/">Try your hardware in the simulator</a>
+    </div>
+  </section>
 </div>
 
 <script>

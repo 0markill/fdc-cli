@@ -1,0 +1,194 @@
+# FDC Live Observability & 3D Cluster Walk Showcase Tiltfile
+#
+# Usage (from fdc-cli root or deploy/observability):
+#   tilt up                                          # attach to your real local FDC cluster (all UIs)
+#   tilt up -- --mode=demo                           # turnkey multi-node showcase walkthrough (Compose-private OTLP)
+#   tilt up -- --stack=skywalking --mode=demo        # SkyWalking 11 3D Fleet Walk only (~1 GB RAM)
+#   tilt up -- --stack=grafana --mode=attach         # Grafana 34-metric Control Panel + Tempo + Loki only (~600 MB RAM)
+#   tilt up -- --node-cubes=false                    # collapse SkyWalking 3D cubes by service role instead of per-node
+
+config.define_string("stack", False, "Observability stack to run: all, skywalking, or grafana")
+config.define_string("mode", False, "Operating mode: attach (your cluster) or demo (isolated showcase stream)")
+config.define_bool("node-cubes", False, "Render each FDC control/worker host as its own 3D cube in SkyWalking")
+
+cfg = config.parse()
+stack = cfg.get("stack", os.environ.get("FDC_OBS_STACK", "all")).lower()
+mode = cfg.get("mode", os.environ.get("FDC_OBS_MODE", "attach")).lower()
+node_cubes = cfg.get("node-cubes", os.environ.get("FDC_OBS_NODE_CUBES", "true").lower() in ("1", "true", "yes"))
+
+if stack not in ("all", "skywalking", "grafana"):
+    fail("invalid --stack=%r (expected: all, skywalking, or grafana)" % stack)
+if mode not in ("attach", "demo"):
+    fail("invalid --mode=%r (expected: attach or demo)" % mode)
+
+bundle_dir = config.main_dir
+if not os.path.exists(os.path.join(bundle_dir, "compose.yaml")):
+    bundle_dir = os.path.join(config.main_dir, "deploy", "observability")
+
+# Keep demo state/volumes and OTLP ingestion completely isolated from attach mode
+# AND scoped per checkout so separate clones never collide on volumes or credentials.
+repo_root = os.path.abspath(os.path.join(bundle_dir, "..", ".."))
+state_dir = os.path.join(repo_root, ".fdc-observability", mode)
+prepare_script = os.path.join(bundle_dir, "prepare.py")
+
+project_name = str(local(
+    "python3 "
+    + shlex.quote(prepare_script)
+    + " project-name --state-dir "
+    + shlex.quote(state_dir)
+    + " --mode "
+    + shlex.quote(mode),
+    quiet=True,
+)).strip()
+
+engine = str(local(
+    "python3 " + shlex.quote(prepare_script) + " engine",
+    quiet=True,
+)).strip()
+
+if engine == "podman":
+    compose_prefix = "PODMAN_COMPOSE_PROVIDER=docker-compose podman compose"
+else:
+    compose_prefix = "docker compose"
+
+compose_file = os.path.join(bundle_dir, "compose.yaml")
+mode_overlay = os.path.join(bundle_dir, "compose." + mode + ".yaml")
+compose_env = "FDC_OBS_STATE_DIR=" + shlex.quote(state_dir)
+compose_common = (
+    compose_env
+    + " "
+    + compose_prefix
+    + " --project-name "
+    + shlex.quote(project_name)
+    + " --file "
+    + shlex.quote(compose_file)
+    + " --file "
+    + shlex.quote(mode_overlay)
+)
+compose_base = compose_common + " --profile " + shlex.quote(stack)
+compose_all_profiles = compose_common + " --profile skywalking --profile grafana --profile all"
+
+deselected_services = ""
+if stack == "skywalking":
+    deselected_services = "prometheus loki tempo grafana"
+elif stack == "grafana":
+    deselected_services = "banyandb skywalking-oap skywalking-ui"
+
+stack_up_cmd = compose_base + " up --detach --wait --wait-timeout 240 --remove-orphans"
+if deselected_services:
+    stack_up_cmd = (
+        compose_all_profiles
+        + " rm --stop --force "
+        + deselected_services
+        + " && "
+        + stack_up_cmd
+    )
+
+prepare_cmd = (
+    "python3 "
+    + shlex.quote(os.path.join(bundle_dir, "prepare.py"))
+    + " prepare"
+    + " --state-dir "
+    + shlex.quote(state_dir)
+    + " --stack "
+    + shlex.quote(stack)
+    + " --mode "
+    + shlex.quote(mode)
+    + " --node-cubes "
+    + ("true" if node_cubes else "false")
+    + " --project-name "
+    + shlex.quote(project_name)
+)
+
+local_resource(
+    "observability-prepare",
+    cmd=prepare_cmd,
+    deps=[
+        os.path.join(bundle_dir, "prepare.py"),
+        os.path.join(bundle_dir, "compose.yaml"),
+        mode_overlay,
+    ],
+    labels=["setup"],
+    auto_init=True,
+)
+
+ui_links = []
+if stack in ("all", "skywalking"):
+    ui_links.append(link("http://127.0.0.1:8090/3d/map", "SkyWalking 3D Fleet Walk"))
+    ui_links.append(link("http://127.0.0.1:8090", "SkyWalking Horizon UI"))
+if stack in ("all", "grafana"):
+    ui_links.append(link("http://127.0.0.1:3000/d/fdc-control-panel", "Grafana FDC Control Panel (34 Metrics)"))
+    ui_links.append(link("http://127.0.0.1:3000/d/fdc-live-topology-traces", "Grafana Live Topology & Traces"))
+    ui_links.append(link("http://127.0.0.1:9090/alerts", "Prometheus Alerts"))
+
+stack_deps = [
+    os.path.join(bundle_dir, "compose.yaml"),
+    mode_overlay,
+    os.path.join(bundle_dir, "configs", "prometheus.yaml"),
+    os.path.join(bundle_dir, "configs", "tempo.yaml"),
+    os.path.join(bundle_dir, "configs", "loki.yaml"),
+    os.path.join(bundle_dir, "configs", "skywalking", "infra-3d-config.json"),
+    os.path.join(bundle_dir, "configs", "skywalking", "otlp-general-layer.json"),
+    os.path.join(bundle_dir, "configs", "skywalking", "lal-otlp-general.yaml"),
+    os.path.join(bundle_dir, "configs", "grafana", "dashboards", "fdc-live-topology-and-traces.json"),
+]
+if mode == "demo":
+    stack_deps.append(os.path.join(bundle_dir, "demo_emitter.py"))
+
+local_resource(
+    "observability-stack",
+    cmd=stack_up_cmd,
+    deps=stack_deps,
+    resource_deps=["observability-prepare"],
+    links=ui_links,
+    labels=["observability"],
+    auto_init=True,
+)
+
+if stack in ("all", "skywalking"):
+    local_resource(
+        "skywalking-sync-templates",
+        cmd=(
+            "python3 "
+            + shlex.quote(os.path.join(bundle_dir, "prepare.py"))
+            + " sync-horizon --state-dir "
+            + shlex.quote(state_dir)
+        ),
+        deps=[
+            os.path.join(bundle_dir, "configs", "skywalking", "infra-3d-config.json"),
+            os.path.join(bundle_dir, "configs", "skywalking", "otlp-general-layer.json"),
+        ],
+        resource_deps=["observability-stack"],
+        labels=["observability"],
+        auto_init=True,
+    )
+
+if mode == "attach":
+    local_resource(
+        "attach-instructions",
+        cmd=(
+            "printf '%s\\n' "
+            + "'=== FDC Attach Mode Ready (loopback-only OTLP) ===' "
+            + "'Keep your existing batching/resource fields and update [observability] to:' "
+            + "'  control.toml [observability]:' "
+            + "'    enabled = true, metrics_enabled = true, traces_enabled = true, logs_enabled = true,' "
+            + "'    capture_llm_text = false, transport = \"grpc\", otlp_endpoint = \"http://127.0.0.1:4317\"' "
+            + "'  worker.toml [observability] (omit capture_llm_text; workers reject unknown fields):' "
+            + "'    enabled = true, metrics_enabled = true, traces_enabled = true, logs_enabled = true,' "
+            + "'    transport = \"grpc\", otlp_endpoint = \"http://127.0.0.1:4317\"' "
+            + "'Loopback UI credentials: "
+            + os.path.join(state_dir, "secrets", "credentials.txt")
+            + "'"
+        ),
+        resource_deps=["observability-stack"],
+        labels=["attach"],
+        auto_init=True,
+    )
+
+local_resource(
+    "observability-down",
+    cmd=compose_all_profiles + " down --remove-orphans",
+    labels=["lifecycle"],
+    auto_init=False,
+    trigger_mode=TRIGGER_MODE_MANUAL,
+)

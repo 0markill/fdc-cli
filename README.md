@@ -78,7 +78,7 @@ tilt up -- --mode=demo   # turnkey multi-node showcase walkthrough
 tilt up                  # attach to your own local FDC cluster on 127.0.0.1:4317
 ```
 
-See [Diagnostics and observability](https://0markill.github.io/fdc-cli/workloads-and-security/diagnostics-and-observability/#live-cluster-walk-and-full-observability-showcase-tilt) for stack flags (`--stack=skywalking`, `--stack=grafana`, `--node-cubes=false`) and credential paths.
+See [Diagnostics and observability](https://0markill.github.io/fdc-cli/workloads-and-security/diagnostics-and-observability/#watch-a-cluster-in-local-dashboards) for stack flags (`--stack=skywalking`, `--stack=grafana`, `--node-cubes=false`) and credential paths.
 
 ## License
 

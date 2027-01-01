@@ -1,0 +1,7 @@
+# Attach-mode overlay: publishes loopback-only OTLP receivers for local
+# fdc-control / fdc-worker processes. Never loaded in demo mode.
+services:
+  otel-collector:
+    ports:
+      - 127.0.0.1:4317:4317
+      - 127.0.0.1:4318:4318

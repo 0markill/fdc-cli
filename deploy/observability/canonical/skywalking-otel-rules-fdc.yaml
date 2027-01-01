@@ -1,0 +1,93 @@
+# Install as config/otel-rules/fdc.yaml and append fdc to
+# SW_OTEL_RECEIVER_ENABLED_OTEL_METRICS_RULES. Labels use OAP normalization.
+# Covers all 34 registered instruments in observability/metric-coverage.yaml.
+# Cumulative counters and histograms preserve service_instance_id through
+# increase('PT1M') so independently reporting processes never overwrite each
+# other's cumulative baseline. Seconds histograms use .histogram() (ms output);
+# token-count histograms use .histogram('le', TimeUnit.MILLISECONDS) so the
+# bucket scale factor remains 1 (raw token counts).
+filter: "{ tags -> tags.service_layer == 'OTLP_GENERAL' && tags.service_name != null }"
+expSuffix: service(['service_name'], Layer.OTLP_GENERAL)
+metricPrefix: fdc_otlp
+metricsRules:
+  # Control discovery, membership, and authoritative state (gauges)
+  - name: control_nodes
+    exp: fdc_control_nodes.max(['service_name', 'group', 'state'])
+  - name: control_dispatch_catalog_bytes
+    exp: fdc_control_dispatch_catalog_bytes.max(['service_name', 'group', 'state'])
+  - name: control_dispatch_catalog_deferred_groups
+    exp: fdc_control_dispatch_catalog_deferred_groups.max(['service_name', 'group'])
+  - name: control_worker_sessions
+    exp: fdc_control_worker_sessions.max(['service_name', 'group'])
+  - name: control_discovered
+    exp: fdc_control_discovered.max(['service_name'])
+  - name: control_reachable
+    exp: fdc_control_reachable.max(['service_name'])
+  - name: control_serving
+    exp: fdc_control_serving.max(['service_name'])
+  - name: control_draining
+    exp: fdc_control_draining.max(['service_name'])
+  - name: control_preferred
+    exp: fdc_control_preferred.max(['service_name'])
+  - name: control_fallback_eligible
+    exp: fdc_control_fallback_eligible.max(['service_name'])
+  - name: control_active_worker_sessions
+    exp: fdc_control_active_worker_sessions.max(['service_name'])
+
+  # Etcd quorum and redundancy (gauges)
+  - name: etcd_members
+    exp: fdc_etcd_members.max(['service_name'])
+  - name: etcd_voters
+    exp: fdc_etcd_voters.max(['service_name'])
+  - name: etcd_healthy_voters
+    exp: fdc_etcd_healthy_voters.min(['service_name'])
+  - name: quorum_available
+    exp: fdc_etcd_quorum_available.min(['service_name'])
+  - name: etcd_failure_tolerance
+    exp: fdc_etcd_failure_tolerance.min(['service_name'])
+
+  # Model execution groups and transport state (gauges + counters)
+  - name: model_execution_groups
+    exp: fdc_model_execution_groups.max(['service_name', 'state'])
+  - name: network_quic_connections
+    exp: fdc_network_quic_connections.max(['service_name', 'state'])
+  - name: network_class_connection
+    exp: fdc_network_class_connection.sum(['service_name', 'service_instance_id', 'outcome']).increase('PT1M').sum(['service_name', 'outcome'])
+  - name: control_peer_decode
+    exp: fdc_control_peer_decode.sum(['service_name', 'service_instance_id', 'lane', 'outcome']).increase('PT1M').sum(['service_name', 'lane', 'outcome'])
+
+  # Telemetry configuration and worker refusals (gauges)
+  - name: telemetry_configuration
+    exp: fdc_telemetry_configuration.max(['service_name', 'signal', 'state'])
+  - name: telemetry_worker_refusals
+    exp: fdc_telemetry_worker_refusals.max(['service_name', 'refusal'])
+
+  # Request dispatch and scheduler forecasts (counters + histograms)
+  - name: dispatch_decisions
+    exp: fdc_request_dispatch_decision.sum(['service_name', 'service_instance_id', 'outcome', 'reason']).increase('PT1M').sum(['service_name', 'outcome', 'reason'])
+  - name: dispatch_latency
+    exp: fdc_request_dispatch_duration.sum(['le', 'service_name', 'service_instance_id']).increase('PT1M').sum(['le', 'service_name']).histogram().histogram_percentile([50,95,99])
+  - name: dispatch_retry_after
+    exp: fdc_request_dispatch_retry_after.sum(['le', 'service_name', 'service_instance_id']).increase('PT1M').sum(['le', 'service_name']).histogram().histogram_percentile([50,95,99])
+  - name: scheduler_forecast_error
+    exp: fdc_scheduler_forecast_error.sum(['le', 'service_name', 'service_instance_id', 'dimension']).increase('PT1M').sum(['le', 'service_name', 'dimension']).histogram().histogram_percentile([50,95,99])
+
+  # Standard GenAI server and FDC hosted latency histograms (seconds -> ms)
+  - name: gen_ai_server_request_duration
+    exp: gen_ai_server_request_duration.sum(['le', 'service_name', 'service_instance_id', 'gen_ai_provider_name']).increase('PT1M').sum(['le', 'service_name', 'gen_ai_provider_name']).histogram().histogram_percentile([50,95,99])
+  - name: fdc_server_inter_token_latency
+    exp: fdc_server_inter_token_latency.sum(['le', 'service_name', 'service_instance_id', 'gen_ai_provider_name']).increase('PT1M').sum(['le', 'service_name', 'gen_ai_provider_name']).histogram().histogram_percentile([50,95,99])
+  - name: gen_ai_server_time_per_output_token
+    exp: gen_ai_server_time_per_output_token.sum(['le', 'service_name', 'service_instance_id', 'gen_ai_provider_name']).increase('PT1M').sum(['le', 'service_name', 'gen_ai_provider_name']).histogram().histogram_percentile([50,95,99])
+  - name: gen_ai_server_time_to_first_token
+    exp: gen_ai_server_time_to_first_token.sum(['le', 'service_name', 'service_instance_id', 'gen_ai_provider_name']).increase('PT1M').sum(['le', 'service_name', 'gen_ai_provider_name']).histogram().histogram_percentile([50,95,99])
+
+  # Standard GenAI external client histograms (latency in ms; tokens scale=1)
+  - name: gen_ai_client_operation_duration
+    exp: gen_ai_client_operation_duration.sum(['le', 'service_name', 'service_instance_id', 'gen_ai_provider_name']).increase('PT1M').sum(['le', 'service_name', 'gen_ai_provider_name']).histogram().histogram_percentile([50,95,99])
+  - name: gen_ai_client_operation_time_to_first_chunk
+    exp: gen_ai_client_operation_time_to_first_chunk.sum(['le', 'service_name', 'service_instance_id', 'gen_ai_provider_name']).increase('PT1M').sum(['le', 'service_name', 'gen_ai_provider_name']).histogram().histogram_percentile([50,95,99])
+  - name: gen_ai_client_operation_time_per_output_chunk
+    exp: gen_ai_client_operation_time_per_output_chunk.sum(['le', 'service_name', 'service_instance_id', 'gen_ai_provider_name']).increase('PT1M').sum(['le', 'service_name', 'gen_ai_provider_name']).histogram().histogram_percentile([50,95,99])
+  - name: gen_ai_client_token_usage
+    exp: gen_ai_client_token_usage.sum(['le', 'service_name', 'service_instance_id', 'gen_ai_provider_name', 'gen_ai_token_type']).increase('PT1M').sum(['le', 'service_name', 'gen_ai_provider_name', 'gen_ai_token_type']).histogram('le', TimeUnit.MILLISECONDS).histogram_percentile([50,95,99])

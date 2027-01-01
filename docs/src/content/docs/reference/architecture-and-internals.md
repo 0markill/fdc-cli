@@ -59,7 +59,7 @@ Workers can stream replies without looking up every token in etcd. They use the 
 
 ## Component boundaries
 
-If you’re reading the engine source, these are the component names you’ll see.
+If you’re reading the engine source, these are the component names you’ll see. The `fdc-*` roles are written in Rust. Workers run the model itself through llama.cpp, which is C++, and the adapter tools are Python.
 
 | Component | What it does |
 | --- | --- |

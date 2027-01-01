@@ -1,0 +1,14 @@
+groups:
+  - name: fdc-observability
+    interval: 30s
+    rules:
+      - record: fdc:telemetry:full_text_capture_enabled
+        expr: max(fdc_telemetry_configuration{signal="llm_text",state="enabled"}) or vector(0)
+      - alert: FdcFullTextTraceCaptureEnabled
+        expr: fdc:telemetry:full_text_capture_enabled == 1
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: Full LLM text trace capture is enabled
+          description: Verify the configured service scope, backend access policy, and retention policy remain appropriate.

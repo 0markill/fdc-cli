@@ -1,0 +1,174 @@
+# Unified FDC Observability & 3D Cluster Walk Showcase Stack.
+# Multi-arch (arm64 + amd64), digest-pinned, loopback-only host exposure.
+# Mode overlays (compose.attach.yaml / compose.demo.yaml) isolate OTLP ingestion.
+services:
+  otel-collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    profiles: ["skywalking", "grafana", "all"]
+    env_file:
+      - ${FDC_OBS_STATE_DIR:?}/public/collector.env
+    volumes:
+      - ${FDC_OBS_STATE_DIR:?}/public/otel-collector.active.yaml:/etc/otelcol-contrib/config.yaml:ro
+    restart: unless-stopped
+
+  banyandb:
+    image: docker.io/apache/skywalking-banyandb:0.11.0@sha256:de2b0e31c23b644c544e6091e68a92baf14d82dab09299b9fc4f2133728b7313
+    profiles: ["skywalking", "all"]
+    command:
+      - standalone
+    volumes:
+      - banyandb-data:/tmp
+    restart: unless-stopped
+
+  skywalking-oap:
+    image: docker.io/apache/skywalking-oap-server:11.1.0@sha256:ddf74a9059ce4c2cc22120cb3d36b1edf6bbb0e3316eca3e4dff295dd2ff7ee9
+    profiles: ["skywalking", "all"]
+    depends_on:
+      - banyandb
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx768m"
+      SW_STORAGE: banyandb
+      SW_STORAGE_BANYANDB_TARGETS: banyandb:17912
+      SW_OTEL_RECEIVER: default
+      SW_OTEL_RECEIVER_ENABLED_HANDLERS: otlp-traces,otlp-metrics,otlp-logs
+      SW_OTEL_TRACE_STORAGE: otlp
+      SW_OTEL_RECEIVER_ENABLED_OTEL_METRICS_RULES: fdc
+      SW_LOG_LAL_FILES: default,otlp-general
+      SW_TRACEQL: default
+      SW_TRACEQL_ENABLE_DATASOURCE_OTLP: "true"
+      SW_TRACEQL_ENABLE_DATASOURCE_SKYWALKING: "true"
+      SW_HEALTH_CHECKER: default
+    volumes:
+      - ${FDC_OBS_STATE_DIR:?}/public/skywalking-otel-rules-fdc.yaml:/skywalking/config/otel-rules/fdc.yaml:ro
+      - ./configs/skywalking/lal-otlp-general.yaml:/skywalking/config/lal/otlp-general.yaml:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "bash -c 'exec 3<>/dev/tcp/127.0.0.1/12800'"
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 15s
+    restart: unless-stopped
+
+  skywalking-ui:
+    image: docker.io/apache/skywalking-ui:horizon-1.1.0@sha256:9ff809469aa1343ce35a016079e18524ea62c580b8c1e2d719b1505e54b8c35e
+    profiles: ["skywalking", "all"]
+    depends_on:
+      skywalking-oap:
+        condition: service_healthy
+    env_file:
+      - ${FDC_OBS_STATE_DIR:?}/secrets/horizon.env
+    environment:
+      HORIZON_OAP_QUERY_URL: http://skywalking-oap:12800
+      HORIZON_OAP_ADMIN_URL: http://skywalking-oap:17128
+      HORIZON_OAP_TRACEQL_URL: http://skywalking-oap:3200
+      HORIZON_LAYERS_EXCLUDED: "[]"
+    ports:
+      - 127.0.0.1:8090:8081
+    volumes:
+      - ./configs/skywalking/infra-3d-config.json:/app/bundled_templates/infra-3d/config.json:ro
+      - ./configs/skywalking/otlp-general-layer.json:/app/bundled_templates/layers/otlp_general.json:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "node -e 'fetch(\"http://127.0.0.1:8081/\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'"
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
+    restart: unless-stopped
+
+  prometheus:
+    image: docker.io/prom/prometheus:v3.5.0@sha256:dfc3cce6bfa8485ccad377c66f4ef9833524fde710756faa725251b639d19d86
+    profiles: ["grafana", "all"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --web.enable-remote-write-receiver
+      - --enable-feature=exemplar-storage
+    ports:
+      - 127.0.0.1:9090:9090
+    volumes:
+      - ./configs/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ${FDC_OBS_STATE_DIR:?}/public/fdc-recording-and-alert-rules.yaml:/etc/prometheus/rules/fdc-recording-and-alert-rules.yaml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/-/ready >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    restart: unless-stopped
+
+  loki:
+    image: docker.io/grafana/loki:3.5.5@sha256:a67f176f6190e4a8478ca90e04777314efa164fb7b8789100542f892b39133bc
+    profiles: ["grafana", "all"]
+    command:
+      - -config.file=/etc/loki/config.yaml
+    volumes:
+      - ./configs/loki.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ready >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  tempo:
+    image: docker.io/grafana/tempo:2.7.2@sha256:a6c076f6c632fc5d3455d659fe3824de8c168898212199f15ca9b88c7edc5250
+    profiles: ["grafana", "all"]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    command:
+      - -config.file=/etc/tempo/tempo.yaml
+    volumes:
+      - ./configs/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3200/ready >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
+    restart: unless-stopped
+
+  grafana:
+    image: docker.io/grafana/grafana:12.1.0@sha256:6ac590e7cabc2fbe8d7b8fc1ce9c9f0582177b334e0df9c927ebd9670469440f
+    profiles: ["grafana", "all"]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+      tempo:
+        condition: service_healthy
+    env_file:
+      - ${FDC_OBS_STATE_DIR:?}/secrets/grafana.env
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/fdc-control-panel.json
+    ports:
+      - 127.0.0.1:3000:3000
+    volumes:
+      - ./configs/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ${FDC_OBS_STATE_DIR:?}/public/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  banyandb-data:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:

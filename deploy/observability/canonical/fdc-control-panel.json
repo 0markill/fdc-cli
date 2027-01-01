@@ -1,0 +1,537 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 1,
+      "panels": [],
+      "title": "Network posture and collection state",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Current effective telemetry signals reported by running FDC processes.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 1 },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(fdc_telemetry_configuration{state=\"enabled\",fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})",
+          "legendFormat": "enabled signals",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Telemetry signals enabled",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Prominent warning required whenever full LLM text capture is enabled.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "green", "text": "OFF" },
+                "1": { "color": "red", "text": "FULL TEXT TRACE CAPTURE ENABLED" }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 1 },
+      "id": 3,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "max(fdc_telemetry_configuration{signal=\"llm_text\",state=\"enabled\",fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}) or vector(0)",
+          "legendFormat": "full text capture",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "LLM text capture",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Controls currently serving their configured API endpoints.",
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 7 },
+      "id": 4,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(fdc_control_nodes{state=\"serving\",group=~\"$control_group\",fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})",
+          "legendFormat": "serving controls",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Serving controls",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Active worker sessions reported by serving controls.",
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 7 },
+      "id": 5,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(fdc_control_worker_sessions{group=~\"$control_group\",fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})",
+          "legendFormat": "worker sessions",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Worker sessions",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Execution groups that have completed preparation and are eligible for dispatch.",
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 7 },
+      "id": 6,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "max(fdc_model_execution_groups{state=\"ready\",fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})",
+          "legendFormat": "ready groups",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Ready groups",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Prepared groups with a live authorized Quinn inference path.",
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 7 },
+      "id": 7,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(fdc_network_quic_connections{state=\"ready\",fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})",
+          "legendFormat": "data plane ready",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Quinn data plane",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "What the dispatch catalogs hold of their byte budgets, and the budgets: READY groups served, what requests still hold, and what follows them.",
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+      "gridPos": { "h": 5, "w": 12, "x": 0, "y": 12 },
+      "id": 8,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (state) (fdc_control_dispatch_catalog_bytes{group=~\"$control_group\",fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})",
+          "legendFormat": "{{state}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Dispatch catalog memory",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "READY groups a control lacks dispatch catalog room to serve (DISPATCH_CATALOG_FULL): the control's shortfall, not the groups' or their workers'. Zero once room returned.",
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 5, "w": 12, "x": 12, "y": 12 },
+      "id": 9,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(fdc_control_dispatch_catalog_deferred_groups{group=~\"$control_group\",fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})",
+          "legendFormat": "waiting for room",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Groups waiting for catalog room",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Dispatch stage outcomes per second (W9): each stage a request passed (fell_through, with its reason) and the stage that decided, so a forecast stage falling through to a baseline shows beside it.",
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
+      "id": 10,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (stage, outcome, reason) (rate(fdc_request_dispatch_decision_total{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval]))",
+          "legendFormat": "{{stage}} {{outcome}} {{reason}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Dispatch decisions",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "The 99th percentile of the time to select and reserve a group, by strategy (W9).",
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
+      "id": 11,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le, strategy) (rate(fdc_request_dispatch_duration_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])))",
+          "legendFormat": "{{strategy}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Dispatch time p99",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "The median Retry-After an overloaded answer gave, when capacity was predicted to free (W9).",
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
+      "id": 12,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(fdc_request_dispatch_retry_after_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])))",
+          "legendFormat": "retry after",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Retry advice p50",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "The 90th percentile of how far observed time to first token was from the selected group's forecast, later or sooner (W9).",
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
+      "id": 13,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.9, sum by (le, dimension) (rate(fdc_scheduler_forecast_error_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])))",
+          "legendFormat": "{{dimension}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "TTFT forecast error p90",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "The 95th percentile of the time to the first token of successful requests, by model (GenAI semantic conventions).",
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 33 },
+      "id": 14,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum(rate(gen_ai_server_time_to_first_token_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])) by (le, gen_ai_request_model))",
+          "legendFormat": "{{gen_ai_request_model}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Time to first token p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "P95 of successful request averages and P95 of individual hosted streaming output intervals, by model.",
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 33 },
+      "id": 15,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum(rate(gen_ai_server_time_per_output_token_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])) by (le, gen_ai_request_model))",
+          "legendFormat": "Request average {{gen_ai_request_model}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum(rate(fdc_server_inter_token_latency_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])) by (le, gen_ai_request_model))",
+          "legendFormat": "Streaming interval {{gen_ai_request_model}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Time per output token p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "The 95th percentile of request duration, by model and error class (GenAI semantic conventions); refusals carry their HTTP status.",
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 41 },
+      "id": 16,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum(rate(gen_ai_server_request_duration_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])) by (le, gen_ai_request_model, error_type))",
+          "legendFormat": "{{gen_ai_request_model}} {{error_type}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Request duration p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Workers reporting a telemetry setting that could not hold, by reason, counted by the controls holding their sessions: such a worker serves on with that telemetry off, so its own panels stay empty. A control whose telemetry is off shows only in its log and fdcctl.",
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 41 },
+      "id": 17,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (refusal) (fdc_telemetry_worker_refusals{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}) > 0",
+          "legendFormat": "{{refusal}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Workers with telemetry off",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "What came of each prompt's class connection per second (tcp_traffic_classes): opened or reused, or why its route connection carried it instead (no memory, connections_per_class reached, refused where none is taken, busy at its destination, failed or past its setup bound).",
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 49 },
+      "id": 18,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (outcome) (rate(fdc_network_class_connection_total{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval]))",
+          "legendFormat": "{{outcome}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Class connections",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Forwarded mesh calls per second whose decode waited for its member's lane (start or settlement), was refused it past its deadline or as its member left, or whose message failed its conversion or outgrew the room reserved for its decode: each member decodes one call at a time per lane.",
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 49 },
+      "id": 19,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (lane, outcome) (rate(fdc_control_peer_decode_total{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval]))",
+          "legendFormat": "{{lane}} {{outcome}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Mesh decodes",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Control-group availability counts projected on every health tick.",
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 57 },
+      "id": 20,
+      "targets": [
+        { "editorMode": "code", "expr": "max(fdc_control_discovered{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "discovered", "range": true, "refId": "A" },
+        { "editorMode": "code", "expr": "max(fdc_control_reachable{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "reachable", "range": true, "refId": "B" },
+        { "editorMode": "code", "expr": "max(fdc_control_serving{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "serving", "range": true, "refId": "C" },
+        { "editorMode": "code", "expr": "max(fdc_control_draining{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "draining", "range": true, "refId": "D" },
+        { "editorMode": "code", "expr": "max(fdc_control_preferred{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "preferred", "range": true, "refId": "E" },
+        { "editorMode": "code", "expr": "max(fdc_control_fallback_eligible{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "fallback_eligible", "range": true, "refId": "F" },
+        { "editorMode": "code", "expr": "max(fdc_control_active_worker_sessions{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "active_worker_sessions", "range": true, "refId": "G" }
+      ],
+      "title": "Control availability",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "Etcd cluster health counts; suppressed while health is unavailable.",
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 57 },
+      "id": 21,
+      "targets": [
+        { "editorMode": "code", "expr": "max(fdc_etcd_members{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "members", "range": true, "refId": "A" },
+        { "editorMode": "code", "expr": "max(fdc_etcd_voters{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "voters", "range": true, "refId": "B" },
+        { "editorMode": "code", "expr": "max(fdc_etcd_healthy_voters{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "healthy_voters", "range": true, "refId": "C" },
+        { "editorMode": "code", "expr": "max(fdc_etcd_quorum_available{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "quorum_available", "range": true, "refId": "D" },
+        { "editorMode": "code", "expr": "max(fdc_etcd_failure_tolerance{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"})", "legendFormat": "failure_tolerance", "range": true, "refId": "E" }
+      ],
+      "title": "Etcd availability",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "External GenAI client operation duration p95 by provider and model (P11).",
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 65 },
+      "id": 22,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum(rate(gen_ai_client_operation_duration_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])) by (le, gen_ai_provider_name, gen_ai_request_model, error_type))",
+          "legendFormat": "{{gen_ai_provider_name}} {{gen_ai_request_model}} {{error_type}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum(rate(gen_ai_client_operation_time_to_first_chunk_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])) by (le, gen_ai_provider_name, gen_ai_request_model, error_type))",
+           "legendFormat": "time to first chunk {{gen_ai_provider_name}} {{gen_ai_request_model}} {{error_type}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum(rate(gen_ai_client_operation_time_per_output_chunk_seconds_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])) by (le, gen_ai_provider_name, gen_ai_request_model, error_type))",
+           "legendFormat": "time per output chunk {{gen_ai_provider_name}} {{gen_ai_request_model}} {{error_type}}",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "title": "External client duration and chunk timing p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+      "description": "External GenAI client token usage per call by provider, model, and token type (P11).",
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 65 },
+      "id": 23,
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum(rate(gen_ai_client_token_usage_bucket{fdc_cluster_id=~\"$cluster\",deployment_environment_name=~\"$environment\",fdc_control_group=~\"$control_group\"}[$__rate_interval])) by (le, gen_ai_provider_name, gen_ai_request_model, gen_ai_token_type))",
+          "legendFormat": "{{gen_ai_provider_name}} {{gen_ai_request_model}} {{gen_ai_token_type}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "External client token usage p95",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["fdc"],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "label": "Metrics datasource",
+        "name": "metrics_datasource",
+        "query": "prometheus",
+        "type": "datasource"
+      },
+      {
+        "allValue": ".*",
+        "current": {},
+        "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+        "includeAll": true,
+        "label": "Cluster",
+        "name": "cluster",
+        "query": { "query": "label_values(fdc_telemetry_configuration, fdc_cluster_id)", "refId": "cluster" },
+        "refresh": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {},
+        "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+        "includeAll": true,
+        "label": "Environment",
+        "name": "environment",
+        "query": { "query": "label_values(fdc_telemetry_configuration, deployment_environment_name)", "refId": "environment" },
+        "refresh": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {},
+        "datasource": { "type": "prometheus", "uid": "${metrics_datasource}" },
+        "includeAll": true,
+        "label": "Control group",
+        "name": "control_group",
+        "query": { "query": "label_values(fdc_telemetry_configuration, fdc_control_group)", "refId": "control_group" },
+        "refresh": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "browser",
+  "title": "FDC Control Panel",
+  "uid": "fdc-control-panel",
+  "version": 1
+}

@@ -13,7 +13,8 @@ Each file below is complete. Copy it, change the names, paths, and IDs, and keep
 | [`deployment.toml`](#deployment) | 1 | The first model control serves |
 | [`policy.toml`](#policy) | 1 | Time limits, privacy rules, and which workers take which requests |
 | [`fdcctl.toml`](#operator-cli) or a context's `client.toml` | 1 | Where the operator CLI connects |
-| [`gateway.toml`](#gateway) | None | One address for several clusters |
+| [`gateway.toml`](#gateway) | None | One address for several specialists or clusters |
+| [`gateway-client.toml`](#gateway-client) | None | How `fdc run --gateway` reaches a gateway |
 | [`relay.toml`](#relay) | None | A meeting point for machines behind NAT |
 | `integration.toml` | 1 | How FDC launches a client. See the [plugin manifest guide](/fdc-cli/integrations/custom-plugins/). |
 
@@ -249,9 +250,37 @@ worker_credential_ttl_seconds = 86400
 Make the CA that signs devices like this, then paste both files in:
 
 ```sh
-(umask 077; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
-  -days 3650 -subj "/O=fdc:enrollment/CN=FDC enrollment CA" \
+(umask 077; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 \
+  -pkeyopt ec_param_enc:named_curve -nodes -days 3650 -subj "/O=fdc:enrollment/CN=FDC enrollment CA" \
   -keyout enrollment-ca-key.pem -out enrollment-ca.pem)
+```
+
+### Enable gateway delegations and federation on control
+
+Add `[gateway]` to `control.toml` when a [standalone gateway](/fdc-cli/networking-and-scale/federation-and-gateway/) sends requests to this cluster. This needs the next engine release. Control has to run with `mode = "mtls"` under `[security]` and `enabled = true` under `[enrollment]`.
+
+```toml
+[gateway]
+# The same two key files gateway.toml uses. Anyone who holds them can sign
+# tokens this cluster accepts, so share them only with clusters you trust.
+ingress_key_file = "secrets/ingress.key"
+delegation_key_file = "secrets/delegation.key"
+cluster_id = "fdc-production"            # The same value as in gateway.toml.
+delegation_ttl_seconds = 30              # The longest a token from this control lasts.
+
+# Optional. Clusters whose people may run requests here. Before it runs one, this
+# control asks that person's home cluster to approve it.
+# [gateway.home_cells."018f0000-0000-7000-8000-000000000010"]
+# endpoint = "https://home-control.example.org:7445"   # The home control's settlement_grpc address.
+# server_name = "home-control.example.org"
+# certificate_ref = "file:certs/control.pem"
+# private_key_ref = "file:certs/control-key.pem"
+# trust_bundle_ref = "file:certs/ca.pem"
+
+# Optional. Clusters where your own people may run requests. Each entry is a cell ID
+# and the SHA-256 fingerprint, as 64 hex digits, of that control's certificate.
+# [gateway.execution_cells]
+# "018f0000-0000-7000-8000-000000000020" = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 ```
 
 ### Send work to an external provider
@@ -866,7 +895,7 @@ A context is a saved connection to an FDC network. Each command reads its addres
 
 ## Gateway
 
-A gateway gives clients one HTTPS URL for looking up routes across FDC clusters.
+A gateway gives clients one HTTPS URL for looking up routes across FDC clusters. Use absolute paths, because relative ones start from the folder you run the command in.
 
 ```toml
 listen = "0.0.0.0:8443"
@@ -892,13 +921,17 @@ max_request_bytes = 1048576
 timeout_seconds = 10
 delegation_ttl_seconds = 30                      # How long a client has to use its token.
 
-# At least one route is needed. Clients send route_id as the model name.
+# At least one route is needed.
+# Apps launched with `fdc run --gateway` send route_id as the model name.
+# Direct callers send it as "route" in the body of POST /v1/route.
 [[routes]]
 route_id = "coder-auto"
 enabled = true
 base_model = "my-model"                  # Optional. Default: the first candidate's base_model.
-affinity = "session"                     # Optional. "request" (default), "session", or "subagent".
-# Optional. "fail_closed" (default), "local_rule_fallback", or "base_model_fallback".
+affinity = "request"                     # Optional. A standalone gateway only supports "request".
+# What to do when no rule or decision model settles a request. Optional.
+# "fail_closed" (default) refuses it, "local_rule_fallback" goes by ready and
+# then priority, and "base_model_fallback" uses base_model.
 on_decision_error = "local_rule_fallback"
 # max_alternatives = 2                   # Optional. Default: every candidate.
 # decision_provider_id = "router-model"  # Optional. A provider below that picks the candidate.
@@ -908,9 +941,15 @@ on_decision_error = "local_rule_fallback"
 candidate_id = "code-reviewer"           # A model name or an adapter set's --as name.
 base_model = "my-model"
 priority = 10                            # Optional. Higher wins a tie. Default 0.
-ready = true                             # Optional. Default false.
-# adapter_ids = ["ADAPTER_ID"]           # Optional.
+ready = true                             # Optional. Default false. Leave it out to have [warm] load adapter_ids.
+# adapter_ids = ["ADAPTER_ID"]           # Optional. What to warm.
 # requires_external_egress = false       # Optional. true if it runs outside your cluster.
+# Optional. For an aLoRA specialist. The gateway then skips this candidate
+# when a request blends more than one adapter.
+# [routes.candidates.alora]
+# is_alora = true
+# simultaneous_positive_mixture = false
+# required_invocation_boundary = "review"   # Optional. Only match this x-fdc-invocation-boundary header.
 
 [[routes.candidates]]
 candidate_id = "my-model"
@@ -924,21 +963,40 @@ required_hints = { task = "review" }
 target_model = "code-reviewer"           # A candidate_id above.
 
 # Optional. A model that picks candidates, runs requests, or both.
+# An https endpoint has to use a certificate this machine's operating system trusts.
 # [[providers]]
 # provider_id = "router-model"
 # kind = "openai_compatible"             # Also "anthropic_compatible" or "local_deployment".
-# endpoint = "http://127.0.0.1:9000/v1"
+# endpoint = "https://control.example.org:8443/v1/chat/completions"   # The full request URL.
 # model = "small-router"
 # purpose = "decision"                   # "decision", "execution", or "both".
-# locality = "local"                     # "local" or "remote".
-# credential_ref = "env:ROUTER_API_KEY"  # Or "file:/path", "keychain:entry", "" for none.
+# locality = "local"                     # Or "remote", which private requests never use.
+# credential_ref = "env:ROUTER_API_KEY"  # Or "file:/path", or "" for none.
 # timeout_ms = 2000
 # enabled = true
+
+# Optional. Ask a cluster to load a specialist that a route picked but isn't ready.
+# Needs the next engine release, and older gateways won't start with it here.
+# Every setting is required unless it's marked optional.
+# [warm]
+# control_client_config = "/etc/fdc/gateway/operator-client.toml"   # An operator's mTLS client config.
+# local_cell_id = "018f0000-0000-7000-8000-000000000010"   # The cluster that config connects to.
+# Other clusters. Optional, unless you leave out local_cell_id.
+# cell_client_configs = { "018f0000-0000-7000-8000-000000000020" = "/etc/fdc/gateway/cell-b-client.toml" }
+# max_pending_hints = 256
+# max_queue_bytes = 262144
+# max_in_flight = 4
+# max_dedup_entries = 1024
+# cooldown_seconds = 30
+# rpc_timeout_millis = 5000
+# to_disk = false                        # Optional. true saves a copy on disk without loading it.
 ```
 
 Routes and providers you change from the CLI are saved beside the directory file and replace the ones here.
 
-`directory.json` lists your clusters. Use each cluster's own ID for `cell_id`, and set `observed_unix` to the time you checked it, in Unix seconds. The gateway skips a cluster once its entry is older than `ttl_seconds`, so keep the file fresh and reload.
+`directory.json` lists your clusters. Use each cluster's own ID for `cell_id`, and set `observed_unix` to the time you checked it, in Unix seconds. The gateway skips a cluster once its entry is older than `ttl_seconds`, so keep the file fresh. After each update, raise `revision` and run `fdc gateway reload`. The gateway refuses a changed file whose `revision` hasn't gone up.
+
+`authority_revision` has to match the cluster's own value. From the next engine release, `fdc gateway delegate --scope discovery` prints both the cell ID and the revision. From the next engine release, each cluster can also have a `ready_models` list of what is loaded right now, such as `"ready_models": ["my-model"]`. The gateway prefers names on that list, so leave it out if you can't keep it current.
 
 ```json
 {
@@ -962,6 +1020,23 @@ Create the keys, then check the config and the files it names before you start t
 ```sh
 (umask 077; for k in admin ingress delegation; do head -c 32 /dev/urandom > "$k.key"; done)
 fdc gateway validate --config ./gateway.toml
+```
+
+### Gateway client
+
+Give `gateway-client.toml` to each person who uses `fdc run --gateway`, which needs the next engine release. It holds no signing keys.
+
+```toml
+url = "https://gateway.example.org:8443"
+ca_pem = "./gateway-ca.pem"              # Verifies the gateway. Relative to this file's folder.
+# server_name = "gateway.example.org"    # Optional. The certificate's name, if url uses an IP address.
+timeout_ms = 5000                        # Optional. 100 to 60000. Default 5000.
+
+# Optional. Other clusters a route may send you to, by cell ID.
+# Without this, only your home cluster is accepted.
+[cell_endpoints]
+"018f0000-0000-7000-8000-000000000010" = "https://control-a.example.org:8443"
+"018f0000-0000-7000-8000-000000000020" = { url = "https://10.0.2.10:8443", server_name = "control-b.example.org" }
 ```
 
 See [how to start and check a gateway](/fdc-cli/networking-and-scale/federation-and-gateway/#start-and-check-a-gateway).

@@ -1,0 +1,261 @@
+schema_version: 1
+semantic_conventions:
+  core_schema_url: https://opentelemetry.io/schemas/1.42.0
+  genai_revision: c88d504ab3d9879f8e50d3cc87e69775e11db234
+  genai_schema_url: null
+
+metrics:
+  - name: fdc.control.nodes
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes:
+      group: bounded_control_group
+      state: [serving]
+  - name: fdc.control.dispatch_catalog.bytes
+    instrument: observable_gauge
+    unit: "By"
+    producer: fdc-control::ControlTelemetry
+    attributes:
+      group: bounded_control_group
+      state: [used, limit]
+  - name: fdc.control.dispatch_catalog.deferred_groups
+    instrument: observable_gauge
+    unit: "{group}"
+    producer: fdc-control::ControlTelemetry
+    attributes:
+      group: bounded_control_group
+  - name: fdc.control.worker_sessions
+    instrument: observable_gauge
+    unit: "{session}"
+    producer: fdc-control::ControlTelemetry
+    attributes:
+      group: bounded_control_group
+  - name: fdc.control.discovered
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.control.reachable
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.control.serving
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.control.draining
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.control.preferred
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.control.fallback_eligible
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.control.active_worker_sessions
+    instrument: observable_gauge
+    unit: "{session}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.etcd.members
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.etcd.voters
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.etcd.healthy_voters
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.etcd.quorum_available
+    instrument: observable_gauge
+    unit: "1"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.etcd.failure_tolerance
+    instrument: observable_gauge
+    unit: "{node}"
+    producer: fdc-control::ControlTelemetry
+    attributes: {}
+  - name: fdc.model.execution_groups
+    instrument: observable_gauge
+    unit: "{group}"
+    producer: fdc-control::ControlTelemetry
+    attributes:
+      state: [ready, preparing, retiring, failed]
+  - name: fdc.network.quic.connections
+    instrument: observable_gauge
+    unit: "{connection}"
+    producer: fdc-control::ControlTelemetry
+    attributes:
+      state: [ready]
+  - name: fdc.network.class_connection
+    instrument: counter
+    unit: "{prompt}"
+    producer: fdc-observability::ClassConnectionMetrics
+    attributes:
+      outcome: [opened, reused, no_memory, ceiling, refused, busy, failed]
+  - name: fdc.control.peer.decode
+    instrument: counter
+    unit: "{call}"
+    producer: fdc-observability::PeerDecodeMetrics
+    attributes:
+      lane: [start, settlement]
+      outcome: [waited, timed_out, member_left, rejected, overshoot]
+  - name: fdc.request.dispatch.duration
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      strategy: [static_one_group, least_predicted_work, min_predicted_ttft, none]
+      outcome: [selected, overloaded, forecast_unavailable, unavailable]
+      stage: bounded_policy_stage_name
+  - name: fdc.request.dispatch.decision
+    instrument: counter
+    unit: "{request}"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      plan_revision: policy_revision_integer
+      stage: bounded_policy_stage_name
+      strategy: [static_one_group, least_predicted_work, min_predicted_ttft, none]
+      strategy_revision: policy_revision_integer
+      pool: bounded_policy_pool_name
+      outcome: [selected, fell_through, overloaded, forecast_unavailable, unavailable]
+      reason: [selected, no_ready_group, no_compatible_ready_group, no_admittable_group, predicted_ttft_objective_miss, entry_worker_nack, forecast_unavailable, other]
+  - name: fdc.request.dispatch.retry_after
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes: {}
+  - name: fdc.scheduler.forecast.error
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      dimension: [ttft_later, ttft_sooner]
+  - name: fdc.telemetry.configuration
+    instrument: observable_gauge
+    unit: "1"
+    producer: fdc-observability::Telemetry::initialize
+    attributes:
+      signal: [metrics, traces, logs, llm_text, trace_destinations]
+      state: [enabled, disabled]
+  - name: fdc.telemetry.worker_refusals
+    instrument: observable_gauge
+    unit: "{worker}"
+    producer: fdc-control::ControlTelemetry
+    attributes:
+      refusal: [telemetry_disabled_settings_unreadable, telemetry_disabled_no_signal, telemetry_disabled_endpoint_invalid, telemetry_disabled_limits_invalid, capture_disabled_requires_traces, capture_disabled_requires_policy, capture_disabled_requires_tls, capture_disabled_requires_destination, capture_disabled_destination_ambiguous, trace_destinations_disabled_requires_traces, trace_destinations_disabled_invalid, metrics_disabled_exporter_failed, traces_disabled_exporter_failed, log_export_disabled_exporter_failed, export_disabled_authenticated_plaintext, export_disabled_headers_invalid, export_disabled_tls_invalid, unrecognized]
+  - name: gen_ai.server.request.duration
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      gen_ai.operation.name: [chat, text_completion, embeddings, rerank]
+      gen_ai.provider.name: [fdc]
+      gen_ai.request.model: bounded_deployment_name
+      gen_ai.response.model: bounded_deployment_name
+      error.type: http_status_or_bounded_stream_error_code
+  - name: fdc.server.inter_token_latency
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      gen_ai.operation.name: [chat, text_completion]
+      gen_ai.provider.name: [fdc]
+      gen_ai.request.model: bounded_deployment_name
+      gen_ai.response.model: bounded_deployment_name
+  - name: gen_ai.server.time_per_output_token
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      gen_ai.operation.name: [chat, text_completion]
+      gen_ai.provider.name: [fdc]
+      gen_ai.request.model: bounded_deployment_name
+      gen_ai.response.model: bounded_deployment_name
+  - name: gen_ai.server.time_to_first_token
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      gen_ai.operation.name: [chat, text_completion]
+      gen_ai.provider.name: [fdc]
+      gen_ai.request.model: bounded_deployment_name
+      gen_ai.response.model: bounded_deployment_name
+  - name: gen_ai.client.operation.duration
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      gen_ai.operation.name: [chat, text_completion]
+      gen_ai.provider.name: bounded_provider_id
+      gen_ai.request.model: bounded_deployment_name
+      gen_ai.response.model: bounded_deployment_name
+      error.type: bounded_gateway_error_class
+  - name: gen_ai.client.operation.time_to_first_chunk
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      gen_ai.operation.name: [chat, text_completion]
+      gen_ai.provider.name: bounded_provider_id
+      gen_ai.request.model: bounded_deployment_name
+      gen_ai.response.model: bounded_deployment_name
+      error.type: bounded_gateway_error_class
+  - name: gen_ai.client.operation.time_per_output_chunk
+    instrument: histogram
+    unit: "s"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      gen_ai.operation.name: [chat, text_completion]
+      gen_ai.provider.name: bounded_provider_id
+      gen_ai.request.model: bounded_deployment_name
+      gen_ai.response.model: bounded_deployment_name
+      error.type: bounded_gateway_error_class
+  - name: gen_ai.client.token.usage
+    instrument: histogram
+    unit: "{token}"
+    producer: fdc-observability::DispatchMetrics
+    attributes:
+      gen_ai.operation.name: [chat, text_completion]
+      gen_ai.provider.name: bounded_provider_id
+      gen_ai.request.model: bounded_deployment_name
+      gen_ai.response.model: bounded_deployment_name
+      gen_ai.token.type: [input, output]
+
+status_fields:
+  - field: ObservabilityStatus.enabled
+    exclusion: duplicate
+    reason: Effective signal states carry the enabled configuration when metrics export exists.
+  - field: ObservabilityStatus.signals
+    metric: fdc.telemetry.configuration
+  - field: ObservabilityStatus.destination
+    exclusion: high_cardinality
+    reason: Raw destination locators are status data and never metric labels.
+  - field: ObservabilityStatus.transport
+    exclusion: not_meaningful
+    reason: Transport selection is static configuration, not an operational measurement.
+  - field: ObservabilityStatus.trace_destinations
+    exclusion: high_cardinality
+    reason: Destination names are operator configuration reported in status; the configuration gauge carries whether any is in effect.
+  - field: ObservabilityStatus.refusals
+    exclusion: not_meaningful
+    reason: Telemetry refusals are static configuration truth, reported in status and an error log line at start.
+  - field: ObservabilityStatus.fdc_head_sampling_enabled
+    exclusion: duplicate
+    reason: FDC fixes this value to false and the reference Collector contains no sampling processor.

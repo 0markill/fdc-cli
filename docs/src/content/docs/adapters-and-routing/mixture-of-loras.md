@@ -3,7 +3,7 @@ title: Mixture-of-LoRAs
 description: Load a set of adapters together and control where the gateway can send requests.
 ---
 
-Load several adapters together on one base model. With a gateway, routes decide where each request goes and whether it may use an external provider.
+Load several adapters together on one base model, and control where the gateway can send requests. This page lists the commands. For a walkthrough from adapter file to automatic routing, start with [Mix and match specialists](/fdc-cli/adapters-and-routing/mix-and-match-specialists/).
 
 ## Activate an adapter set
 
@@ -36,24 +36,32 @@ Pick a name without spaces that no deployment or other adapter set is using. You
 
 The name always means the exact adapter files you activated. Deactivating the set or draining one of its adapters frees the name. So does [replacing an adapter](/fdc-cli/adapters-and-routing/adapter-lifecycle/#replace-or-remove), once workers switch to the new file. Run the command again to put the name on the new version.
 
+### Blend adapters per request
+
+Once a set is active, a request can weight its adapters differently. Send the base model's name and a `lora` list with one `{ "id": "ADAPTER_ID", "scale": 0.7 }` entry for each adapter. This works on `/v1/chat/completions`, `/v1/responses`, and `/v1/completions`. On `/v1/messages`, use a name from `--as`.
+
+The adapters with a scale above or below zero have to match a set you activated together. If they don't, the request gets `503` with `ADAPTER_NOT_READY`. A set made up only of aLoRA adapters runs one at a time, so give exactly one of them a positive scale. See [a full request](/fdc-cli/adapters-and-routing/mix-and-match-specialists/#3-blend-specialists-in-one-request).
+
 See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/) for how workers prepare and cache adapters.
 
 ## Route and provider command forms
 
 A route picks a destination for each request from a list of candidates, using your local rules. A provider is an outside service that chooses the route, runs the model request, or does both.
 
-Set your first routes in the [gateway config](/fdc-cli/reference/configuration/#gateway). After that, manage them from the CLI while the gateway runs. Your changes survive reloads and restarts.
+Set your first routes in the [gateway config](/fdc-cli/reference/configuration/#gateway). After that, manage them from the CLI while the gateway runs. Your changes survive reloads and restarts, and from the first one on they replace the routes in `gateway.toml`. These commands find the gateway through [your active context](/fdc-cli/networking-and-scale/federation-and-gateway/#change-routes-while-it-runs).
 
 ```sh
 fdc route create --config ./route.toml
 fdc route list
 fdc route inspect ROUTE_ID
 fdc route update --config ./route.toml
-fdc route preview ROUTE_ID
+fdc route preview ROUTE_ID --hint task=review
 fdc route explain ROUTE_ID
 fdc route disable ROUTE_ID
 fdc route remove ROUTE_ID
 ```
+
+`--hint` needs the next engine release.
 
 When you add a provider, `--purpose` sets its job: `decision` to choose routes, `execution` to run model requests, or `both`.
 
@@ -76,10 +84,12 @@ fdc gateway validate --config ./gateway.toml
 fdc gateway serve --config ./gateway.toml
 ```
 
-From another terminal, check the gateway's readiness. After validating changes, reload the config and check the counters.
+From another terminal, check the gateway's readiness, reload `directory.json`, and check its counters:
 
 ```sh
 FDC_GATEWAY_CONFIG=./gateway.toml fdc gateway status
 FDC_GATEWAY_CONFIG=./gateway.toml fdc gateway reload
 FDC_GATEWAY_CONFIG=./gateway.toml fdc gateway metrics
 ```
+
+To call the gateway from your own script, [get a token with `fdc gateway delegate`](/fdc-cli/networking-and-scale/federation-and-gateway/#call-the-gateway-directly-over-https).

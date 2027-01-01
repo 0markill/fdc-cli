@@ -13,6 +13,7 @@ REPOSITORY = "https://github.com/0markill/fdc-cli"
 TARGETS = {
     "aarch64-apple-darwin": "tar.gz",
     "x86_64-apple-darwin": "tar.gz",
+    "aarch64-unknown-linux-gnu": "tar.gz",
     "x86_64-unknown-linux-gnu": "tar.gz",
     "x86_64-pc-windows-msvc": "zip",
 }
@@ -260,6 +261,145 @@ def verify_docs(docs, plugins):
     require(not missing, path.relative_to(ROOT), f"missing commands: {', '.join(missing)}")
 
 
+def verify_observability():
+    root_tilt = ROOT / "Tiltfile"
+    require(root_tilt.is_file(), "Tiltfile", "missing root Tiltfile")
+    require(
+        'include("./deploy/observability/Tiltfile")' in root_tilt.read_text(encoding="utf-8"),
+        "Tiltfile",
+        "root Tiltfile must delegate to ./deploy/observability/Tiltfile",
+    )
+
+    obs = ROOT / "deploy/observability"
+    required_files = [
+        "Tiltfile",
+        "compose.yaml",
+        "compose.attach.yaml",
+        "compose.demo.yaml",
+        "prepare.py",
+        "demo_emitter.py",
+        "configs/prometheus.yaml",
+        "configs/tempo.yaml",
+        "configs/loki.yaml",
+        "configs/grafana/provisioning/datasources/datasources.yaml",
+        "configs/grafana/provisioning/dashboards/dashboards.yaml",
+        "configs/grafana/dashboards/fdc-live-topology-and-traces.json",
+        "configs/skywalking/infra-3d-config.json",
+        "configs/skywalking/otlp-general-layer.json",
+        "configs/skywalking/lal-otlp-general.yaml",
+        "canonical/metric-coverage.yaml",
+        "canonical/skywalking-otel-rules-fdc.yaml",
+        "canonical/fdc-control-panel.json",
+        "canonical/fdc-recording-and-alert-rules.yaml",
+    ]
+    for rel in required_files:
+        require((obs / rel).is_file(), f"deploy/observability/{rel}", "missing required showcase file")
+
+    for forbidden in ("credentials.txt", "horizon.env", "grafana.env"):
+        require(not (obs / forbidden).exists(), f"deploy/observability/{forbidden}", "runtime secret must not be committed")
+
+    for compose_rel in ("compose.yaml", "compose.attach.yaml", "compose.demo.yaml"):
+        compose_text = (obs / compose_rel).read_text(encoding="utf-8")
+        images = re.findall(r"^\s+image:\s*(\S+)\s*$", compose_text, re.MULTILINE)
+        if compose_rel == "compose.yaml":
+            require(len(images) >= 8, f"deploy/observability/{compose_rel}", "expected all 8 showcase service images")
+        elif compose_rel == "compose.demo.yaml":
+            require(len(images) >= 1, f"deploy/observability/{compose_rel}", "expected demo emitter image")
+            require(
+                not re.search(r"^\s+ports\s*:", compose_text, re.MULTILINE),
+                f"deploy/observability/{compose_rel}",
+                "demo mode must keep OTLP ingestion Compose-private with no published ports",
+            )
+        for image in images:
+            require(
+                bool(re.search(r"@sha256:[0-9a-f]{64}$", image)),
+                f"deploy/observability/{compose_rel}",
+                f"image must be digest-pinned: {image}",
+            )
+        for port_line in re.findall(r"^\s+-\s+([0-9.:]+:[0-9]+)\s*$", compose_text, re.MULTILINE):
+            require(
+                port_line.startswith("127.0.0.1:"),
+                f"deploy/observability/{compose_rel}",
+                f"host port must bind loopback only: {port_line}",
+            )
+
+    for json_rel in (
+        "deploy/observability/configs/grafana/dashboards/fdc-live-topology-and-traces.json",
+        "deploy/observability/configs/skywalking/infra-3d-config.json",
+        "deploy/observability/configs/skywalking/otlp-general-layer.json",
+        "deploy/observability/canonical/fdc-control-panel.json",
+    ):
+        read_json(json_rel)
+
+    # Independent 34/34 metric catalog parity across manifest, Grafana panel,
+    # SkyWalking MAL rules, AND Horizon UI FDC Fleet dashboard widgets.
+    manifest_lines = (obs / "canonical/metric-coverage.yaml").read_text(encoding="utf-8").splitlines()
+    catalog = set()
+    in_metrics = False
+    for line in manifest_lines:
+        if line == "metrics:":
+            in_metrics = True
+            continue
+        if line == "status_fields:":
+            break
+        if in_metrics and line.startswith("  - name: "):
+            catalog.add(line.removeprefix("  - name: ").strip().replace(".", "_"))
+    require(len(catalog) >= 34, "deploy/observability/canonical/metric-coverage.yaml", f"expected >= 34 metrics, got {len(catalog)}")
+
+    mal_text = (obs / "canonical/skywalking-otel-rules-fdc.yaml").read_text(encoding="utf-8")
+    mal_sources = set()
+    mal_outputs = set()
+    for line in mal_text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("- name: "):
+            mal_outputs.add("fdc_otlp_" + stripped.removeprefix("- name: ").strip())
+        if stripped.startswith("exp: "):
+            source = stripped.removeprefix("exp: ").split(".", 1)[0]
+            require(source not in mal_sources, "deploy/observability/canonical/skywalking-otel-rules-fdc.yaml", f"duplicate MAL source {source}")
+            mal_sources.add(source)
+    require(
+        mal_sources == catalog,
+        "deploy/observability/canonical/skywalking-otel-rules-fdc.yaml",
+        f"MAL metric mismatch: missing={sorted(catalog - mal_sources)} extra={sorted(mal_sources - catalog)}",
+    )
+
+    horizon_layer = read_json("deploy/observability/configs/skywalking/otlp-general-layer.json")
+    horizon_exprs = "\n".join(
+        expr
+        for widget in horizon_layer.get("dashboards", {}).get("service", [])
+        for expr in widget.get("expressions", [])
+    )
+    missing_horizon = sorted(name for name in mal_outputs if not re.search(rf"\b{re.escape(name)}\b", horizon_exprs))
+    require(
+        not missing_horizon,
+        "deploy/observability/configs/skywalking/otlp-general-layer.json",
+        f"Horizon FDC Fleet widgets missing MAL outputs: {missing_horizon}",
+    )
+
+    panel_text = (obs / "canonical/fdc-control-panel.json").read_text(encoding="utf-8")
+    panel_metrics = set()
+    for line in panel_text.splitlines():
+        if '"expr":' not in line and '"query":' not in line:
+            continue
+        starts = [line.find(prefix) for prefix in ("fdc_", "gen_ai_") if line.find(prefix) != -1]
+        if not starts:
+            continue
+        candidate = line[min(starts):]
+        match = re.match(r"[A-Za-z0-9_]+", candidate)
+        if not match:
+            continue
+        name = match.group(0)
+        for suffix in ("_bucket", "_sum", "_count", "_total", "_seconds"):
+            if name.endswith(suffix):
+                name = name[: -len(suffix)]
+        panel_metrics.add(name)
+    require(
+        panel_metrics == catalog,
+        "deploy/observability/canonical/fdc-control-panel.json",
+        f"Control Panel metric mismatch: missing={sorted(catalog - panel_metrics)} extra={sorted(panel_metrics - catalog)}",
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-docs", action="store_true", help="check distribution metadata only")
@@ -269,6 +409,7 @@ def main():
         verify_marketplace(plugins)
         release = verify_release()
         verify_packages(release)
+        verify_observability()
         docs = ROOT / "docs/src/content/docs"
         if not args.skip_docs and docs.is_dir():
             verify_docs(docs, plugins)
@@ -279,7 +420,7 @@ def main():
         print(f"Verification failed: {error}", file=sys.stderr)
         return 1
 
-    print(f"Verified {len(plugins)} integrations, marketplace and release metadata{docs_status}.")
+    print(f"Verified {len(plugins)} integrations, marketplace, observability showcase, and release metadata{docs_status}.")
     return 0
 
 

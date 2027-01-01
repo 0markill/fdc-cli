@@ -300,10 +300,14 @@ param(
 
     Write-Output "Installed FDC in $InstallDir"
     if ('host' -in $selected -and $Backends -cne 'none') {
-        Write-Output "Configuring backends ($Backends)..."
-        & (Join-Path $InstallDir 'fdc.exe') host install-backends --backends $Backends --release-url $download
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "Backend installation did not complete; run: $(Join-Path $InstallDir 'fdc.exe') doctor --backends"
+        $fdcExe = Join-Path $InstallDir 'fdc.exe'
+        & $fdcExe host install-backends --help *> $null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Output "Configuring backends ($Backends)..."
+            & $fdcExe host install-backends --backends $Backends --release-url $download
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning "Backend installation did not complete; run: $fdcExe doctor --backends"
+            }
         }
     }
     Write-Output 'fdc --version', 'fdc integrations detect', 'fdc update --check'

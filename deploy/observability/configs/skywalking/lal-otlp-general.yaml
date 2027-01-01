@@ -1,0 +1,10 @@
+# SkyWalking LAL rule for OTLP_GENERAL structured logs so FDC OTLP logs
+# persist and correlate with traces in Horizon UI.
+rules:
+  - name: otlp-general
+    layer: OTLP_GENERAL
+    dsl: |
+      filter {
+        sink {
+        }
+      }

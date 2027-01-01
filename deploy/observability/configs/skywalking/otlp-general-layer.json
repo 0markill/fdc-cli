@@ -1,0 +1,495 @@
+{
+  "key": "OTLP_GENERAL",
+  "alias": "FDC Fleet",
+  "group": "FDC",
+  "color": "var(--sw-info)",
+  "documentLink": "https://skywalking.apache.org/docs/main/next/en/setup/backend/trace-analyzer/",
+  "aliases": {
+    "services": "Nodes",
+    "instances": "Processes",
+    "endpoints": "Routes"
+  },
+  "components": {
+    "service": true,
+    "instances": true,
+    "endpoints": true,
+    "endpointDependency": false,
+    "topology": true,
+    "traces": true,
+    "logs": true,
+    "traceProfiling": false,
+    "ebpfProfiling": false,
+    "asyncProfiling": false,
+    "pprofProfiling": false
+  },
+  "traces": {
+    "sources": [
+      "traceql-otlp"
+    ],
+    "stores": {
+      "traceql-otlp": {
+        "serviceLayer": "OTLP_GENERAL"
+      }
+    }
+  },
+  "layer-header": {
+    "orderBy": "cpm",
+    "columns": [
+      {
+        "metric": "cpm",
+        "label": "RPM",
+        "unit": "rpm",
+        "mqe": "otlp_service_cpm",
+        "aggregation": "sum"
+      },
+      {
+        "metric": "apdex",
+        "label": "Apdex",
+        "mqe": "otlp_service_apdex/10000",
+        "aggregation": "avg"
+      },
+      {
+        "metric": "respTime",
+        "label": "Latency",
+        "unit": "ms",
+        "mqe": "otlp_service_resp_time",
+        "aggregation": "avg"
+      },
+      {
+        "metric": "err",
+        "label": "Error Rate",
+        "unit": "%",
+        "mqe": "100 - otlp_service_sla/100",
+        "aggregation": "avg"
+      }
+    ]
+  },
+  "topology": {
+    "nodeMetrics": [
+      {
+        "id": "cpm",
+        "label": "RPM",
+        "mqe": "otlp_service_cpm",
+        "unit": "rpm",
+        "role": "center",
+        "aggregation": "avg"
+      },
+      {
+        "id": "sla",
+        "label": "SLA",
+        "mqe": "otlp_service_sla/100",
+        "unit": "%",
+        "role": "ring",
+        "aggregation": "avg",
+        "thresholds": {
+          "invertHealth": true,
+          "invertBase": 100,
+          "ok": 0.1,
+          "warn": 1,
+          "danger": 5
+        }
+      },
+      {
+        "id": "respTime",
+        "label": "Latency",
+        "mqe": "otlp_service_resp_time",
+        "unit": "ms",
+        "role": "secondary",
+        "aggregation": "avg"
+      }
+    ],
+    "linkServerMetrics": [
+      {
+        "id": "cpm",
+        "label": "RPM",
+        "mqe": "otlp_service_relation_server_cpm",
+        "unit": "rpm",
+        "role": "lineServer",
+        "aggregation": "avg"
+      }
+    ],
+    "linkClientMetrics": [
+      {
+        "id": "cpm",
+        "label": "RPM",
+        "mqe": "otlp_service_relation_client_cpm",
+        "unit": "rpm",
+        "role": "lineClient",
+        "aggregation": "avg"
+      },
+      {
+        "id": "respTime",
+        "label": "Avg response time",
+        "mqe": "otlp_service_relation_client_resp_time",
+        "unit": "ms",
+        "aggregation": "avg"
+      },
+      {
+        "id": "sla",
+        "label": "SLA",
+        "mqe": "otlp_service_relation_client_call_sla/100",
+        "unit": "%",
+        "aggregation": "avg"
+      }
+    ]
+  },
+  "dashboards": {
+    "service": [
+      {
+        "id": "top_endpoints",
+        "title": "Top 20 Endpoints",
+        "tip": "Top endpoints of the selected service, named `<method> <route>` for HTTP spans and by the span name otherwise. Switch tabs to re-rank by traffic, response time, or worst success rate.",
+        "type": "top",
+        "expressions": [
+          "top_n(otlp_endpoint_cpm,20,des)",
+          "top_n(otlp_endpoint_resp_time,20,des)",
+          "top_n(otlp_endpoint_sla,20,asc)/100"
+        ],
+        "expressionLabels": [
+          "Traffic",
+          "Slow",
+          "Successful Rate"
+        ],
+        "expressionUnits": [
+          "rpm",
+          "ms",
+          "%"
+        ],
+        "span": 3,
+        "rowSpan": 4
+      },
+      {
+        "id": "traffic_line",
+        "title": "Traffic",
+        "tip": "Server and consumer spans per minute, counted by the TAL rule ahead of the receiver's own sampling.",
+        "type": "line",
+        "unit": "rpm",
+        "expressions": [
+          "otlp_service_cpm"
+        ],
+        "span": 3,
+        "rowSpan": 2
+      },
+      {
+        "id": "err_line",
+        "title": "Error Rate",
+        "tip": "Percent of server and consumer spans that failed: status ERROR, or an HTTP status of 400 or above.",
+        "type": "line",
+        "unit": "%",
+        "expressions": [
+          "100 - otlp_service_sla/100"
+        ],
+        "span": 3,
+        "rowSpan": 2
+      },
+      {
+        "id": "apdex_line",
+        "title": "Apdex",
+        "tip": "Apdex from the span latencies, with the threshold `service-apdex-threshold.yml` gives this service.",
+        "type": "line",
+        "expressions": [
+          "otlp_service_apdex/10000"
+        ],
+        "span": 3,
+        "rowSpan": 2
+      },
+      {
+        "id": "percentile_line",
+        "title": "Response Time Percentile",
+        "tip": "p50 / p75 / p90 / p95 / p99 of the server and consumer span latency, from the rule's buckets.",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "relabels(otlp_service_percentile{p='50,75,90,95,99'},p='50,75,90,95,99',percentile='50,75,90,95,99')"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "resp_time_line",
+        "title": "Avg Response Time",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "otlp_service_resp_time"
+        ],
+        "span": 3,
+        "rowSpan": 2
+      },
+      {
+        "id": "top_instances_load",
+        "title": "Top 10 instances by load",
+        "tip": "Instances exist only when the resource carries `service.instance.id`.",
+        "type": "top",
+        "unit": "rpm",
+        "expressions": [
+          "top_n(otlp_service_instance_cpm,10,des)"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "top_instances_slow",
+        "title": "Top 10 slowest instances",
+        "type": "top",
+        "unit": "ms",
+        "expressions": [
+          "top_n(otlp_service_instance_resp_time,10,des)"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "top_instances_sla",
+        "title": "Top 10 instances by success rate",
+        "type": "top",
+        "unit": "%",
+        "expressions": [
+          "top_n(otlp_service_instance_sla,10,asc)/100"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_control_membership",
+        "title": "FDC Control Membership & Discovery",
+        "tip": "Control nodes by state plus fleet discovered, reachable, serving, draining, preferred, and fallback-eligible counts.",
+        "type": "line",
+        "unit": "nodes",
+        "expressions": [
+          "aggregate_labels(fdc_otlp_control_nodes,sum)",
+          "fdc_otlp_control_discovered",
+          "fdc_otlp_control_reachable",
+          "fdc_otlp_control_serving",
+          "fdc_otlp_control_draining",
+          "fdc_otlp_control_preferred",
+          "fdc_otlp_control_fallback_eligible"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_control_sessions_and_catalog",
+        "title": "Worker Sessions & Dispatch Catalog Budget",
+        "tip": "Local and fleet-wide worker sessions, dispatch catalog bytes (used/limit), and deferred groups.",
+        "type": "line",
+        "unit": "count",
+        "expressions": [
+          "aggregate_labels(fdc_otlp_control_worker_sessions,sum)",
+          "fdc_otlp_control_active_worker_sessions",
+          "aggregate_labels(fdc_otlp_control_dispatch_catalog_deferred_groups,sum)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_dispatch_catalog_bytes",
+        "title": "Dispatch Catalog Memory (Used vs Limit)",
+        "tip": "Control dispatch catalog used and limit bytes by control group.",
+        "type": "line",
+        "unit": "By",
+        "expressions": [
+          "fdc_otlp_control_dispatch_catalog_bytes{state='used'}",
+          "fdc_otlp_control_dispatch_catalog_bytes{state='limit'}"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_etcd_health",
+        "title": "Etcd Quorum, Voters & Failure Tolerance",
+        "tip": "Etcd members, voters, healthy voters, quorum availability, and failure tolerance.",
+        "type": "line",
+        "unit": "nodes",
+        "expressions": [
+          "fdc_otlp_etcd_members",
+          "fdc_otlp_etcd_voters",
+          "fdc_otlp_etcd_healthy_voters",
+          "fdc_otlp_quorum_available",
+          "fdc_otlp_etcd_failure_tolerance"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_execution_groups",
+        "title": "Model Execution Groups & QUIC Connections",
+        "tip": "Execution groups by state and active ready QUIC connections.",
+        "type": "line",
+        "unit": "count",
+        "expressions": [
+          "aggregate_labels(fdc_otlp_model_execution_groups,sum)",
+          "aggregate_labels(fdc_otlp_network_quic_connections,sum)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_dispatch_decisions",
+        "title": "Dispatch Decisions & Transport Outcomes",
+        "tip": "Request dispatch decisions, class connection outcomes, and peer decode calls per minute.",
+        "type": "line",
+        "unit": "rpm",
+        "expressions": [
+          "aggregate_labels(fdc_otlp_dispatch_decisions,sum)",
+          "aggregate_labels(fdc_otlp_network_class_connection,sum)",
+          "aggregate_labels(fdc_otlp_control_peer_decode,sum)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_hosted_genai_latency",
+        "title": "Hosted Inference Latency (Request / TTFT / ITL / TPOT p95)",
+        "tip": "p95 hosted GenAI request duration, time to first token, inter-token latency, and time per output token (ms).",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "aggregate_labels(fdc_otlp_gen_ai_server_request_duration{p='95'},avg)",
+          "aggregate_labels(fdc_otlp_gen_ai_server_time_to_first_token{p='95'},avg)",
+          "aggregate_labels(fdc_otlp_fdc_server_inter_token_latency{p='95'},avg)",
+          "aggregate_labels(fdc_otlp_gen_ai_server_time_per_output_token{p='95'},avg)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_dispatch_and_forecast",
+        "title": "Dispatch Latency, Retry-After & Forecast Error (p95)",
+        "tip": "p95 dispatch duration, retry-after advice, and scheduler TTFT forecast error (ms).",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "fdc_otlp_dispatch_latency{p='95'}",
+          "fdc_otlp_dispatch_retry_after{p='95'}",
+          "aggregate_labels(fdc_otlp_scheduler_forecast_error{p='95'},avg)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_external_client_latency",
+        "title": "External GenAI Client Latency (Duration / TTFC / TPOC p95)",
+        "tip": "p95 external fallback operation duration, time to first chunk, and time per output chunk (ms).",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "aggregate_labels(fdc_otlp_gen_ai_client_operation_duration{p='95'},avg)",
+          "aggregate_labels(fdc_otlp_gen_ai_client_operation_time_to_first_chunk{p='95'},avg)",
+          "aggregate_labels(fdc_otlp_gen_ai_client_operation_time_per_output_chunk{p='95'},avg)"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_external_client_tokens",
+        "title": "External GenAI Fallback Tokens by Type (p95 raw count)",
+        "tip": "Input and output token counts per external provider call kept separate (scale=1, raw counts).",
+        "type": "line",
+        "unit": "tokens",
+        "expressions": [
+          "fdc_otlp_gen_ai_client_token_usage{p='95',gen_ai_token_type='input'}",
+          "fdc_otlp_gen_ai_client_token_usage{p='95',gen_ai_token_type='output'}"
+        ],
+        "span": 6,
+        "rowSpan": 2
+      },
+      {
+        "id": "fdc_telemetry_and_refusals",
+        "title": "Enabled Telemetry Signals & Worker Refusals",
+        "tip": "Enabled telemetry configuration switches (state=enabled only) and worker telemetry refusals.",
+        "type": "line",
+        "unit": "count",
+        "expressions": [
+          "aggregate_labels(fdc_otlp_telemetry_configuration{state='enabled'},sum)",
+          "aggregate_labels(fdc_otlp_telemetry_worker_refusals,sum)"
+        ],
+        "span": 12,
+        "rowSpan": 2
+      }
+    ],
+    "instance": [
+      {
+        "id": "instance_cpm_line",
+        "title": "Service Instance Load",
+        "tip": "Server and consumer spans per minute reported by the selected instance.",
+        "type": "line",
+        "unit": "rpm",
+        "expressions": [
+          "otlp_service_instance_cpm"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "instance_resp_line",
+        "title": "Service Instance Latency",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "otlp_service_instance_resp_time"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "instance_sla_line",
+        "title": "Service Instance Success Rate",
+        "type": "line",
+        "unit": "%",
+        "expressions": [
+          "otlp_service_instance_sla/100"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      }
+    ],
+    "endpoint": [
+      {
+        "id": "endpoint_cpm_line",
+        "title": "Traffic",
+        "type": "line",
+        "unit": "rpm",
+        "expressions": [
+          "otlp_endpoint_cpm"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "endpoint_resp_line",
+        "title": "Response Time",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "otlp_endpoint_resp_time"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "endpoint_sla_line",
+        "title": "Success Rate",
+        "type": "line",
+        "unit": "%",
+        "expressions": [
+          "otlp_endpoint_sla/100"
+        ],
+        "span": 4,
+        "rowSpan": 2
+      },
+      {
+        "id": "endpoint_percentile_line",
+        "title": "Response Time Percentile",
+        "tip": "p50 / p75 / p90 / p95 / p99 of the endpoint's server and consumer span latency.",
+        "type": "line",
+        "unit": "ms",
+        "expressions": [
+          "relabels(otlp_endpoint_percentile{p='50,75,90,95,99'},p='50,75,90,95,99',percentile='50,75,90,95,99')"
+        ],
+        "span": 12,
+        "rowSpan": 2
+      }
+    ]
+  }
+}

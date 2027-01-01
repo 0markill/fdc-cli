@@ -1,0 +1,517 @@
+{
+  "$comment": "Bundled defaults for the 3D Infrastructure Map. Edit via the admin UI at /admin/3d-map; admin saves overwrite this file's values per layer. Source of truth for level mapping, per-layer color, and per-layer traffic / load MQE. Traffic MQEs are pulled from each layer template's KPI band (apps/bff/src/bundled_templates/layers/*.json) \u2014 admin can override any field per layer.",
+  "filter": {
+    "layer": ".*"
+  },
+  "edges": {
+    "hierarchy": {
+      "color": "#5eb1bf",
+      "style": "dashed",
+      "arrow": false
+    },
+    "crossLevelCall": {
+      "color": "#f59e0b",
+      "style": "solid",
+      "arrow": true
+    },
+    "intraCall": {
+      "color": "#38bdf8",
+      "style": "solid",
+      "arrow": true
+    }
+  },
+  "unknownLayer": {
+    "level": "middleware",
+    "badge": "unclassified"
+  },
+  "levels": [
+    {
+      "id": "apps",
+      "order": 0,
+      "label": "FDC Fleet",
+      "layers": [
+        "OTLP_GENERAL",
+        "GENERAL",
+        "BROWSER",
+        "IOS",
+        "WECHAT_MINI_PROGRAM",
+        "ALIPAY_MINI_PROGRAM",
+        "BAIDU_MINI_PROGRAM",
+        "BYTEDANCE_MINI_PROGRAM",
+        "VIRTUAL_DATABASE",
+        "VIRTUAL_CACHE",
+        "VIRTUAL_MQ",
+        "VIRTUAL_GATEWAY",
+        "VIRTUAL_GENAI",
+        "OTLP_VIRTUAL_DATABASE",
+        "OTLP_VIRTUAL_CACHE",
+        "OTLP_VIRTUAL_MQ"
+      ]
+    },
+    {
+      "id": "mesh",
+      "order": 2,
+      "label": "Service Mesh",
+      "layers": [
+        "MESH",
+        "MESH_DP",
+        "MESH_CP",
+        "CILIUM_SERVICE"
+      ]
+    },
+    {
+      "id": "middleware",
+      "order": 1,
+      "label": "Middleware",
+      "layers": [
+        "MYSQL",
+        "POSTGRESQL",
+        "MARIADB",
+        "ELASTICSEARCH",
+        "MONGODB",
+        "REDIS",
+        "KAFKA",
+        "ROCKETMQ",
+        "RABBITMQ",
+        "PULSAR",
+        "ACTIVEMQ",
+        "BOOKKEEPER",
+        "CLICKHOUSE",
+        "INFLUXDB",
+        "CASSANDRA",
+        "DORIS",
+        "APISIX",
+        "NGINX",
+        "KONG",
+        "FLINK",
+        "AIRFLOW",
+        "AWS_S3",
+        "AWS_DYNAMODB",
+        "AWS_GATEWAY",
+        "AWS_API_GATEWAY",
+        "ENVOY_AI_GATEWAY"
+      ]
+    },
+    {
+      "id": "infra",
+      "order": 3,
+      "label": "Infra",
+      "layers": [
+        "K8S",
+        "K8S_SERVICE",
+        "OS_LINUX",
+        "OS_WINDOWS",
+        "VIRTUAL_MACHINE",
+        "AWS_EKS"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "self-observability",
+      "label": "Self-Observability",
+      "level": "middleware",
+      "color": "#a78bfa",
+      "icon": "skywalking",
+      "layers": [
+        "SO11Y_OAP",
+        "SO11Y_SATELLITE",
+        "SO11Y_BANYANDB",
+        "SO11Y_JAVA_AGENT",
+        "SO11Y_GO_AGENT"
+      ]
+    }
+  ],
+  "layers": {
+    "GENERAL": {
+      "color": "#e76f00",
+      "metric": {
+        "mqe": "service_cpm",
+        "label": "RPM",
+        "unit": "rpm"
+      }
+    },
+    "BROWSER": {
+      "color": "#c9a227",
+      "metric": {
+        "mqe": "browser_app_pv",
+        "label": "Page Views",
+        "unit": "pv/min"
+      }
+    },
+    "IOS": {
+      "color": "#a3aaae",
+      "metric": {
+        "mqe": "meter_ios_foreground_abnormal_exit_count + meter_ios_background_abnormal_exit_count",
+        "label": "Crashes",
+        "unit": "crashes"
+      }
+    },
+    "WECHAT_MINI_PROGRAM": {
+      "color": "#07c160",
+      "metric": {
+        "mqe": "meter_wechat_mp_request_cpm",
+        "label": "Request RPM",
+        "unit": "rpm"
+      }
+    },
+    "ALIPAY_MINI_PROGRAM": {
+      "color": "#1677ff",
+      "metric": {
+        "mqe": "meter_alipay_mp_request_cpm",
+        "label": "Request RPM",
+        "unit": "rpm"
+      }
+    },
+    "BAIDU_MINI_PROGRAM": {
+      "color": "#3385ff"
+    },
+    "BYTEDANCE_MINI_PROGRAM": {
+      "color": "#25f4ee"
+    },
+    "VIRTUAL_DATABASE": {
+      "color": "#5c8bc6",
+      "metric": {
+        "mqe": "database_access_cpm",
+        "label": "Access RPM",
+        "unit": "rpm"
+      }
+    },
+    "VIRTUAL_CACHE": {
+      "color": "#dc382d",
+      "metric": {
+        "mqe": "cache_access_cpm",
+        "label": "Access RPM",
+        "unit": "rpm"
+      }
+    },
+    "VIRTUAL_MQ": {
+      "color": "#d97706",
+      "metric": {
+        "mqe": "mq_service_consume_cpm",
+        "label": "Consume RPM",
+        "unit": "rpm"
+      }
+    },
+    "VIRTUAL_GATEWAY": {
+      "color": "#00aa55"
+    },
+    "VIRTUAL_GENAI": {
+      "color": "#a855f7",
+      "metric": {
+        "mqe": "gen_ai_provider_resp_time",
+        "label": "Avg Latency",
+        "unit": "ms"
+      }
+    },
+    "MESH": {
+      "color": "#466bb0",
+      "metric": {
+        "mqe": "service_cpm",
+        "label": "RPM",
+        "unit": "rpm"
+      }
+    },
+    "MESH_DP": {
+      "color": "#5e87cf",
+      "$note": "Bundled MESH_DP template ships no service-level metric; cube renders without traffic until admin overrides."
+    },
+    "MESH_CP": {
+      "color": "#7da4dc",
+      "metric": {
+        "mqe": "meter_istio_cpu",
+        "label": "CPU",
+        "unit": "%"
+      }
+    },
+    "CILIUM_SERVICE": {
+      "color": "#f8c517",
+      "metric": {
+        "mqe": "cilium_service_protocol_cpm",
+        "label": "RPM",
+        "unit": "rpm"
+      }
+    },
+    "ENVOY_AI_GATEWAY": {
+      "color": "#ac6dcc",
+      "metric": {
+        "mqe": "meter_envoy_ai_gw_input_token_rate + meter_envoy_ai_gw_output_token_rate",
+        "label": "Tokens/min",
+        "unit": "tok/min"
+      }
+    },
+    "MYSQL": {
+      "color": "#00758f",
+      "metric": {
+        "mqe": "aggregate_labels(meter_mysql_qps,sum)",
+        "label": "QPS",
+        "unit": "qps"
+      }
+    },
+    "POSTGRESQL": {
+      "color": "#336791",
+      "metric": {
+        "mqe": "aggregate_labels(meter_pg_fetched_rows_rate,sum)",
+        "label": "Fetched rows/s",
+        "unit": "rows/s"
+      }
+    },
+    "MARIADB": {
+      "color": "#003545"
+    },
+    "ELASTICSEARCH": {
+      "color": "#005571",
+      "metric": {
+        "mqe": "meter_elasticsearch_cluster_health_status",
+        "label": "Health",
+        "unit": "status"
+      }
+    },
+    "MONGODB": {
+      "color": "#47a248",
+      "metric": {
+        "mqe": "aggregate_labels(meter_mongodb_cluster_document_avg_qps, sum(doc_op_type))",
+        "label": "Doc QPS",
+        "unit": "qps"
+      }
+    },
+    "REDIS": {
+      "color": "#dc382d",
+      "metric": {
+        "mqe": "aggregate_labels(meter_redis_total_commands_rate,sum(cmd))",
+        "label": "Commands/s",
+        "unit": "ops/s"
+      }
+    },
+    "KAFKA": {
+      "color": "#7d2929",
+      "metric": {
+        "mqe": "meter_kafka_max_lag",
+        "label": "Max Lag",
+        "unit": "msgs"
+      }
+    },
+    "ROCKETMQ": {
+      "color": "#d2691e",
+      "metric": {
+        "mqe": "meter_rocketmq_cluster_total_producer_tps + meter_rocketmq_cluster_total_consumer_tps",
+        "label": "Producer + Consumer TPS",
+        "unit": "msg/s"
+      }
+    },
+    "RABBITMQ": {
+      "color": "#ff6600",
+      "metric": {
+        "mqe": "aggregate_labels(meter_rabbitmq_messages_published,sum)",
+        "label": "Published / min",
+        "unit": "msg/min"
+      }
+    },
+    "PULSAR": {
+      "color": "#188fff",
+      "metric": {
+        "mqe": "aggregate_labels(meter_pulsar_message_rate_in,sum) + aggregate_labels(meter_pulsar_message_rate_out,sum)",
+        "label": "Msg In + Out",
+        "unit": "msg/s"
+      }
+    },
+    "ACTIVEMQ": {
+      "color": "#78bc1b",
+      "metric": {
+        "mqe": "meter_activemq_cluster_enqueue_rate",
+        "label": "Enqueue/s",
+        "unit": "msg/s"
+      }
+    },
+    "BOOKKEEPER": {
+      "color": "#188fff",
+      "metric": {
+        "mqe": "aggregate_labels(meter_bookkeeper_bookie_write_rate,sum)",
+        "label": "Write B/s",
+        "unit": "B/s"
+      }
+    },
+    "CLICKHOUSE": {
+      "color": "#ffcc00",
+      "metric": {
+        "mqe": "aggregate_labels(meter_clickhouse_query_select_rate,sum) + aggregate_labels(meter_clickhouse_query_insert_rate,sum)",
+        "label": "Select + Insert QPS",
+        "unit": "qps"
+      }
+    },
+    "INFLUXDB": {
+      "color": "#22adf6"
+    },
+    "CASSANDRA": {
+      "color": "#1287b1"
+    },
+    "DORIS": {
+      "color": "#5d8df6"
+    },
+    "APISIX": {
+      "color": "#00bfa6",
+      "metric": {
+        "mqe": "aggregate_labels(meter_apisix_sv_http_requests,sum(service_instance_id))",
+        "label": "RPS",
+        "unit": "rps"
+      }
+    },
+    "NGINX": {
+      "color": "#009639",
+      "metric": {
+        "mqe": "aggregate_labels(meter_nginx_service_http_requests, sum)",
+        "label": "RPS",
+        "unit": "rps"
+      }
+    },
+    "KONG": {
+      "color": "#003459",
+      "metric": {
+        "mqe": "aggregate_labels(meter_kong_service_http_requests,sum)",
+        "label": "RPS",
+        "unit": "rps"
+      }
+    },
+    "FLINK": {
+      "color": "#e6526f",
+      "metric": {
+        "mqe": "latest(meter_flink_jobManager_running_job_number)",
+        "label": "Running Jobs",
+        "unit": "jobs"
+      }
+    },
+    "AIRFLOW": {
+      "color": "#017cee",
+      "metric": {
+        "mqe": "latest(meter_airflow_scheduler_tasks_executable)",
+        "label": "Tasks Executable",
+        "unit": "tasks"
+      }
+    },
+    "SO11Y_OAP": {
+      "color": "#69b1ff",
+      "$note": "Bundled SO11Y_OAP template has components.service=false; cube renders without traffic until admin overrides."
+    },
+    "SO11Y_SATELLITE": {
+      "color": "#85c1ff",
+      "metric": {
+        "mqe": "satellite_service_server_cpu_utilization",
+        "label": "CPU",
+        "unit": "%"
+      }
+    },
+    "SO11Y_BANYANDB": {
+      "color": "#a8d5ff"
+    },
+    "SO11Y_JAVA_AGENT": {
+      "color": "#9fb3c2",
+      "$note": "No traffic chip by design: every meter_java_agent_* metric is ServiceInstance-scope (verified against the OAP metric catalog); OAP does not roll ServiceInstance up to Service, and the cube queries at Service scope. No Service-scope agent metric exists to put on the cube."
+    },
+    "SO11Y_GO_AGENT": {
+      "color": "#80b8c0",
+      "$note": "No traffic chip by design: every meter_sw_go_* metric is ServiceInstance-scope (verified against the OAP metric catalog); the cube queries at Service scope and OAP won't roll up. No Service-scope agent metric exists."
+    },
+    "AWS_S3": {
+      "color": "#ff9900",
+      "metric": {
+        "mqe": "latest(aws_s3_all_requests)",
+        "label": "Requests",
+        "unit": "req"
+      }
+    },
+    "AWS_DYNAMODB": {
+      "color": "#4053d6",
+      "metric": {
+        "mqe": "aws_dynamodb_read_throttled_requests + aws_dynamodb_write_throttled_requests",
+        "label": "Throttled Requests",
+        "unit": "req"
+      }
+    },
+    "AWS_GATEWAY": {
+      "color": "#cc6600",
+      "metric": {
+        "mqe": "aws_gateway_service_count",
+        "label": "Requests",
+        "unit": "req"
+      }
+    },
+    "AWS_API_GATEWAY": {
+      "color": "#ff9900"
+    },
+    "K8S": {
+      "color": "#326ce5",
+      "metric": {
+        "mqe": "k8s_cluster_pod_total",
+        "label": "Pods",
+        "unit": "pods"
+      }
+    },
+    "K8S_SERVICE": {
+      "color": "#5a8de6",
+      "metric": {
+        "mqe": "kubernetes_service_http_call_cpm",
+        "label": "RPM",
+        "unit": "rpm"
+      }
+    },
+    "OS_LINUX": {
+      "color": "#fcc419",
+      "metric": {
+        "mqe": "meter_vm_cpu_total_percentage",
+        "label": "CPU",
+        "unit": "%"
+      }
+    },
+    "OS_WINDOWS": {
+      "color": "#0078d4",
+      "metric": {
+        "mqe": "meter_win_cpu_total_percentage",
+        "label": "CPU",
+        "unit": "%"
+      }
+    },
+    "VIRTUAL_MACHINE": {
+      "color": "#f0b429"
+    },
+    "AWS_EKS": {
+      "color": "#ff9900",
+      "metric": {
+        "mqe": "latest(eks_cluster_node_count)",
+        "label": "Nodes",
+        "unit": "nodes"
+      }
+    },
+    "OTLP_GENERAL": {
+      "color": "#38bdf8",
+      "metric": {
+        "mqe": "otlp_service_cpm",
+        "label": "RPM",
+        "unit": "rpm"
+      }
+    },
+    "OTLP_VIRTUAL_DATABASE": {
+      "color": "#60a5fa",
+      "metric": {
+        "mqe": "otlp_database_access_cpm",
+        "label": "Access RPM",
+        "unit": "rpm"
+      }
+    },
+    "OTLP_VIRTUAL_CACHE": {
+      "color": "#f43f5e",
+      "metric": {
+        "mqe": "otlp_cache_access_cpm",
+        "label": "Access RPM",
+        "unit": "rpm"
+      }
+    },
+    "OTLP_VIRTUAL_MQ": {
+      "color": "#f59e0b",
+      "metric": {
+        "mqe": "otlp_mq_destination_cpm",
+        "label": "Consume RPM",
+        "unit": "rpm"
+      }
+    }
+  }
+}

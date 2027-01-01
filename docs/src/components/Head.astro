@@ -102,6 +102,9 @@ if (isNotFound) {
   }
 
   if (diagrams.length) {
+    // The first code block on a page holds the stylesheet for all of them.
+    // Keep it when a drawing replaces that block.
+    for (const { block } of diagrams) document.head.append(...block.querySelectorAll('link[rel="stylesheet"], style'));
     draw();
     new MutationObserver(draw).observe(document.documentElement, { attributeFilter: ['data-theme'] });
   }

@@ -39,6 +39,7 @@ export default defineConfig({
           'models/discovery-and-catalogs', 'models/deploying-models', 'models/execution-and-tuning',
         ] },
         { label: 'Adapters and Routing', items: [
+          'adapters-and-routing/mix-and-match-specialists',
           'adapters-and-routing/adapter-lifecycle', 'adapters-and-routing/elastic-residency-and-alora',
           'adapters-and-routing/mixture-of-loras', 'adapters-and-routing/adapter-toolkit',
         ] },

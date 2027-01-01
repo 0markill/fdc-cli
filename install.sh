@@ -340,7 +340,7 @@ committed=1
 printf 'Installed FDC in %s\n' "$install_dir"
 case " $component_list " in
     *" host "*)
-        if [ "$backends" != none ]; then
+        if [ "$backends" != none ] && "$install_dir/fdc" host install-backends --help >/dev/null 2>&1; then
             printf 'Configuring backends (%s)...\n' "$backends"
             if ! "$install_dir/fdc" host install-backends --backends "$backends" \
                 --release-url "$download"; then

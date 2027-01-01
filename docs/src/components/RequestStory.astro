@@ -1,68 +1,83 @@
 ---
 // Scroll-driven story. All geometry and timing live in ../lib/story.mjs.
-import { VIEW, storySvg } from '../lib/story.mjs';
+import { SCENARIOS, VIEW, storySvg } from '../lib/story.mjs';
 
 const beats = [
   {
-    name: 'Admit',
-    title: 'Control checks the request once, then gets out of the way.',
-    text: 'Your coding tool sends an ordinary OpenAI or Anthropic request. Go straight to a model, or let a gateway pick the route. Once control admits the request, workers stream tokens to each other over mTLS QUIC with zero control calls per token.',
-    mode: 'On by default',
-    href: '/fdc-cli/networking-and-scale/federation-and-gateway/',
-    link: 'How routing works',
+    name: 'Solo',
+    title: 'Start on the computer in front of you.',
+    text: 'One laptop is enough. A model that fits in memory runs at full speed. A bigger one still runs, with the rest read from your SSD as it goes. That is slow, but it works today and nothing leaves your desk.',
+    mode: 'On by default, with no extra hardware.',
+    href: '/fdc-cli/getting-started/quickstart/',
+    link: 'Run your first model',
   },
   {
     name: 'Pool',
-    title: 'One model spreads across the memory you already have.',
-    text: 'Here a 42.5 GB model runs on 40 GB of mixed memory. Layers sit in GPU memory, Apple unified memory and RAM, and the rest stream from NVMe. Streamed layers run at disk speed, so every layer you move into memory speeds up every token.',
-    mode: 'On by default',
+    title: 'Add the machines you already have.',
+    text: 'A gaming PC, a Mac, a lab server or a rented GPU can each join with a single-use invite, after proving who it is. FDC spreads the model across all of them, so less of it waits on a disk. Keep them on one fast network, because every extra machine adds a short hop.',
+    mode: 'On by default. NVIDIA GPUs, Macs and CPU servers work together.',
     href: '/fdc-cli/networking-and-scale/hosts-and-hardware/',
-    link: 'Hosts and hardware',
+    link: 'Pool mixed hardware',
+  },
+  {
+    name: 'Route',
+    title: 'One model you own. Any mix of specialists.',
+    text: 'A specialist is a small add-on that makes your model good at one job, like reading contracts or reviewing code. Your app tags the request and the router picks the specialist for that tag, without seeing your words. If one is not loaded yet, another can answer while it loads in the background.',
+    mode: 'You can ask for a specialist by name today. Having a router pick one for your app needs the next engine release.',
+    href: '/fdc-cli/adapters-and-routing/mix-and-match-specialists/',
+    link: 'Mix and match specialists',
   },
   {
     name: 'Split',
-    title: 'A long prompt no longer freezes everyone else.',
-    text: 'FDC reuses the KV blocks it already computed for this prefix and reads only the new part. With the prefill and decode split on, a separate worker reads the prompt and hands its KV over, so replies in flight keep their pace. The handoff costs bandwidth, so put both workers on a fast link.',
-    mode: 'Prefix reuse starts once you set a block size. Turn the split on in performance_enhancements.',
+    title: 'Read a long document once. Keep everyone else moving.',
+    text: 'FDC remembers the instructions, documents and chat history it has already read, and compatible specialists can share that memory. Long prompts can also go to a machine of their own, so replies in progress keep their pace. Handing the work over takes bandwidth, so give both machines a fast link.',
+    mode: 'Reuse starts once you set a block size. Turn the split on separately.',
     href: '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies',
-    link: 'Split prompt reading from replies',
+    link: 'Reuse prompts and split the load',
   },
   {
     name: 'Draft',
-    title: 'A small machine guesses. The big model checks.',
-    text: 'The drafter proposes four tokens. The target checks all four in one parallel pass, keeps the ones it agrees with and replaces the first miss. The target has the final say on every token, and the gain grows with how often the drafter is right.',
-    mode: 'Opt-in today. The next engine release turns on every safe optimization once its settings are in place.',
+    title: 'A small helper guesses. Your model has the last word.',
+    text: 'The helper suggests the next four pieces of the reply. Your main model checks all four in one pass, keeps the ones it agrees with and corrects the first miss. The better the helper guesses, the sooner you get the answer.',
+    mode: 'Opt-in today. The next engine release turns on every safe speedup once its settings are in place.',
     href: '/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify',
-    link: 'Choose a drafter',
+    link: 'Choose a helper',
   },
   {
     name: 'Survive',
-    title: 'Lose the spot GPU. Keep the reply.',
-    text: 'With checkpoints on, FDC saves encrypted KV while the reply streams. When the cloud takes the node back, a healthy worker restores the checkpoint and carries on. If the old node returns, its packets carry an old epoch and the fence rejects them.',
-    mode: 'Fencing is always on. Turn on checkpoints, and [ephemeral] for spot workers.',
+    title: 'Lose a machine mid-sentence. Keep the answer.',
+    text: 'With checkpoints on, FDC saves encrypted progress while the reply is being written. If a cheap rented GPU is taken back, or someone unplugs a PC, another machine carries on from the last save. If the old one returns, its late work is refused.',
+    mode: 'Late work is always refused. Turn on checkpoints for machines that can disappear.',
     href: '/fdc-cli/deployment/spot-and-elastic-scaling/',
-    link: 'Run on spot instances',
+    link: 'Run on spot hardware',
   },
 ];
 ---
 
 <section class="story" aria-labelledby="story-title">
   <header class="lp-head">
-    <h2 id="story-title">One request, end to end</h2>
-    <p>Scroll to follow a single prompt from your editor to its last token.</p>
+    <h2 id="story-title">Start with one laptop. Grow from there.</h2>
+    <p>Scroll to follow one question, from a single machine to a pool that keeps answering when a machine drops out.</p>
   </header>
 
   <div class="story-grid">
     <div class="story-stage" id="story-stage">
+      <div class="story-bar">
+        <p class="story-line"><span>Prompt</span><code id="story-prompt">{SCENARIOS.everyday.prompt}</code></p>
+        <div class="story-scenarios" role="group" aria-label="Example prompt">
+          <button type="button" class="fdc-toggle" data-scenario="everyday" aria-pressed="true">Everyday</button>
+          <button type="button" class="fdc-toggle" data-scenario="coding" aria-pressed="false">Coding</button>
+        </div>
+      </div>
       <svg
         id="story-svg"
         viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
         role="img"
-        aria-label="A request travels across a board: admitted by control, run across pooled memory, split between prefill and decode workers, sped up by a drafter, and resumed on a healthy worker after a spot GPU is reclaimed."
-        set:html={storySvg(0)}
+        aria-label="One model runs on a laptop, spreads across three machines, hands a request to the right specialist, reads a long prompt on its own machine, drafts ahead with a small helper, and finishes the reply on another machine after a rented GPU disconnects."
+        set:html={storySvg(0, 0, 'everyday')}
       />
       <div class="story-foot">
-        <p class="story-reply" aria-hidden="true"><span>Reply</span><code id="story-reply"></code></p>
+        <p class="story-line" aria-hidden="true"><span>Reply</span><code id="story-reply"></code></p>
         <nav class="story-nav" aria-label="Story steps">
           {beats.map(({ name }, i) => <a href={`#story-${name.toLowerCase()}`} aria-current={i === 0 ? 'step' : undefined}>{name}</a>)}
         </nav>
@@ -84,13 +99,14 @@ const beats = [
 </section>
 
 <script>
-  import { POSTERS, frame, reply } from '../lib/story.mjs';
+  import { POSTERS, SCENARIOS, frame, reply } from '../lib/story.mjs';
 
   const $ = (id) => document.getElementById(id);
   const svg = $('story-svg');
   const beats = $('story-beats');
   const items = [...beats.children];
   const links = [...document.querySelectorAll('.story-nav a')];
+  const scenarioButtons = [...document.querySelectorAll('[data-scenario]')];
   const replyLine = $('story-reply');
   const pause = $('story-pause');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -98,9 +114,10 @@ const beats = [
 
   const nodes = new Map([...svg.querySelectorAll('[id]')].map((node) => [node.id, { node, last: {} }]));
   let active = 0;
+  let scenario = 'everyday';
 
   function paint(P, t) {
-    for (const [id, attrs] of Object.entries(frame(P, t))) {
+    for (const [id, attrs] of Object.entries(frame(P, t, scenario))) {
       const entry = nodes.get(id);
       for (const [key, value] of Object.entries(attrs)) {
         if (entry.last[key] === value) continue;
@@ -109,17 +126,18 @@ const beats = [
         else entry.node.setAttribute(key, value);
       }
     }
-    const received = reply(P);
+    const received = reply(P, scenario);
     if (replyLine.textContent !== received) replyLine.textContent = received;
   }
 
   // Each beat plays while its text crosses this line.
   const line = () => innerHeight * (wide.matches ? 0.6 : 0.78);
   const beatHeight = () => beats.getBoundingClientRect().height / items.length;
+  const maxP = items.length - 0.001;
 
   function scrolled() {
     const P = (line() - beats.getBoundingClientRect().top) / beatHeight();
-    return Math.min(4.999, Math.max(0, P));
+    return Math.min(maxP, Math.max(0, P));
   }
 
   function activate(index) {
@@ -164,6 +182,13 @@ const beats = [
     event.preventDefault();
     const top = scrollY + beats.getBoundingClientRect().top + (i + POSTERS[i] % 1) * beatHeight() - line();
     scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' });
+  }));
+
+  scenarioButtons.forEach((btn) => btn.addEventListener('click', () => {
+    scenario = btn.dataset.scenario;
+    $('story-prompt').textContent = SCENARIOS[scenario].prompt;
+    scenarioButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    paint(shown, clock);
   }));
 
   pause.addEventListener('click', () => {
