@@ -51,7 +51,7 @@ When workers share a request, they pass model data or request state over connect
 
 ## Authority and data paths
 
-Control uses etcd to keep track of deployments, identities, revisions, leases, and who owns each deployment. It keeps a separate, up-to-date view of worker load, readiness, and connectivity to decide where to send work. In v0.4, you can size the control service independently of the etcd voting group.
+Control uses etcd to keep track of deployments, identities, revisions, leases, and who owns each deployment. It keeps a separate, up-to-date view of worker load, readiness, and connectivity to decide where to send work. You can size the control service independently of the etcd voting group.
 
 A cluster can only serve work while it can prove it still has permission. If a control server loses contact with etcd, in-flight work can continue only where valid authorization remains in place. A gateway’s cached view can help it choose a destination, while the cluster that owns the deployment makes the final decision.
 

@@ -437,10 +437,21 @@
   font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem);
 }
 
-.bench-notes p {
+.bench-notes h3 {
+  margin-block-start: 0.75rem;
+  font-size: 1.2rem;
+}
+
+.bench-notes ul {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bench-notes p,
+.bench-notes li {
   color: var(--fdc-muted);
 }
 
-.bench-notes code {
+.bench-notes strong {
   color: var(--fdc-ink);
 }

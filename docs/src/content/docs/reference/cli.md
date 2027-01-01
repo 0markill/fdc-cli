@@ -12,10 +12,6 @@ Add `--help` to any command, such as `fdc deploy --help`, to see the flags in yo
 | `-h`, `--help` | Show usage for the command you’re on. |
 | `-V`, `--version` | Show the installed CLI version. |
 
-:::note[Some of this needs the next engine release]
-v0.4.1 doesn't have these yet: `fdc run --gateway`, `fdc gateway delegate`, `fdc route preview --hint`, `fdc host install-backends`, `fdc doctor --backends`, and `--backends` on `fdc create` and `fdc update`.
-:::
-
 ## fdc create
 
 Start the control and worker roles for a local FDC network.
@@ -40,7 +36,7 @@ A host file brings its own settings, so run [fdc deploy](#fdc-deploy) to add mod
 
 For signed components, pass `--bundle-dir` for a local bundle or `--release-url` for a release download directory. Use `--offline` to stay with local sources. FDC checks the bundle against the trusted key in `~/.fdc/publisher.ed25519`.
 
-`--backends` chooses which GPU support to add when FDC installs the host. Use `auto` (the default) to match this machine, `none` or `cpu` to add nothing, or a comma-separated list of names such as `cuda`. This needs the next engine release.
+`--backends` chooses which GPU support to add when FDC installs the host. Use `auto` (the default) to match this machine, `none` or `cpu` to add nothing, or a comma-separated list of names such as `cuda`.
 
 ## fdc join
 
@@ -96,7 +92,7 @@ fdc doctor --integration codex --live --model my-model
 
 Choose the client with `--integration`. Add `--live` to send a request to the public model name you give with `--model`. Set up the API origin and credentials first. If the test succeeds, FDC prints `Streaming tool call received`. Without `--live`, FDC just checks the local setup. See [diagnostics](/fdc-cli/workloads-and-security/diagnostics-and-observability/).
 
-To check GPU support on this machine instead, run `fdc doctor --backends`. It lists the GPUs and drivers FDC finds, the backends you've installed, and any test results it has saved. This needs the next engine release.
+To check GPU support on this machine instead, run `fdc doctor --backends`. It lists the GPUs and drivers FDC finds, the backends you've installed, and any test results it has saved.
 
 ## fdc context
 
@@ -166,7 +162,7 @@ fdc host stop
 
 Limits prints what you asked for and what now applies. Stop gives active requests up to 35 seconds to finish. Both act on the host that `fdc create --model` set up in your active context. For a host started from your own file, add `--config ./config/host.toml`.
 
-To change which GPU support an installed host has, choose its backends, then restart it. This needs the next engine release.
+To change which GPU support an installed host has, choose its backends, then restart it.
 
 ```sh
 fdc host install-backends --backends auto
@@ -213,7 +209,7 @@ The first command lists files in the named root. The second narrows the results 
 
 - Repeat `--root` to search additional directories. The default is `~/.fdc/models`.
 - Use `--refresh` to revalidate catalog feeds. Use `--offline` to skip network access and use available cached data. Use `--local-only` to search local files without catalog caches.
-- Use `--for` to name the work you have in mind, such as `code`, and `--context-length` to check a model at a specific context size. Both apply to results from your connected network.
+- Use `--context-length` to check a model at a specific context size. It applies to results from your connected network.
 
 ## fdc catalog
 
@@ -313,7 +309,7 @@ fdc route remove ROUTE_ID
 
 `--config` points to the rules you want to add or update. Saved routes survive gateway reloads and restarts.
 
-Preview shows which candidates a saved route picks, in order, without sending them a request. It can ask a local decision model to choose, but never a remote one. To see what a route does with the hints your app sends, add `--hint` once for each. `--hint` needs the next engine release.
+Preview shows which candidates a saved route picks, in order, without sending them a request. It can ask a local decision model to choose, but never a remote one. To see what a route does with the hints your app sends, add `--hint` once for each.
 
 ```sh
 fdc route preview ROUTE_ID --hint task=review --hint lang=rust
@@ -334,7 +330,7 @@ Pass `--config` to select the file. Validate prints `valid` when the config and 
 
 From another terminal, use `fdc gateway status` to check readiness, `fdc gateway metrics` to read metrics, or `fdc gateway reload` to refresh the cluster directory from disk. Restart the gateway to apply changes to `gateway.toml` itself. These commands use `FDC_GATEWAY_CONFIG` when set, or `gateway.toml` otherwise. The wrapper looks for `fdc-gateway` beside the CLI. See [gateway setup](/fdc-cli/networking-and-scale/federation-and-gateway/).
 
-To call a gateway from your own scripts, use `fdc gateway delegate` to get a short-lived token from your home cluster. This needs the next engine release.
+To call a gateway from your own scripts, use `fdc gateway delegate` to get a short-lived token from your home cluster.
 
 ```sh
 fdc gateway delegate --scope discovery
@@ -402,7 +398,7 @@ fdc run --integration openai-sdk -- python3 ./example.py
 
 Use `--port` to pick a local port, such as one you saved with `fdc init`. If you omit it, the HTTP launcher uses an available port. Use `fdc run mcp-stdio` to start the built-in MCP server on standard input and output. See [integration setup](/fdc-cli/integrations/).
 
-To let a standalone gateway pick the specialist for each request, add `--gateway` and use a route's name as the model. This needs the next engine release.
+To let a standalone gateway pick the specialist for each request, add `--gateway` and use a route's name as the model.
 
 ```sh
 fdc run --gateway ./gateway-client.toml codex -- codex --model assistant-auto
@@ -487,7 +483,7 @@ FDC verifies the signed manifest and reports the current and available versions.
 | `--dry-run` | Verify the manifest and see the install directory and selected archives before changing files. |
 | `--version <vX.Y.Z>` | Choose a release tag such as `v0.4.0`. |
 | `--components <list>` | Include available components, such as `gateway,relay,host,adapter-tools`, separated by commas. |
-| `--backends <list>` | Update the managed host too, and choose its GPU support. Takes the same values as [fdc create](#fdc-create). Without it, FDC keeps the backends you have. Needs the next engine release. |
+| `--backends <list>` | Update the managed host too, and choose its GPU support. Takes the same values as [fdc create](#fdc-create). Without it, FDC keeps the backends you have. |
 | `--release-url <url>` | Use a particular release download directory. The environment fallback is `FDC_RELEASE_URL`. |
 | `--bundle-dir <path>` | Use a local bundle with a matching signed manifest and archives. FDC skips remote release lookup. |
 | `--publisher-key <path>` | Use a trusted Ed25519 public key you supply, in 32 raw bytes or 64 hexadecimal characters. |

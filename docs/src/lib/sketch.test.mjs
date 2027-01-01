@@ -19,11 +19,52 @@ test('placement keeps every layer and never overfills a machine', () => {
   for (const model of Object.values(MODELS)) {
     for (const capacityGB of [0, 2, 8, 24, 128]) {
       const machines = ['vram', 'unified', 'ram'].map((tier) => ({ tier, capacityGB }));
-      const { counts, layerGB } = place(model, machines);
-      assert.equal(TIERS.reduce((sum, tier) => sum + counts[tier], 0), model.layers);
-      for (const { tier } of machines) assert.ok(counts[tier] * layerGB <= Math.max(0, capacityGB - 2) + 1e-6);
+      const { fit, counts, layerGB } = place(model, machines);
+      for (const split of [fit, counts]) {
+        assert.equal(TIERS.reduce((sum, tier) => sum + split[tier], 0), model.layers);
+        for (const { tier } of machines) assert.ok(split[tier] * layerGB <= Math.max(0, capacityGB - 2) + 1e-6);
+      }
     }
   }
+});
+
+test('a dense model that does not fit is read whole from the SSD on every pass', () => {
+  for (const [id, preset] of Object.entries(PRESETS)) {
+    const machines = ['vram', 'unified', 'ram'].map((tier) => ({ tier, capacityGB: preset[tier] }));
+    for (const model of Object.values(MODELS).filter(({ kind }) => kind === 'dense')) {
+      const plan = place(model, machines);
+      const pass = passTime(plan, 0.001);
+      if (plan.fit.ssd === 0) {
+        assert.deepEqual(plan.counts, plan.fit, `${id} ${model.label}`);
+        assert.equal(pass.readBytes.ssd, 0);
+      } else {
+        assert.deepEqual(plan.counts, { vram: 0, unified: 0, ram: 0, ssd: model.layers }, `${id} ${model.label}`);
+        assert.ok(Math.abs(pass.readBytes.ssd - model.weightGB) < 1e-6);
+        assert.equal(pass.hops, 0); // One streaming worker takes the whole model.
+      }
+    }
+  }
+});
+
+test('two layers too many cost the home setup a full read of the 70B model', () => {
+  const at = (ram) => place(MODELS['70b'], [
+    { tier: 'vram', capacityGB: PRESETS.home.vram },
+    { tier: 'unified', capacityGB: PRESETS.home.unified },
+    { tier: 'ram', capacityGB: ram },
+  ]);
+  const over = at(PRESETS.home.ram);
+  assert.equal(over.fit.ssd, 2);
+  assert.ok(passTime(over).total > 6);
+  assert.ok(passTime(at(PRESETS.home.ram + 2)).total < 0.2);
+});
+
+test('an oversized MoE reads only the active share of the experts left on the SSD', () => {
+  const moe = MODELS['235b-moe'];
+  const plan = place(moe, [{ tier: 'ram', capacityGB: 64 }]);
+  assert.ok(plan.counts.ram > 0 && plan.counts.ssd > 0);
+  assert.deepEqual(plan.counts, plan.fit);
+  const share = plan.counts.ssd / moe.layers;
+  assert.ok(Math.abs(passTime(plan).readBytes.ssd - share * moe.activeGB) < 1e-6);
 });
 
 test('pass time is bytes over bandwidth plus one hop per boundary', () => {
@@ -48,7 +89,7 @@ test('405B on H200 tensor-parallel beats home NVMe by orders of magnitude', () =
     allReduceMsPerLayer: INTERCONNECTS.nvlink.allReduceMsPerLayer,
   });
   assert.equal(h200Plan.counts.ssd, 0);
-  assert.ok(homePass.total > 20);
+  assert.ok(homePass.total > 34); // 243 GB at 7 GB/s
   assert.ok(h200Pass.total < 0.02);
   assert.ok(batchThroughput(1 / h200Pass.total, 8) > 4 / h200Pass.total);
 });

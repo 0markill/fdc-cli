@@ -15,7 +15,7 @@ You don't have to tune anything to start. FDC splits a model across your machine
 | A list of names | Exactly those features |
 | `[]` | Every feature off, for a clean baseline |
 
-In v0.4.1, a worker's default is `exact_prefix_reuse`, and control has none. The next engine release adds more defaults, such as lossless compression of data sent between workers. The opt-in features below stay off until you name them.
+By default, FDC turns on prompt reuse once you set a block size, lossless compression of the data workers send each other, and other small speedups. [See every default](/fdc-cli/reference/configuration/#performance). The opt-in features below stay off until you name them.
 
 Your list replaces the defaults, so include everything you want to keep. This worker config keeps prompt reuse and adds aLoRA reuse:
 

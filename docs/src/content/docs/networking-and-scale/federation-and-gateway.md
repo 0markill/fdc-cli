@@ -11,10 +11,6 @@ Federation means linking clusters run by different people, such as two teams or 
 
 If you run one cluster and your apps already know which model they want, you don't need a gateway. [Name your adapter sets](/fdc-cli/adapters-and-routing/mixture-of-loras/#give-the-set-a-model-name) and call them directly.
 
-:::note[Some of this needs the next engine release]
-v0.4.1 has the gateway server, routes, and decision models. These parts arrive in the next engine release: `[gateway]` in `control.toml`, `fdc gateway delegate`, `fdc run --gateway`, `GET /v1/routes`, `fdc route preview --hint`, `[warm]`, `ready_models`, and the `x-fdc-replay-disposition` header. A v0.4.1 gateway won't start if its files use `[warm]` or `ready_models`.
-:::
-
 ## How a routed request flows
 
 ```mermaid
@@ -286,5 +282,3 @@ Keep `ready_models` in `directory.json` current too. The gateway prefers names o
 The [Kubernetes deployment](/fdc-cli/deployment/kubernetes/#deploy-the-gateway) runs gateway replicas behind one Service. Use `/healthz` to check that the process is up and `/readyz` to check that its directory is loaded and usable.
 
 Every replica loads the same routes and directory from the ConfigMap. It's mounted read-only, so change routes there and restart the replicas. `fdc route create` and the other commands that save changes don't work with this setup.
-
-Leave `affinity` at `request`. The `session` and `subagent` settings don't do anything on a standalone gateway yet.

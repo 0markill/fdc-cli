@@ -113,22 +113,34 @@ export const PRESETS = {
 };
 
 /**
- * Fill machines in order with contiguous layers. The rest stream from SSD.
- * @param {{ layers: number, weightGB: number, activeGB?: number }} model
+ * Fill machines in order with contiguous layers. `fit` is how many layers each machine has
+ * room for, with the leftovers under `ssd`. `counts` is where each pass reads them from.
+ *
+ * The two differ when a dense model doesn't fit. FDC then gives the whole model to one
+ * streaming worker, which keeps two layers in memory at a time and rereads every layer from
+ * the SSD on every pass. Memory that could have held some of the layers doesn't help.
+ *
+ * A mixture-of-experts model streams only its experts and caches the recent ones, so the
+ * leftovers stand in for cache misses.
+ * ponytail: assumes experts are used evenly and all free memory caches them. Model one
+ * worker's cache size if MoE estimates need to be tighter.
+ * @param {{ layers: number, weightGB: number, activeGB?: number, kind?: string }} model
  * @param {Array<{ tier: string, capacityGB: number }>} machines one per tier
  * @param {number} reserveGB memory each machine keeps back for KV and scratch
  */
 export function place(model, machines, reserveGB = 2) {
   const layerGB = model.weightGB / model.layers;
   const activeRatio = model.activeGB ? Math.min(1, model.activeGB / model.weightGB) : 1;
-  const counts = { vram: 0, unified: 0, ram: 0, ssd: model.layers };
+  const fit = { vram: 0, unified: 0, ram: 0, ssd: model.layers };
   for (const { tier, capacityGB } of machines) {
     const reserve = capacityGB > 0 ? reserveGB : 0;
-    const fit = Math.floor(Math.max(0, capacityGB - reserve) / layerGB + 1e-6);
-    counts[tier] = Math.min(counts.ssd, fit);
-    counts.ssd -= counts[tier];
+    const room = Math.floor(Math.max(0, capacityGB - reserve) / layerGB + 1e-6);
+    fit[tier] = Math.min(fit.ssd, room);
+    fit.ssd -= fit[tier];
   }
-  return { layerGB, activeRatio, layers: model.layers, counts };
+  const streamsWhole = fit.ssd > 0 && model.kind !== 'moe';
+  const counts = streamsWhole ? { vram: 0, unified: 0, ram: 0, ssd: model.layers } : fit;
+  return { layerGB, activeRatio, layers: model.layers, fit, counts };
 }
 
 /**
@@ -171,7 +183,7 @@ export function passTime({ layerGB, counts, activeRatio = 1, layers }, hopSecond
     ['unified memory', read.unified, 'unified'],
     ['RAM', read.ram, 'ram'],
     ['NVMe', read.ssd, 'ssd'],
-    [allReduce > hops * hopSeconds ? 'TP all-reduce' : 'the network', link, 'link'],
+    [allReduce > hops * hopSeconds ? 'GPU sync' : 'the network', link, 'link'],
   ];
   const [bottleneckName, bottleneckTime, bottleneckTier] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
 

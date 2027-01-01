@@ -56,6 +56,6 @@ runtime_prefix_block_tokens = 64
 
 Your list replaces the engine's defaults, so leaving out `exact_prefix_reuse` turns it off. If you already have a list or a `[process]` table, add these entries to it. FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`, and the value has to fit within `runtime_context_tokens`.
 
-This is a worker setting, so control doesn't need it. Restart the workers to apply it. It stays opt-in in the next engine release too. [See the performance settings](/fdc-cli/reference/configuration/#performance)
+This is a worker setting, so control doesn't need it. Restart the workers to apply it. It's off until you add it. [See the performance settings](/fdc-cli/reference/configuration/#performance)
 
 With a block size set, `exact_prefix_reuse` covers ordinary repeat prompts. To turn every optimization off for a baseline, set `performance_enhancements = []`. To see what the aLoRA setting adds, replay the same requests with and without `alora_effective_prefix_reuse` in the list and [compare the time to first token](/fdc-cli/models/execution-and-tuning/#measure-the-change).

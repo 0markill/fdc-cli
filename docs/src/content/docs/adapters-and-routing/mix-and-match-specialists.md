@@ -99,7 +99,7 @@ If the request fails, check these first:
 
 ## 4. Let a gateway pick the specialist
 
-A [gateway route](/fdc-cli/networking-and-scale/federation-and-gateway/) gives your apps one model name, such as `assistant-auto`, and chooses a specialist for each request. Sending apps through a route with `fdc run --gateway`, previewing hints, and background warming need the next engine release. The gateway decides in this order:
+A [gateway route](/fdc-cli/networking-and-scale/federation-and-gateway/) gives your apps one model name, such as `assistant-auto`, and chooses a specialist for each request. The gateway decides in this order:
 
 1. **Who's asking.** It drops every specialist the caller isn't allowed to use. For a private request, it also drops anything that would run outside your clusters.
 2. **Your rules.** If the request carries a hint you've written a rule for, such as `task=review`, the rule picks the specialist.

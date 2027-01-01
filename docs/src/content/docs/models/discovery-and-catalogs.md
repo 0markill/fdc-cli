@@ -49,8 +49,6 @@ fdc discover --context-length 32768
 
 If a deployment's configured limit is lower than the length you ask for, its line says so. A higher limit takes a new deployment with a larger `context_length`.
 
-`--for coding` records the kind of work you have in mind. FDC doesn't rank or filter by it yet, so compare candidates with your own prompts.
-
 ## Manage a feed
 
 A feed is a list of model IDs served as JSON over HTTPS. Add your team's feed with a name and its URL:

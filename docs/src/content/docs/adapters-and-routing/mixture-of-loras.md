@@ -63,8 +63,6 @@ fdc route disable ROUTE_ID
 fdc route remove ROUTE_ID
 ```
 
-`--hint` needs the next engine release.
-
 When you add a provider, `--purpose` sets its job: `decision` to choose routes, `execution` to run model requests, or `both`.
 
 ```sh

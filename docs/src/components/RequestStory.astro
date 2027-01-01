@@ -42,13 +42,13 @@ fdc host start --config ./config/host.toml` },
     title: 'Add a specialist for each job',
     text: 'An adapter (LoRA) is a small file that tunes a model for one job, such as code review. Your adapters share one copy of the big model, so each adds only its own memory. Your app asks for one by name, or a gateway picks one from a tag on the request.',
     how: [
-      { where: 'Today: name a registered adapter, then ask for it', lang: 'sh', code: `fdc adapter activate --base DEPLOYMENT_ID \\
+      { where: 'Name a registered adapter, then ask for it', lang: 'sh', code: `fdc adapter activate --base DEPLOYMENT_ID \\
   --adapter ADAPTER_ID --as code-reviewer
 fdc run codex -- codex --model code-reviewer` },
-      { where: 'Next engine release: let a gateway pick', lang: 'sh', code: `fdc run --gateway ./gateway-client.toml \\
+      { where: 'Or let a gateway pick: assistant-auto is a route you set up', lang: 'sh', code: `fdc run --gateway ./gateway-client.toml \\
   codex -- codex --model assistant-auto` },
     ],
-    status: 'Names work today. Tags need the next engine release.',
+    status: 'Opt-in. Only the second way needs a gateway.',
     href: '/fdc-cli/adapters-and-routing/mix-and-match-specialists/',
     link: 'Set up specialists',
   },

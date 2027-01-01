@@ -4,7 +4,7 @@ import { MODELS, TIERS, place } from '../lib/placement.mjs';
 import RequestStory from './RequestStory.astro';
 import '../styles/landing.css';
 
-const { counts } = place(MODELS['70b'], [
+const { fit } = place(MODELS['70b'], [
   { tier: 'vram', capacityGB: 16 },
   { tier: 'unified', capacityGB: 16 },
   { tier: 'ram', capacityGB: 8 },
@@ -76,7 +76,7 @@ const features = [
       ['Share one very long prompt', '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies', 'Several machines each read part of the same prompt, so the reply starts sooner. They need a fast link too.', '"ring_context_parallel_prefill"'],
       ['Read layers from the SSD', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'Runs Llama and Qwen3.5 models that don’t fit in memory. Every word waits for the disk. Add `uncached_direct_weight_io` too.', '"streaming_weight_residency"'],
       ['Load experts as needed', '/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory', 'Mixture-of-experts models use a few parts, called experts, per word. FDC caches recent ones and reads the rest from the SSD.', '"moe_expert_caching"'],
-      ['Prompt reuse across aLoRA adapters', '/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora', 'Switch between aLoRA adapters without reading the shared start of the prompt again. Keep `exact_prefix_reuse` in the list.', '"alora_effective_prefix_reuse"'],
+      ['Prompt reuse across aLoRA adapters', '/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora', 'An aLoRA adapter starts working partway through a prompt. When you switch adapters, FDC doesn’t read the text before that point again. Keep `exact_prefix_reuse` in the list.', '"alora_effective_prefix_reuse"'],
     ],
   },
   {
@@ -87,7 +87,7 @@ const features = [
       ['Gateway', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'One HTTPS address that picks a specialist or cluster for each request. It’s another service to run.', 'fdc gateway serve --config ./gateway.toml'],
       ['Checkpoints', '/fdc-cli/deployment/spot-and-elastic-scaling/#turn-on-checkpoints', 'Save encrypted progress so another machine can finish a reply. Saving uses some bandwidth and storage. Set it in `worker.toml`.', '[state.checkpoint]'],
       ['Spot instances', '/fdc-cli/deployment/spot-and-elastic-scaling/', 'Run workers on cheap cloud GPUs that can be taken back. A worker stops taking requests when the notice arrives. Set it in `worker.toml`.', '[ephemeral]'],
-      ['Several copies of a model', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Spread requests across copies. Give related requests the same `prompt_cache_key`, and FDC prefers the copy that already has their shared text. Set it in `policy.toml`.', 'strategy = "least_predicted_work"'],
+      ['Several copies of a model', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Spread requests across copies. Give related requests the same `prompt_cache_key`, and FDC prefers the copy that has already read the text they share. Set it in `policy.toml`.', 'strategy = "least_predicted_work"'],
       ['Relay', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Connect machines behind home routers and firewalls. Relayed traffic is slower than a direct connection.', 'fdc relay serve --config ./relay.toml'],
       ['Background jobs', '/fdc-cli/workloads-and-security/deadline-jobs/', 'Queue work with a deadline and collect the result later.', 'fdc job submit'],
     ],
@@ -98,7 +98,7 @@ const setups = [
   ['One computer', '/fdc-cli/getting-started/quickstart/', 'Serve a model and use it on the same machine.', 'fdc create --model ./my-model.gguf'],
   ['Your home or team network', '/fdc-cli/networking-and-scale/networks-and-join-keys/', 'Invite other machines to run models and other people to use them.', 'fdc invite create --ttl 3600 --role client+worker'],
   ['A community across the internet', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Run a relay to connect homes, schools and offices that can’t reach each other directly.', 'fdc relay serve --config ./relay.toml'],
-  ['Several clusters', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'Put one address in front of independent clusters. Each still decides who can use its machines.', 'fdc gateway serve --config ./gateway.toml'],
+  ['Several clusters', '/fdc-cli/networking-and-scale/federation-and-gateway/', 'Give people one address for several separate FDC networks. Each network still decides who can use its machines.', 'fdc gateway serve --config ./gateway.toml'],
 ];
 
 // Text between backticks is code.
@@ -138,11 +138,11 @@ const integrations = [
     <figure class="lp-strip">
       <p class="lp-strip-title">Example: where the 80 layers of a 70B model fit on a PC, a 16 GB Mac and an 8 GB server</p>
       <div class="lane" id="lp-lane" style={`--layers:${MODELS['70b'].layers}`} aria-hidden="true">
-        {TIERS.map((tier) => <span data-tier={tier} style={`flex-grow:${counts[tier]}`} />)}
+        {TIERS.map((tier) => <span data-tier={tier} style={`flex-grow:${fit[tier]}`} />)}
       </div>
       <figcaption>
         <ul class="lp-key">
-          {TIERS.map((tier) => <li data-tier={tier}><b id={`lp-${tier}`}>{counts[tier]}</b> {tierName[tier]}</li>)}
+          {TIERS.map((tier) => <li data-tier={tier}><b id={`lp-${tier}`}>{fit[tier]}</b> {tierName[tier]}</li>)}
         </ul>
         <div class="lp-cut">
           <label for="lp-gpu">PC’s GPU memory</label>
@@ -187,7 +187,7 @@ const integrations = [
         </div>
       ))}
     </div>
-    <p class="lp-note">A list in <code>performance_enhancements</code> replaces the defaults, so name everything you want to keep, such as <code>exact_prefix_reuse</code>. <a href="/fdc-cli/reference/configuration/#performance">See the performance settings</a></p>
+    <p class="lp-note">When you write your own <code>performance_enhancements</code> list, FDC turns on only what’s in it. Include <code>exact_prefix_reuse</code> to keep prompt reuse. <a href="/fdc-cli/reference/configuration/#performance">See the performance settings</a></p>
   </section>
 
   <section class="lp-workflow" aria-labelledby="lp-workflow">
@@ -228,19 +228,19 @@ const integrations = [
   const segments = [...$('lp-lane').children];
 
   function cut() {
-    const { counts, layerGB } = place(MODELS['70b'], [
+    const { fit, counts, layerGB } = place(MODELS['70b'], [
       { tier: 'vram', capacityGB: Number(input.value) },
       { tier: 'unified', capacityGB: 16 },
       { tier: 'ram', capacityGB: 8 },
     ]);
     TIERS.forEach((tier, i) => {
-      segments[i].style.flexGrow = counts[tier];
-      $(`lp-${tier}`).textContent = counts[tier];
+      segments[i].style.flexGrow = fit[tier];
+      $(`lp-${tier}`).textContent = fit[tier];
     });
     $('lp-gpu-out').textContent = `${input.value} GB`;
     const gb = counts.ssd * layerGB;
     $('lp-read').textContent = gb
-      ? `${counts.ssd} layers don’t fit. Add memory or another machine, or read them from an SSD. At ${BANDWIDTH.ssd} GB/s, that adds at least ${(gb / BANDWIDTH.ssd).toFixed(1)} s to every word.`
+      ? `${fit.ssd} layers don’t fit. Add memory or another machine, or turn on SSD streaming. FDC then reads all ${counts.ssd} layers from the SSD for every word, which takes at least ${Math.floor(gb / BANDWIDTH.ssd)} s at ${BANDWIDTH.ssd} GB/s.`
       : 'All 80 layers fit in memory, so nothing has to be read from an SSD.';
   }
   input.addEventListener('input', cut);

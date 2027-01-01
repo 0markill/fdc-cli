@@ -111,7 +111,7 @@ max_blob_bytes = 67108864
 
 With `residency = "worker_local_only"`, checkpoints stay on the worker's own disk. Those survive a lost connection, but they leave with the node when it's reclaimed.
 
-The [configuration reference](/fdc-cli/reference/configuration/#worker) covers the rest of both files. The cloud examples below haven't been run on live accounts yet, so reclaim a test node before you depend on them.
+The [configuration reference](/fdc-cli/reference/configuration/#worker) covers the rest of both files. The cloud examples below are untested on live accounts, so reclaim a test node before you depend on them.
 
 ## Create a join key
 

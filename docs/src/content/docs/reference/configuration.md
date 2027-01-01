@@ -257,7 +257,7 @@ Make the CA that signs devices like this, then paste both files in:
 
 ### Enable gateway delegations and federation on control
 
-Add `[gateway]` to `control.toml` when a [standalone gateway](/fdc-cli/networking-and-scale/federation-and-gateway/) sends requests to this cluster. This needs the next engine release. Control has to run with `mode = "mtls"` under `[security]` and `enabled = true` under `[enrollment]`.
+Add `[gateway]` to `control.toml` when a [standalone gateway](/fdc-cli/networking-and-scale/federation-and-gateway/) sends requests to this cluster. Control has to run with `mode = "mtls"` under `[security]` and `enabled = true` under `[enrollment]`.
 
 ```toml
 [gateway]
@@ -979,7 +979,6 @@ target_model = "code-reviewer"           # A candidate_id above.
 # enabled = true
 
 # Optional. Ask a cluster to load a specialist that a route picked but isn't ready.
-# Needs the next engine release, and older gateways won't start with it here.
 # Every setting is required unless it's marked optional.
 # [warm]
 # control_client_config = "/etc/fdc/gateway/operator-client.toml"   # An operator's mTLS client config.
@@ -999,7 +998,9 @@ Routes and providers you change from the CLI are saved beside the directory file
 
 `directory.json` lists your clusters. Use each cluster's own ID for `cell_id`, and set `observed_unix` to the time you checked it, in Unix seconds. The gateway skips a cluster once its entry is older than `ttl_seconds`, so keep the file fresh. After each update, raise `revision` and run `fdc gateway reload`. The gateway refuses a changed file whose `revision` hasn't gone up.
 
-`authority_revision` has to match the cluster's own value. From the next engine release, `fdc gateway delegate --scope discovery` prints both the cell ID and the revision. From the next engine release, each cluster can also have a `ready_models` list of what is loaded right now, such as `"ready_models": ["my-model"]`. The gateway prefers names on that list, so leave it out if you can't keep it current.
+`authority_revision` has to match the cluster's own value. `fdc gateway delegate --scope discovery` prints both the cell ID and the revision.
+
+`models` lists everything the cluster serves, and `ready_models` lists what is loaded right now. The gateway prefers names in `ready_models`, so leave that list out if you can't keep it current.
 
 ```json
 {
@@ -1012,6 +1013,7 @@ Routes and providers you change from the CLI are saved beside the directory file
       "observed_unix": 1798761600,
       "ttl_seconds": 300,
       "models": ["my-model", "code-reviewer"],
+      "ready_models": ["my-model", "code-reviewer"],
       "routes": ["coder-auto"]
     }
   ]
@@ -1027,7 +1029,7 @@ fdc gateway validate --config ./gateway.toml
 
 ### Gateway client
 
-Give `gateway-client.toml` to each person who uses `fdc run --gateway`, which needs the next engine release. It holds no signing keys.
+Give `gateway-client.toml` to each person who uses `fdc run --gateway`. It holds no signing keys.
 
 ```toml
 url = "https://gateway.example.org:8443"
@@ -1105,7 +1107,14 @@ grants = []
 | A list of names | Exactly those features |
 | `[]` | Every feature off, for a clean baseline |
 
-In v0.4.1, a worker's default is `exact_prefix_reuse`, and control has none. The next engine release adds more defaults, including `subfloor_prompt_chunks`. Apart from those two, every feature in the table below stays off until you name it.
+When you leave the list out, these are on:
+
+| Role | On by default |
+| --- | --- |
+| Worker | `exact_prefix_reuse` and `coalesced_prefix_copy` (once you set a block size), `subfloor_prompt_chunks`, `concurrent_group_sends`, `native_output_handoffs`, `compute_transfer_overlap`, `lossless_activation_coding`, `saved_stage_sizing`, `sparse_penalties`, `overlapped_range_lists`, `value_per_byte_cache_reclaim`, `distributed_moe_experts`, `cross_host_tensor_parallel`, and, on Linux, `linux_gguf_page_cache_release` |
+| Control | `subfloor_prompt_chunks`, `lossless_activation_coding`, `measured_route_windows`, `heterogeneous_placement_search`, `independent_device_contexts`, `measured_placement_selection`, `measured_cut_balance`, `measured_member_search`, `kv_pressure_ranking`, `pipelined_prompt_forecast`, `overlapped_range_lists`, `prefix_hit_scoring`, `power_of_two_work_v1`, `skip_unchanged_reconcile`, and, once you configure it, `forecast_correction` |
+
+Everything else stays off until you name it.
 
 **Use the defaults.** Leave the list out and set a block size, which prompt reuse needs:
 

@@ -21,7 +21,7 @@ const machines = [
   <div class="fdc-bench fdc-wide not-content">
     <header class="bench-head">
       <h1>See what every token waits for</h1>
-      <p>Pick a model and a rig, switch between pipeline and tensor parallelism, draft ahead, or unplug the spot GPU. Every number shows the exact bottleneck.</p>
+      <p>Pick a model and the machines you have. Then change one thing at a time to see what speeds answers up and what slows them down.</p>
     </header>
 
     <section class="bench" aria-label="Layer bench">
@@ -98,7 +98,7 @@ const machines = [
         <div><dt>One pass</dt><dd id="ro-pass"></dd></div>
         <div><dt>Single user</dt><dd id="ro-rate"></dd></div>
         <div><dt>Cluster total</dt><dd id="ro-cluster"></dd></div>
-        <div><dt>Expected / measured</dt><dd id="ro-tokens"></dd></div>
+        <div><dt>Tokens per pass</dt><dd id="ro-tokens"></dd></div>
       </dl>
 
       <div class="bench-controls">
@@ -155,16 +155,50 @@ const machines = [
       <p class="bench-status" id="status" role="status">Everything is connected. Try switching to 405B or picking the 8× Spot GPU preset.</p>
     </section>
 
-    <section class="bench-notes" aria-labelledby="bench-maths">
-      <h2 id="bench-maths">The maths behind it</h2>
+    <section class="bench-notes" aria-labelledby="bench-explained">
+      <h2 id="bench-explained">What the numbers mean</h2>
       <p>
-        Decode is memory-bandwidth bound: each pass reads the model's <em>active</em> weights once from where they live. On a dense 405B model that is 243 GB per token; streaming 200+ GB from a 7 GB/s NVMe really takes ~29 seconds per pass. On an MoE model like 235B-A22B, only the active experts (~12.8 GB) are read per token even though all 132 GB stay placed.
+        A model writes its answer one token at a time. A token is a word, or part of one. To write each one, the computer reads through the model once. That’s one pass. The faster it can read the model, the faster you get your answer.
+      </p>
+      <ul>
+        <li><strong>One pass</strong> is how long it takes to go through the model once. Shorter is better.</li>
+        <li><strong>Single user</strong> is how many tokens one person gets each second.</li>
+        <li><strong>Cluster total</strong> is how many tokens everyone gets each second, added together. Several people can share a pass, so more users raise the total.</li>
+        <li><strong>Tokens per pass</strong> is the average to expect, then the average so far in the animation.</li>
+      </ul>
+
+      <h3>Why more memory helps</h3>
+      <p>
+        If the model doesn’t fit in memory, FDC has to read all of it from the SSD (labelled NVMe above) for every pass, and an SSD is many times slower than memory. To see the difference, choose “Home setup” and 70B. One pass takes about 6 seconds. Now move Server RAM from 8 GB to 10 GB. The model fits, and a pass takes about 160 milliseconds.
       </p>
       <p>
-        Switching to <strong>Tensor Parallel (TP)</strong> divides the GPU-resident read across N cards in parallel, adding <code>2 × layers × all-reduce</code> latency per pass. Over 10G LAN, all-reduce eats the win on big models; over 100G RoCE or NVLink, 405B jumps from ~2.5 tok/s pipeline to ~15–65 tok/s single-user (before drafting) and far higher aggregate throughput when multiple requests share one weight read.
+        Once the model fits, more RAM makes no difference. More GPU memory still helps, because it moves parts of the model out of slower memory.
       </p>
       <p>
-        With acceptance rate α and k drafted tokens, speculative verification keeps <code>(1 − α<sup>k+1</sup>) / (1 − α)</code> tokens per pass on average. Compute, drafting, and KV cache overhead sit on top, so treat these figures as bandwidth ceilings. To inspect whether a deployed model fits in one worker's free memory and is ready for requests, run <code>fdc discover</code>. For the flags behind each switch, read <a href="/fdc-cli/models/execution-and-tuning/">Execution and tuning</a>.
+        Reading from the SSD is off until you turn it on. With it off, a model that doesn’t fit won’t load. <a href="/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory">Run a model bigger than memory</a>
+      </p>
+
+      <h3>Pipeline or Tensor</h3>
+      <p>
+        With <strong>Pipeline</strong>, machines take turns. Each one runs its part of the model and passes the work on. This gives you room for a bigger model, but adding machines doesn’t shorten a pass, because only one works at a time.
+      </p>
+      <p>
+        With <strong>Tensor</strong>, several GPUs work on the same part at once, so a pass can be much shorter. They also have to swap results at every layer, shown as “GPU sync”, so they need a fast connection. Try 70B on “8× Spot GPU”. A pass takes about 12 milliseconds. Switch Interconnect to 10G LAN and it takes about 78, which is slower than Pipeline at 47.
+      </p>
+
+      <h3>Why the 235B MoE model is faster than it looks</h3>
+      <p>
+        It’s made of many small parts, called experts, and uses only a few for each token. It needs 132 GB of space, but each pass reads only about 13 GB. If it doesn’t all fit in memory, FDC can keep the parts it used recently and read just the missing ones from the SSD.
+      </p>
+
+      <h3>What a drafter does</h3>
+      <p>
+        A small, fast helper guesses the next few tokens, and your model checks them all in one pass. Right guesses are kept, so one pass can write several tokens. With the starting settings, that’s about 3 per pass. When most guesses are wrong, you gain very little.
+      </p>
+
+      <h3>How close this is to real life</h3>
+      <p>
+        These are best-case speeds. They count only the time to read the model and send data between machines, so real answers will be slower. To turn any of this on, read <a href="/fdc-cli/models/execution-and-tuning/">Execution and tuning</a>.
       </p>
     </section>
   </div>
@@ -212,6 +246,18 @@ const machines = [
     const depth = () => (state.draft ? state.k : 0);
     const gb = (v) => `${v >= 100 ? Math.round(v) : v.toFixed(1)} GB`;
     const seconds = (v) => (v >= 1 ? `${v.toFixed(1)} s` : `${Math.max(1, Math.round(v * 1000))} ms`);
+    // A dense model that doesn't fit is read whole from NVMe, so the other machines hold none of it.
+    const streamsWhole = () => plan.fit !== plan.counts;
+    const layersOn = (tier) => (streamsWhole() ? `room for ${plan.fit[tier]} layers` : `${plan.counts[tier]} layers`);
+    const fitNote = () => {
+      const { label, layers } = MODELS[state.model];
+      if (streamsWhole()) {
+        return `${label} doesn’t fit in memory here. With SSD streaming on, FDC reads all ${layers} layers from the SSD on every pass, which takes ${seconds(pass.total)}. With it off, the model doesn’t load.`;
+      }
+      return plan.counts.ssd
+        ? `With expert caching on, ${label} keeps recently used experts in memory and reads the rest from the SSD. Each pass takes ${seconds(pass.total)}.`
+        : `All ${layers} layers of ${label} fit in memory. Each pass takes ${seconds(pass.total)}, and the slowest part is ${pass.bottleneckName}.`;
+    };
     const fmtRate = (r) => `${r >= 10 ? Math.round(r) : r.toFixed(r >= 1 ? 1 : 2)} tok/s`;
 
     let now = 0;
@@ -268,7 +314,7 @@ const machines = [
       for (const btn of $('parallel').children) press(btn, btn.dataset.parallel === state.parallel);
       restartMean();
       replan();
-      say(`Loaded ${p.label}. ${MODELS[state.model].label} now runs with ${pass.bottleneckName} as the bottleneck.`);
+      say(`Loaded ${p.label}. ${fitNote()}`);
     }
 
     function replan() {
@@ -302,7 +348,8 @@ const machines = [
       const activeText = model.kind === 'moe' ? ` (${gb(model.activeGB)} active/token)` : '';
       $('model-note').textContent = `${model.layers} layers, ${gb(model.weightGB)} Q4_K_M${activeText}`;
       const resident = model.layers - plan.counts.ssd;
-      $('where-layers').textContent = plan.counts.ssd ? `${resident} in memory, ${plan.counts.ssd} on NVMe` : `All ${model.layers} in memory`;
+      $('where-layers').textContent = streamsWhole() ? `All ${model.layers} on NVMe, ${plan.fit.ssd} too many for memory`
+        : plan.counts.ssd ? `${resident} in memory, ${plan.counts.ssd} on NVMe` : `All ${model.layers} in memory`;
       $('where-time').textContent = `${Math.round(pass.bottleneckShare * 100)}% on ${pass.bottleneckName}`;
 
       const scale = Math.max(state.scaleGB, state.vram, state.unified, state.ram, 128);
@@ -312,12 +359,12 @@ const machines = [
         row.style.setProperty('--used', Math.min(1, used / scale));
         if (tier !== 'ssd') {
           row.style.setProperty('--cap', state[tier] / scale);
-          $(`in-${tier}`).setAttribute('aria-valuetext', `${state[tier]} GB, holds ${plan.counts[tier]} layers`);
+          $(`in-${tier}`).setAttribute('aria-valuetext', `${state[tier]} GB, ${layersOn(tier)}`);
         }
         const readNote = model.kind === 'moe' && used ? `, ${gb(pass.readBytes[tier])} active` : '';
         $(`out-${tier}`).textContent = tier === 'ssd'
           ? used ? `${plan.counts.ssd} layers, ${gb(pass.readBytes.ssd)} read/pass` : 'Idle'
-          : tier === 'vram' && state.lost ? 'Reclaimed' : `${state[tier]} GB, ${plan.counts[tier]} layers${readNote}`;
+          : tier === 'vram' && state.lost ? 'Reclaimed' : `${state[tier]} GB, ${layersOn(tier)}${readNote}`;
       }
 
       const expected = expectedTokensPerPass(state.alpha, depth());
@@ -331,7 +378,7 @@ const machines = [
       $('depth-out').textContent = state.k;
       $('tp-out').textContent = state.parallel === 'tp' ? `${state.tpWays}×` : 'PP';
       $('batch-out').textContent = `${state.batch}`;
-      const arNote = pass.allReduce > 0 ? ` · TP all-reduce ${seconds(pass.allReduce)}` : '';
+      const arNote = pass.allReduce > 0 ? ` · GPU sync ${seconds(pass.allReduce)}` : '';
       $('hop-out').textContent = `${net.hopMs} ms hop${state.relay ? ' ×2 relay' : ''}${arNote}`;
       $('alpha').disabled = $('depth').disabled = !state.draft;
       $('tp-ways').disabled = state.parallel !== 'tp';
@@ -383,7 +430,8 @@ const machines = [
       playhead.style.left = `${progress * 100}%`;
       $('scope-note').textContent = started > now ? 'Waiting'
         : slow && live() ? `Next pass lands in ${((1 - progress) * pass.total).toFixed(1)} s`
-          : `${(1 / pass.total).toFixed(pass.total > 0.1 ? 1 : 0)} passes per second`;
+          : pass.total > 1 ? `One pass every ${seconds(pass.total)}`
+            : `${(1 / pass.total).toFixed(pass.total > 0.1 ? 1 : 0)} passes per second`;
       const expected = expectedTokensPerPass(state.alpha, depth());
       $('ro-tokens').textContent = `${expected.toFixed(2)} / ${count ? (sum / count).toFixed(2) : '—'}`;
     }
@@ -429,10 +477,12 @@ const machines = [
       state.model = button.dataset.model;
       for (const other of $('models').children) press(other, other === button);
       replan();
-      if (state.model === '405b' && plan.counts.ssd > 50) {
-        say('405B spills heavily onto NVMe on this rig. Click "8× Spot GPU (TP)" or "8× H200 node" to see real cluster speeds.');
+      if (state.model === '405b' && plan.counts.ssd) {
+        say(`${fitNote()} Pick "8× Spot GPU (TP)" or "8× H200 node" to fit it in memory.`);
       } else if (state.model === '235b-moe') {
-        say('235B MoE places 132 GB of experts across memory, but reads only ~12.8 GB active per token.');
+        say(`235B MoE is 132 GB but reads only about 12.8 GB of it per token. ${fitNote()}`);
+      } else {
+        say(fitNote());
       }
     });
     $('presets').addEventListener('click', ({ target: button }) => {
@@ -449,11 +499,11 @@ const machines = [
       }
       replan();
       say(state.parallel === 'tp'
-        ? `Tensor Parallel across ${state.tpWays} GPUs. Check the bottleneck — over 10G LAN, all-reduce eats the win.`
-        : 'Pipeline Parallel reads each stage sequentially with one hop per machine boundary.');
+        ? `${state.tpWays} GPUs now work on every layer together. That only helps when the link between them is fast.`
+        : 'Machines now take turns. Each one runs its own layers, then passes the work on.');
     });
     for (const tier of ['vram', 'unified', 'ram']) {
-      $(`in-${tier}`).addEventListener('input', ({ target: input }) => { state[tier] = Number(input.value); replan(); });
+      $(`in-${tier}`).addEventListener('input', ({ target: input }) => { state[tier] = Number(input.value); replan(); say(fitNote()); });
     }
     for (const [id, key] of [['alpha', 'alpha'], ['depth', 'k'], ['tp-ways', 'tpWays'], ['batch', 'batch']]) {
       $(id).addEventListener('input', ({ target: input }) => {
@@ -463,7 +513,7 @@ const machines = [
       });
     }
     for (const [id, key] of [['gpu-class', 'gpuClass'], ['unified-class', 'unifiedClass'], ['nvme-class', 'nvmeClass'], ['interconnect', 'interconnect']]) {
-      $(id).addEventListener('change', ({ target: sel }) => { state[key] = sel.value; replan(); });
+      $(id).addEventListener('change', ({ target: sel }) => { state[key] = sel.value; replan(); say(fitNote()); });
     }
     const toggle = (id, key, on, off) => $(id).addEventListener('click', () => {
       state[key] = !state[key];
@@ -472,17 +522,17 @@ const machines = [
       say(state[key] ? on : off);
       replan();
     });
-    toggle('draft', 'draft', 'The drafter proposes tokens and the target checks them all in one pass.', 'No drafter. Every pass writes exactly one token.');
+    toggle('draft', 'draft', 'A small helper now guesses the next few tokens, and your model checks them in one pass.', 'No drafter. Every pass writes exactly one token.');
     toggle('split', 'split', 'A separate worker now reads long prompts. Send one and watch the replies.', 'The same workers now read prompts and write replies.');
-    toggle('relay', 'relay', 'Each hop now takes two legs through the relay. The relay sees only ciphertext.', 'Workers talk to each other directly.');
+    toggle('relay', 'relay', 'Traffic now goes through a relay, which doubles the wait between machines. The relay can’t read it.', 'Workers talk to each other directly.');
 
     $('burst').addEventListener('click', () => {
       if (burst && live() && burst.to > now) return;
       burst = { from: now, to: now + BURST, split: state.split };
       if (live() && !state.split) started += BURST;
       say(state.split
-        ? 'The prefill worker is reading the prompt. Replies keep their pace.'
-        : 'Every worker is reading the prompt. Replies wait until it is done.');
+        ? 'A separate worker is reading the long prompt, so replies keep their pace.'
+        : 'Every worker is busy reading the long prompt. Replies wait until it’s done.');
       refresh();
     });
 
@@ -498,10 +548,10 @@ const machines = [
         if (live()) started = now + FAILOVER;
         $('stale').textContent = `epoch ${state.epoch - 1}`;
       }
-      const spill = plan.counts.ssd ? ` ${plan.counts.ssd} layers now stream from NVMe, so each pass takes ${seconds(pass.total)}.` : '';
+      const spill = plan.counts.ssd ? ` The model doesn’t fit in what’s left, so each pass reads from the SSD and takes ${seconds(pass.total)}.` : '';
       say(state.lost
-        ? `The GPU is gone. The reply resumes from its checkpoint at epoch ${state.epoch}, and late packets from epoch ${state.epoch - 1} bounce off the fence.${spill}`
-        : `The GPU is back at epoch ${state.epoch} and takes ${plan.counts.vram} layers.`);
+        ? `The GPU is gone. With checkpoints on, another machine carries on from the last save. The epoch number goes up, so FDC can refuse anything the old GPU sends late.${spill}`
+        : `The GPU is back. ${fitNote()}`);
       refresh();
     });
 
