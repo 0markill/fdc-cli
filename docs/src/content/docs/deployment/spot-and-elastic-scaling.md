@@ -168,6 +168,6 @@ fdc relay status
 
 ## Honest tradeoffs
 
-- **No invented speedup claims:** Speculative drafters, P/D split, and ring context remain opt-in under `performance_enhancements = [...]` pending matched real-model A/B comparisons.
+- **Match opt-in tuning to your workload:** Speculative drafters reduce decode latency when a fast drafter predicts the target accurately over a low-RTT link. P/D split and ring context keep interactive token streaming smooth when large prompts arrive alongside active chats. Enable them under `performance_enhancements = [...]` and tune against your actual model and hardware.
 - **Cross-cloud bandwidth & RTT:** Multi-region layer pooling adds network latency per pipeline cut. Prefer keeping layers of one replica group in the same LAN/region, and use separate replica groups or the gateway across regions.
 - **SSD streaming pace:** Running an oversized model from NVMe avoids OOM crashes, but token latency tracks sequential disk read speed.
