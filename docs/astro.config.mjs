@@ -21,7 +21,7 @@ export default defineConfig({
         { label: 'Getting Started', items: [
           'getting-started/overview', 'getting-started/installation',
           'getting-started/quickstart', 'getting-started/concepts',
-          { label: 'Interactive Simulator', slug: 'interactive-simulator' },
+          { label: 'Interactive Simulator', link: '/interactive-simulator/' },
         ] },
         { label: 'Integrations', items: [
           { label: 'Integration overview', slug: 'integrations' }, 'integrations/codex',
@@ -46,6 +46,7 @@ export default defineConfig({
           'workloads-and-security/security-and-auth', 'workloads-and-security/diagnostics-and-observability',
         ] },
         { label: 'Deployment', items: [
+          'deployment/spot-and-elastic-scaling',
           'deployment/linux-systemd', 'deployment/macos-launchd', 'deployment/windows',
           'deployment/kubernetes', 'deployment/hosting-these-docs',
         ] },

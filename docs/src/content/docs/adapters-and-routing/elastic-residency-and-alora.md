@@ -25,7 +25,7 @@ fdc adapter inspect ADAPTER_ID
 ```
 
 :::note
-Warming an adapter on disk from the CLI is coming in a future release. This command form asks a worker to cache the file ahead of time.
+`fdc adapter warm` validates the adapter and calls `ClusterControl/WarmAdapter`, which currently returns `Unimplemented` until `AdapterResidencyController` / `WarmHints` is wired into the deployment owner loop.
 
 ```sh
 fdc adapter warm ADAPTER_ID --to-disk

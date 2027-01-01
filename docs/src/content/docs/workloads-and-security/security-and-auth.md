@@ -38,7 +38,7 @@ When you launch a client with `fdc run`, FDC gives it a short-lived token for th
 
 ### Manage access tokens
 
-Coming in a future release. These commands cover creating, listing, and revoking access tokens. The time to live, set with `--ttl`, is in seconds.
+Create, list, and revoke scoped API bearer tokens against control's authenticated `api_https` listener. The time to live, set with `--ttl`, is in seconds.
 
 ```sh
 fdc token create --ttl 3600

@@ -1,0 +1,297 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Interactive Layer Bench',
+    description: 'Interactive SVG sketch of FDC heterogeneous pooling, SSD streaming, speculative decoding acceptance, and spot preemption fencing.',
+    template: 'splash',
+    tableOfContents: false,
+  }}
+>
+  <div class="fdc-bench not-content">
+    <header class="fdc-bench-header">
+      <p class="fdc-eyebrow">Interactive Layer Bench · First-principles sketch</p>
+      <h1>Drag memory, tweak drafters, unplug a spot worker.</h1>
+      <p>
+        Equal width represents equal gigabytes across every model size. This is an educational placement sketch using Q4_K_M weights and FP16 KV pages — not FDC’s runtime scheduler.
+      </p>
+    </header>
+
+    <div class="fdc-bench-grid">
+      <section class="fdc-bench-stage" aria-label="Interactive FDC simulation stage">
+        <div class="fdc-legend" aria-hidden="true">
+          <span><i class="sw-vram"></i>GPU VRAM</span>
+          <span><i class="sw-unified"></i>Apple Unified</span>
+          <span><i class="sw-ram"></i>System RAM</span>
+          <span><i class="sw-ssd"></i>SSD stream</span>
+          <span><i class="sw-fault"></i>Preempted / fenced</span>
+        </div>
+
+        <svg id="bench-svg" viewBox="0 0 680 340" width="100%" role="img" aria-label="Interactive FDC layer placement and speculative decoding visualization">
+          <defs>
+            <pattern id="bench-ssd-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="var(--fdc-ssd)" stroke-width="2" stroke-opacity="0.72" />
+            </pattern>
+          </defs>
+          <g id="bench-layer-strip"></g>
+          <g id="bench-machines"></g>
+          <g id="bench-drafter"></g>
+        </svg>
+
+        <dl class="fdc-readout">
+          <div>
+            <dt>Resident layers</dt>
+            <dd id="ro-resident">—</dd>
+          </div>
+          <div>
+            <dt>SSD overflow</dt>
+            <dd id="ro-ssd">—</dd>
+          </div>
+          <div>
+            <dt>Est. SSD read / token</dt>
+            <dd id="ro-spd">—</dd>
+          </div>
+          <div>
+            <dt>E[tokens / verify pass]</dt>
+            <dd id="ro-etok">—</dd>
+          </div>
+        </dl>
+
+        <p class="fdc-bench-note" id="bench-status">
+          Mode: direct mTLS QUIC · all workers healthy on epoch 5.
+        </p>
+      </section>
+
+      <aside class="fdc-bench-controls" aria-label="Simulation controls">
+        <div class="fdc-ctrl">
+          <span class="fdc-ctrl-title">Model size (Q4_K_M)</span>
+          <div class="fdc-seg" id="ctrl-model" role="group" aria-label="Model size">
+            <button type="button" data-model="8b" aria-pressed="false">8B</button>
+            <button type="button" data-model="32b" aria-pressed="false">32B</button>
+            <button type="button" data-model="70b" aria-pressed="true">70B</button>
+            <button type="button" data-model="405b" aria-pressed="false">405B</button>
+          </div>
+        </div>
+
+        <div class="fdc-ctrl">
+          <label for="ctrl-vram"><span>GPU Spot VRAM</span><span id="val-vram">24 GB</span></label>
+          <input id="ctrl-vram" type="range" min="0" max="80" step="2" value="24" />
+        </div>
+
+        <div class="fdc-ctrl">
+          <label for="ctrl-unified"><span>Apple Unified RAM</span><span id="val-unified">32 GB</span></label>
+          <input id="ctrl-unified" type="range" min="0" max="128" step="4" value="32" />
+        </div>
+
+        <div class="fdc-ctrl">
+          <label for="ctrl-ram"><span>CPU Server RAM</span><span id="val-ram">16 GB</span></label>
+          <input id="ctrl-ram" type="range" min="0" max="128" step="4" value="16" />
+        </div>
+
+        <div class="fdc-ctrl">
+          <label for="ctrl-alpha"><span>Drafter acceptance (α, k=4)</span><span id="val-alpha">0.78</span></label>
+          <input id="ctrl-alpha" type="range" min="0.10" max="0.98" step="0.02" value="0.78" />
+        </div>
+
+        <div class="fdc-ctrl">
+          <span class="fdc-ctrl-title">Network &amp; preemption</span>
+          <div class="fdc-seg">
+            <button type="button" id="ctrl-relay" aria-pressed="false">NAT relay: off</button>
+            <button type="button" id="ctrl-unplug" aria-pressed="false">Unplug spot GPU</button>
+          </div>
+        </div>
+
+        <p class="fdc-bench-note">
+          SSD read estimate assumes 7 GB/s sequential NVMe bandwidth. Speculative expectation uses the exact geometric series <code>(1 − α<sup>5</sup>) / (1 − α)</code> — it excludes draft latency and network RTT.
+        </p>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    import { MODELS, place, expectedTokensPerPass } from '../lib/placement.mjs';
+
+    const state = {
+      model: '70b',
+      vram: 24,
+      unified: 32,
+      ram: 16,
+      alpha: 0.78,
+      relay: false,
+      unplugged: false,
+    };
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs = {}, parent = null) => {
+      const node = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      if (parent) parent.appendChild(node);
+      return node;
+    };
+
+    const tierColor = {
+      vram: 'var(--fdc-vram)',
+      unified: 'var(--fdc-unified)',
+      ram: 'var(--fdc-ram)',
+    };
+
+    function render() {
+      const model = MODELS[state.model];
+      const machines = [
+        { id: 'gpu', label: 'CUDA Spot GPU', tier: 'vram', capacityGB: state.unplugged ? 0 : state.vram },
+        { id: 'mac', label: 'Apple Silicon', tier: 'unified', capacityGB: state.unified },
+        { id: 'cpu', label: 'CPU + NVMe', tier: 'ram', capacityGB: state.ram },
+      ];
+      const res = place(model, machines, 2);
+
+      const stripG = document.getElementById('bench-layer-strip');
+      const machG = document.getElementById('bench-machines');
+      const draftG = document.getElementById('bench-drafter');
+      stripG.replaceChildren();
+      machG.replaceChildren();
+      draftG.replaceChildren();
+
+      // Header + full proportional layer strip
+      const lbl = el('text', { x: 16, y: 24, fill: 'var(--fdc-muted)', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700 }, stripG);
+      lbl.textContent = `${model.label} · ${model.layers} LAYERS · ${model.weightGB.toFixed(1)} GB WEIGHTS (Q4_K_M)`;
+
+      const x0 = 16;
+      const stripW = 648;
+      const tickW = stripW / model.layers;
+      const layerOwner = new Array(model.layers).fill('ssd');
+      for (const m of res.assignments) {
+        for (const li of m.layers) layerOwner[li] = m.tier;
+      }
+      for (let i = 0; i < model.layers; i++) {
+        const tier = layerOwner[i];
+        el('rect', {
+          x: x0 + i * tickW,
+          y: 36,
+          width: Math.max(1.5, tickW - 0.8),
+          height: 26,
+          rx: 1,
+          fill: tier === 'ssd' ? 'url(#bench-ssd-hatch)' : tierColor[tier],
+          stroke: tier === 'ssd' ? 'var(--fdc-ssd)' : 'none',
+          'stroke-width': tier === 'ssd' ? 0.6 : 0,
+        }, stripG);
+      }
+
+      // Machines row (equal bar width scale against max 128 GB)
+      let my = 86;
+      const maxBarW = 460;
+      const boxH = 44;
+      for (let i = 0; i < res.assignments.length; i++) {
+        const m = res.assignments[i];
+        const y = my + i * 54;
+        const dead = m.id === 'gpu' && state.unplugged;
+        el('rect', {
+          x: 16, y, width: 648, height: boxH, rx: 3,
+          fill: 'var(--fdc-raised)',
+          stroke: dead ? 'var(--fdc-fault)' : tierColor[m.tier],
+          'stroke-width': dead ? 1.8 : 1.4,
+          'stroke-dasharray': dead ? '5 4' : 'none',
+        }, machG);
+        const name = el('text', {
+          x: 28, y: y + 19,
+          fill: dead ? 'var(--fdc-fault)' : 'var(--fdc-ink)',
+          'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700,
+        }, machG);
+        name.textContent = dead ? `${m.label} (PREEMPTED · EPOCH FENCED)` : m.label;
+
+        const cap = el('text', {
+          x: 28, y: y + 34,
+          fill: 'var(--fdc-muted)',
+          'font-family': 'JetBrains Mono, monospace', 'font-size': 10,
+        }, machG);
+        cap.textContent = dead
+          ? 'work migrated to healthy peers'
+          : `${m.capacityGB} GB · ${m.layers.length} layers (${m.usedGB.toFixed(1)} GB used)`;
+
+        const barX = 192;
+        const capW = (m.capacityGB / 128) * maxBarW;
+        const usedW = (m.usedGB / 128) * maxBarW;
+        el('rect', { x: barX, y: y + 15, width: Math.max(2, capW), height: 14, rx: 1, fill: 'none', stroke: 'var(--fdc-edge)', 'stroke-width': 1 }, machG);
+        if (usedW > 0) {
+          el('rect', { x: barX, y: y + 15, width: usedW, height: 14, rx: 1, fill: tierColor[m.tier] }, machG);
+        }
+      }
+
+      // Drafter verification bar (k=4, deterministic preview matching alpha)
+      const dy = 264;
+      const dTitle = el('text', {
+        x: 16, y: dy, fill: 'var(--fdc-muted)',
+        'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700,
+      }, draftG);
+      const etok = expectedTokensPerPass(state.alpha, 4);
+      dTitle.textContent = `SPECULATIVE VERIFY (k = 4, α = ${state.alpha.toFixed(2)}) · E[tokens/pass] = ${etok.toFixed(2)}`;
+      const slots = 5;
+      const sw = 122;
+      for (let i = 0; i < slots; i++) {
+        const acceptProb = Math.pow(state.alpha, i + 1);
+        const isLastBonus = i === slots - 1;
+        const accepted = !isLastBonus && acceptProb >= 0.45;
+        const x = 16 + i * (sw + 9);
+        const fill = isLastBonus
+          ? 'var(--fdc-unified)'
+          : accepted
+            ? 'var(--fdc-ram)'
+            : 'var(--fdc-fault)';
+        el('rect', { x, y: dy + 12, width: sw, height: 34, rx: 2, fill, opacity: isLastBonus || accepted ? 1 : 0.85 }, draftG);
+        const t = el('text', {
+          x: x + sw / 2, y: dy + 33, 'text-anchor': 'middle',
+          fill: 'var(--fdc-ink-inv)', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700,
+        }, draftG);
+        t.textContent = isLastBonus ? 'TARGET BONUS' : accepted ? `DRAFT ${i + 1} ✓` : `DRAFT ${i + 1} ✕`;
+      }
+
+      // Readouts
+      document.getElementById('ro-resident').textContent = `${res.residentLayers} / ${model.layers}`;
+      document.getElementById('ro-ssd').textContent = res.ssdLayers.length > 0 ? `${res.ssdGB.toFixed(1)} GB (${res.ssdLayers.length}L)` : '0 GB (all resident)';
+      document.getElementById('ro-spd').textContent = res.estSsdSecPerToken > 0 ? `~${res.estSsdSecPerToken.toFixed(2)} s/tok` : 'resident';
+      document.getElementById('ro-etok').textContent = `${etok.toFixed(2)} tok`;
+
+      const link = state.relay ? 'self-hosted relay (mTLS end-to-end ciphertext)' : 'direct mTLS QUIC';
+      const health = state.unplugged
+        ? 'spot GPU preempted — epoch 4 fenced, layers shifted to remaining peers.'
+        : 'all workers healthy on epoch 5.';
+      document.getElementById('bench-status').textContent = `Transport: ${link} · ${health}`;
+    }
+
+    // Wire controls
+    document.querySelectorAll('#ctrl-model button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.model = btn.dataset.model;
+        document.querySelectorAll('#ctrl-model button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        render();
+      });
+    });
+    for (const [id, key, suffix] of [['ctrl-vram', 'vram', ' GB'], ['ctrl-unified', 'unified', ' GB'], ['ctrl-ram', 'ram', ' GB']]) {
+      document.getElementById(id).addEventListener('input', (e) => {
+        state[key] = Number(e.target.value);
+        document.getElementById(`val-${key}`).textContent = `${state[key]}${suffix}`;
+        render();
+      });
+    }
+    document.getElementById('ctrl-alpha').addEventListener('input', (e) => {
+      state.alpha = Number(e.target.value);
+      document.getElementById('val-alpha').textContent = state.alpha.toFixed(2);
+      render();
+    });
+    document.getElementById('ctrl-relay').addEventListener('click', (e) => {
+      state.relay = !state.relay;
+      e.target.setAttribute('aria-pressed', String(state.relay));
+      e.target.textContent = `NAT relay: ${state.relay ? 'on' : 'off'}`;
+      render();
+    });
+    document.getElementById('ctrl-unplug').addEventListener('click', (e) => {
+      state.unplugged = !state.unplugged;
+      e.target.setAttribute('aria-pressed', String(state.unplugged));
+      e.target.textContent = state.unplugged ? 'Restore spot GPU' : 'Unplug spot GPU';
+      render();
+    });
+
+    render();
+  </script>
+</StarlightPage>

@@ -28,8 +28,8 @@ fdc status
 
 An invite can expire, limit how many times it can be used, and share access to specific pools or libraries. Clients send requests and workers run models. A device can join as either or both, and each role gets its own credentials. Keep the join key private.
 
-:::note
-Invites and joining devices from the CLI are coming in a future release. Today, the join command checks the key's format, expiry, and allowed roles.
+:::note[Availability]
+Enrolling with a join key (`fdc join`), creating/listing/inspecting/revoking invites (`fdc invite`), and approving/revoking devices (`fdc devices approve|revoke`) are implemented in `0markill/fdc` (`9b27d5a7`).
 :::
 
 These are the CLI forms for creating, checking, and revoking an invite. Set the lifetime in seconds with `--ttl` and the number of uses with `--max-uses`. Repeat `--pool` or `--library` to include more than one.
@@ -57,9 +57,7 @@ fdc devices list
 fdc devices inspect DEVICE_ID
 ```
 
-:::note
-Approving and revoking devices from the CLI are coming in a future release. See [security and auth](/fdc-cli/workloads-and-security/security-and-auth/) for how FDC manages device access.
-:::
+Approve a pending worker or revoke an enrolled device directly from control:
 
 ```sh
 fdc devices approve DEVICE_ID

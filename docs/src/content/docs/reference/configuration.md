@@ -68,7 +68,7 @@ Use a gateway to give clients one HTTPS URL for looking up routes across FDC clu
 | Connection and request limits | `max_connections`, `max_request_bytes`, `timeout_seconds`, `delegation_ttl_seconds`. |
 | Routing | `routes`. Include at least one route. |
 
-A route has a public `route_id`, a `base_model`, a list of `candidates`, and `local_rules`. The route schema includes `decision_provider_id` and `local_decision_provider_id` for optional providers, and `on_decision_error` for the policy when a decision fails. Provider registration is coming in a future release. Leave both provider IDs unset in the standalone gateway. Use `affinity` to control how long related requests stick to a choice, `max_alternatives` to limit the options handed to control, and `enabled` to switch the route on or off.
+A route has a public `route_id`, a `base_model`, a list of `candidates`, and `local_rules`. The route schema includes `decision_provider_id` and `local_decision_provider_id` for registered HTTP decision providers, and `on_decision_error` for the policy when a decision fails. Use `affinity` to control how long related requests stick to a choice, `max_alternatives` to limit the options handed to control, and `enabled` to switch the route on or off.
 
 Check the file before starting the gateway. FDC validates the config and its referenced files.
 

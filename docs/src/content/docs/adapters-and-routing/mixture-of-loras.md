@@ -24,7 +24,7 @@ fdc adapter deactivate --base DEPLOYMENT_ID --adapter ADAPTER_A --adapter ADAPTE
 ```
 
 :::note
-Naming an activation with `--as ALIAS` is coming in a future release. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/) for how workers prepare and cache adapters.
+Naming an activation atomically with `--as ALIAS` fails closed with `Unimplemented` until transactional alias binding is wired in control. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/) for how workers prepare and cache adapters.
 :::
 
 ## Route and provider command forms
@@ -32,7 +32,7 @@ Naming an activation with `--as ALIAS` is coming in a future release. See [autom
 A route helps the gateway choose where to send a request. It can use local rules to choose among available candidates. A provider can help choose a route, execute a model request, or do both.
 
 :::note
-Managing routes and providers directly from the CLI is coming in a future release. Today, set routes in your [gateway config](/fdc-cli/reference/configuration/#gateway), validate it, and reload the running gateway.
+Manage durable, revisioned routes and providers directly from the CLI (`fdc route` / `fdc provider`) through the gateway's HMAC-authenticated `/v1/admin/*` API, or configure initial routes in your [gateway config](/fdc-cli/reference/configuration/#gateway).
 :::
 
 These are the CLI forms for managing routes.

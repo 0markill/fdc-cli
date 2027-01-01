@@ -43,5 +43,5 @@ fdc-relay serve --config ./relay.toml
 Check the service logs and confirm that both listeners accept connections from the networks that need them.
 
 :::note
-`fdc relay status` is coming in a future release. For Kubernetes, use the TCP health checks in the [relay deployment example](/fdc-cli/deployment/kubernetes/#deploy-the-relay).
+`fdc relay status` queries the owner-only `0o600` local `admin_socket` (set `FDC_RELAY_CONFIG` or pass `--config` to `fdc-relay status`) and reports `serving` (with aggregate JSON counters), `disabled`, or `configured_unreachable`. For Kubernetes TCP probes, see the [relay deployment example](/fdc-cli/deployment/kubernetes/#deploy-the-relay).
 :::

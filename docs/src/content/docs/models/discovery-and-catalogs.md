@@ -32,7 +32,7 @@ fdc discover --root ./models inspect my-model.gguf --explain
 ```
 
 :::note
-Filtering or ranking by task and context length is coming in a future release. Discovery accepts `--for` and `--context-length` today, and the results are the same with or without them.
+Discovery queries control's live `ClientDiscovery` service (`GetClientCatalog` and `PreviewModel`), reporting `Resident`, `SSD Streamed`, or `Cannot Fit` along with `--for` workload purpose and `--context-length` overrides.
 :::
 
 ```sh

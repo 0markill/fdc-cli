@@ -35,4 +35,4 @@ A saved session stores model state. The short-lived credential from `fdc run` gi
 
 ### Copy a session
 
-Coming in a future release. The command form is `fdc session fork SESSION_ID NAME`.
+Atomically forks a subject-scoped saved session to a new name using a fenced authority transaction (`source` stays unchanged and shared checkpoint blobs survive until both are erased): `fdc session fork SESSION_ID NAME`.

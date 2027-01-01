@@ -31,7 +31,7 @@ For signed components, pass `--bundle-dir` for a local bundle or `--release-url`
 Use a join key to request access to an FDC network as a client, a worker, or both.
 
 :::note
-Coming in a future release. The CLI can check the key and requested role today. It cannot finish enrollment.
+Redeems a join key over SPKI-pinned TLS, persists role credentials, and bootstraps the active context so `fdc run` works immediately.
 :::
 
 ```sh
@@ -99,7 +99,7 @@ If you have a context named `local`, these commands list your options, select it
 Create and manage time-limited keys for devices joining your network.
 
 :::note
-Coming in a future release. The CLI recognizes these forms.
+Creates, lists, inspects, and revokes durable join-key invites via `EnrollmentControl`.
 :::
 
 ```sh
@@ -123,7 +123,7 @@ fdc devices inspect DEVICE_ID
 List shows the worker inventory for your current context. Copy the ID of a worker to inspect its record.
 
 :::note
-Coming in a future release. Device approval and revocation use the forms `fdc devices approve DEVICE_ID` and `fdc devices revoke DEVICE_ID`.
+Approves pending workers (`ApproveWorker`) and revokes enrolled principals (`RevokePrincipal`) atomically.
 :::
 
 ## fdc host
@@ -144,7 +144,7 @@ fdc host drain WORKER_ID --deadline-millis 30000
 ```
 
 :::note
-Coming in a future release. The CLI recognizes `fdc host stop` and `fdc host limits` with `--max-memory-bytes` or `--max-storage-bytes` for host-wide limits. Use your service manager to stop a host today.
+`fdc host stop` drains and stops the managed host via supervisor IPC; `fdc host limits` applies `--max-memory-bytes` / `--max-storage-bytes` against the host storage/memory ledger.
 :::
 
 ## fdc relay
@@ -158,7 +158,7 @@ fdc relay serve --config ./relay.toml
 `--config` points to the relay’s addresses, TLS files, and limits. The CLI looks for `fdc-relay` beside its own executable. If your relay is installed elsewhere, run the binary directly. See [self-hosted relay setup](/fdc-cli/networking-and-scale/self-hosted-relay/).
 
 :::note
-Coming in a future release. For now, check service logs and listener health in place of `fdc relay status`.
+Queries the owner-only `0o600` local `admin_socket` (`FDC_RELAY_CONFIG` or `fdc-relay status --config PATH`), reporting `serving`, `disabled`, or `configured_unreachable`.
 :::
 
 ## fdc discover
@@ -174,7 +174,7 @@ The first command lists files in the named root. The second narrows the results 
 
 - Repeat `--root` to search additional directories. The default is `~/.fdc/models`.
 - Use `--refresh` to revalidate catalog feeds. Use `--offline` to skip network access and use available cached data. Use `--local-only` to search local files without catalog caches.
-- The CLI accepts `--for` for an intended use and `--context-length` for a token count. Ranking by these settings is coming in a future release.
+- Uses live `ClientDiscovery` (`GetClientCatalog` / `PreviewModel`) with `--for` workload purpose and `--context-length` overrides.
 
 ## fdc catalog
 
@@ -247,7 +247,7 @@ When registering or replacing a file, give the file’s revision, size, and dige
 When registering, repeat `--label KEY=VALUE` or `--annotation KEY=TEXT` for metadata. To identify the original base of a quantized model, supply all three of `--base-model-revision`, `--base-model-digest-algorithm`, and `--base-model-digest`. If you’re checking the vocabulary, supply `--expected-vocabulary-digest-algorithm` and `--expected-vocabulary-digest` together.
 
 :::note
-Coming in a future release. The CLI recognizes `fdc adapter sync ./adapters.toml` with optional `--prune` for bulk changes, `fdc adapter warm ADAPTER_ID` with optional `--to-disk`, and `--as` on activation for a serving alias.
+`fdc adapter sync ./adapters.toml` validates manifests and registers missing adapters. `--prune`, `fdc adapter warm ADAPTER_ID`, and `--as` on activation fail closed until control-side revisioned listing/delete, `WarmHints`, and atomic alias binding are wired.
 :::
 
 See [adapter lifecycle](/fdc-cli/adapters-and-routing/adapter-lifecycle/) and [offline toolkit commands](/fdc-cli/adapters-and-routing/adapter-toolkit/).
@@ -257,7 +257,7 @@ See [adapter lifecycle](/fdc-cli/adapters-and-routing/adapter-lifecycle/) and [o
 Manage rules that tell the gateway which models can handle a request.
 
 :::note
-Coming in a future release. The CLI recognizes the forms below. To change routes today, edit the [gateway configuration](/fdc-cli/reference/configuration/#gateway), validate it, and restart the gateway.
+Manages durable, revisioned routes against the gateway's HMAC-authenticated `/v1/admin/*` API (survives reload and restart; `preview` makes zero decision-provider calls).
 :::
 
 ```sh
@@ -291,7 +291,7 @@ From another terminal, use `fdc gateway status` to check readiness, `fdc gateway
 Register or inspect services that can choose a route or run a model request for the gateway.
 
 :::note
-Coming in a future release. The CLI recognizes the provider forms below.
+Registers, lists, inspects, tests, and removes decision/execution providers in the gateway's durable admin catalog without exposing raw secrets.
 :::
 
 ```sh
@@ -372,7 +372,7 @@ fdc session restore SESSION_ID
 Pick the session from the list and use `--request` to point to an existing request. Use the same context and credentials when you restore. Run `fdc session remove SESSION_ID` when you no longer need the saved state.
 
 :::note
-Coming in a future release. The CLI recognizes `fdc session fork SESSION_ID NAME` for creating a copy.
+Atomically forks a subject-scoped saved session (`ClusterControl/ForkSession`) keeping shared checkpoint blobs alive until both source and child are erased.
 :::
 
 ## fdc token
@@ -380,7 +380,7 @@ Coming in a future release. The CLI recognizes `fdc session fork SESSION_ID NAME
 Create, list, or revoke access tokens for your network.
 
 :::note
-Coming in a future release. The CLI recognizes the forms below. The local token that `fdc run` creates for a client session is already available.
+Creates, lists, and revokes scoped API bearer tokens for control's authenticated `api_https` listener.
 :::
 
 ```sh

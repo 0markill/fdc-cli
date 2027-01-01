@@ -28,7 +28,7 @@ The optional Python Adapter Toolkit works offline. Use it to convert supported c
 Run `fdc update --check` to see your installed version and the latest signed release. To preview what would be installed, run `fdc update --dry-run`. Both verify the publisher’s signature before reporting what’s available. [Find downloads and update instructions](/fdc-cli/releases/downloads/)
 
 :::note
-Joining a cluster from the CLI and managing gateway routes from the CLI are coming in a future release. You can set gateway routes in its config file today. [Browse the CLI reference](/fdc-cli/reference/cli/)
+See the [Quickstart](/fdc-cli/getting-started/quickstart/), [Spot Instances & Elastic Scaling](/fdc-cli/deployment/spot-and-elastic-scaling/), and [CLI reference](/fdc-cli/reference/cli/) for the complete workflow (`create → invite → join → discover → run`, durable gateway routes/providers, relay status, and atomic `session fork`).
 :::
 
 [View the v0.4.0 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.0).

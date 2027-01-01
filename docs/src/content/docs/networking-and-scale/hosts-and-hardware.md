@@ -37,7 +37,7 @@ If a model is bigger than available RAM, check whether it can [stream weights fr
 To cap a worker's memory or disk use, set `[resources].max_memory_bytes` and `[resources].max_storage_bytes` in its config, then restart that role. The host runner's role-specific `memory_bytes` sets a separate limit for the worker or control process. The CLI preview assumes you haven't set a cap—workers, the host runner, and the OS still enforce their budgets.
 
 :::note
-Changing limits and stopping a host directly from the CLI are coming in a future release. These are the CLI forms for those operations.
+Change live host memory/storage limits or stop a managed host gracefully via the owner-authenticated supervisor management socket:
 :::
 
 ```sh

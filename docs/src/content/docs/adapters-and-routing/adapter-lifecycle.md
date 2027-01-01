@@ -46,7 +46,7 @@ fdc adapter remove ADAPTER_ID
 Bulk sync is meant to reconcile multiple adapter records from a local file. The CLI form is `fdc adapter sync <path> [--prune]`. Pruning would also remove entries left out of the file.
 
 :::note
-Bulk sync and automatic pruning are coming in a future release. You can register, drain, and remove adapters individually today.
+`fdc adapter sync ./adapters.toml` validates TOML/JSON adapter manifests and registers missing adapters. `--prune` fails closed until `ListAdapters` and `DeleteAdapter` carry an inventory-wide CAS revision.
 :::
 
 Next, [tell your cluster which adapters to load](/fdc-cli/adapters-and-routing/mixture-of-loras/).

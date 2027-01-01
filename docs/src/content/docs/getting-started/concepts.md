@@ -16,7 +16,7 @@ FDC runs models with the computers you give it. Here’s what each piece does, f
 
 ## How devices and clients connect
 
-- **Join key.** An invitation with an expiry date and a set of permissions. A device can join as a `client` to send requests, a `worker` to share resources, or `client+worker` for both. Joining with a key from the CLI is coming in a future release.
+- **Join key.** An invitation with an expiry date and a set of permissions. A device can join as a `client` to send requests, a `worker` to share resources, or `client+worker` for both using `fdc invite create` and `fdc join`.
 - **Gateway.** The address your app sends requests to. FDC can start one for a local client session, or you can run a standalone gateway to reach multiple clusters from one URL.
 - **Relay.** A service you can run to connect devices that can’t reach one another directly. It passes encrypted inference traffic between them without reading its contents.
 
