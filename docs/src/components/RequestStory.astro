@@ -1,65 +1,112 @@
 ---
 // Scroll-driven story. All geometry and timing live in ../lib/story.mjs.
+import { Code } from '@astrojs/starlight/components';
 import { SCENARIOS, VIEW, storySvg } from '../lib/story.mjs';
 
+// Each beat says what the feature does, then shows the lines that turn it on.
 const beats = [
   {
     name: 'Solo',
-    title: 'Start with the laptop you have.',
-    text: 'If a model fits in memory, it runs at full speed. If it doesn’t, FDC reads the rest from your SSD as it goes. A giant model takes its time on a small laptop, but it answers, and nothing you type leaves your desk.',
-    status: 'On by default',
+    title: 'Run a model on your own computer',
+    text: 'FDC loads a model file (GGUF) and serves it to your apps. Your prompts stay on your machine. Llama and Qwen3.5 models too big for your memory can still run: FDC reads their layers from the SSD for every word, which is slow.',
+    how: [
+      { where: 'Terminal', lang: 'sh', code: 'fdc create --model ./my-model.gguf' },
+      { where: 'worker.toml, only if the model doesn’t fit in memory', lang: 'toml', code: `performance_enhancements = [
+  "exact_prefix_reuse",
+  "streaming_weight_residency",
+  "uncached_direct_weight_io",
+]` },
+    ],
+    status: 'Built in. Reading from the SSD is opt-in.',
     on: true,
     href: '/fdc-cli/getting-started/quickstart/',
-    link: 'Run your first model',
+    link: 'Follow the quickstart',
   },
   {
     name: 'Pool',
-    title: 'Then wake up the rest of the house.',
-    text: 'The gaming PC. The spare Mac. The server in the closet. Each joins with a one-time invite and carries the share of the model it can hold, so far less of it waits on a disk. Keep them on one fast network, because every machine you add is one more hop.',
-    status: 'On by default',
+    title: 'Split one model across several machines',
+    text: 'When a model is too big for one machine, FDC divides its layers between several. Each machine runs the layers it holds and passes the result to the next. Keep them on one fast network, because every machine you add is another network hop.',
+    how: [
+      { where: 'On your first machine', lang: 'sh', code: `fdc invite create --ttl 3600 --max-uses 1 \\
+  --role worker` },
+      { where: 'On the machine you’re adding', lang: 'sh', code: `fdc join --key-file ./join-key.txt --role worker
+fdc host start --config ./config/host.toml` },
+    ],
+    status: 'Built in. Control needs a network address first.',
     on: true,
-    href: '/fdc-cli/networking-and-scale/hosts-and-hardware/',
-    link: 'Pool the machines you own',
+    href: '/fdc-cli/getting-started/quickstart/#4-add-a-second-machine',
+    link: 'Add a second machine',
   },
   {
     name: 'Route',
-    title: 'One model you own. A specialist for each job.',
-    text: 'Specialists are small add-ons that make your model good at one thing: reading contracts, reviewing code, writing in your style. Your app tags the request, and the router picks the specialist. It reads the tag, never your words. If that one is still loading, another steps in.',
-    status: 'By name today, by tag in the next release',
+    title: 'Add a specialist for each job',
+    text: 'An adapter (LoRA) is a small file that tunes a model for one job, such as code review. Your adapters share one copy of the big model, so each adds only its own memory. Your app asks for one by name, or a gateway picks one from a tag on the request.',
+    how: [
+      { where: 'Today: name a registered adapter, then ask for it', lang: 'sh', code: `fdc adapter activate --base DEPLOYMENT_ID \\
+  --adapter ADAPTER_ID --as code-reviewer
+fdc run codex -- codex --model code-reviewer` },
+      { where: 'Next engine release: let a gateway pick', lang: 'sh', code: `fdc run --gateway ./gateway-client.toml \\
+  codex -- codex --model assistant-auto` },
+    ],
+    status: 'Names work today. Tags need the next engine release.',
     href: '/fdc-cli/adapters-and-routing/mix-and-match-specialists/',
-    link: 'Mix and match specialists',
+    link: 'Set up specialists',
   },
   {
     name: 'Split',
-    title: 'Why read the same page twice?',
-    text: 'FDC remembers the instructions, documents and chats it has already read, and picks up where the new part begins. Long prompts can go to a machine of their own, so nobody else’s reply stalls behind them. Give the two a fast link, because the handover is heavy.',
-    status: 'Starts once you set it up',
-    href: '/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies',
-    link: 'Reuse prompts and split the load',
+    title: 'Read a repeated prompt only once',
+    text: 'Chats and coding tools send the same instructions and history every time. FDC keeps its work on that text and reads only what’s new. A second group of machines can also read long prompts, so they don’t hold up replies in progress.',
+    how: [
+      { where: 'worker.toml: reuse prompts', lang: 'toml', code: `[process]
+runtime_prefix_block_tokens = 64` },
+      { where: 'Top of worker.toml and control.toml: split the work', lang: 'toml', code: `performance_enhancements = [
+  "exact_prefix_reuse", "pd_disaggregation",
+]` },
+    ],
+    status: 'fdc create --model turns on reuse. The split is opt-in.',
+    href: '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work',
+    link: 'Set up prompt reuse and the split',
   },
   {
     name: 'Draft',
-    title: 'A helper guesses. Your model decides.',
-    text: 'The helper runs ahead and drafts the next four pieces of the reply. Your model checks them all in one pass, keeps what it agrees with and fixes the first miss. Good guesses get you there sooner. Bad ones never reach you.',
-    status: 'Off until you choose a helper',
-    href: '/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify',
-    link: 'Choose a helper',
+    title: 'Write several words per step',
+    text: 'A model normally writes one word, or part of one, per step. With drafting, a fast helper guesses the next few and your model checks them together. It keeps the correct guesses and replaces the first wrong one. The more guesses are right, the faster the reply.',
+    how: [
+      { where: 'Top of worker.toml and control.toml', lang: 'toml', code: `performance_enhancements = [
+  "exact_prefix_reuse", "speculative_decoding",
+]` },
+      { where: 'control.toml (excerpt)', lang: 'toml', code: `[speculative]
+strategy = "ngram"  # Guesses from earlier text.
+max_draft_tokens = 4` },
+    ],
+    status: 'Opt-in',
+    href: '/fdc-cli/reference/configuration/#draft-ahead-with-speculative-decoding',
+    link: 'Copy the full [speculative] table',
   },
   {
     name: 'Survive',
-    title: 'Pull the plug. Keep the answer.',
-    text: 'With checkpoints on, FDC saves encrypted progress as the reply is written. If a rented GPU is taken back, or someone trips over a cable, another machine picks up from the last save and finishes the thought. If the old one comes back with late work, it’s turned away.',
-    status: 'Off until you turn on checkpoints',
-    href: '/fdc-cli/deployment/spot-and-elastic-scaling/',
-    link: 'Run on machines that come and go',
+    title: 'Finish the reply if a machine drops out',
+    text: 'FDC can save encrypted progress while it writes a reply. If a rented GPU is taken back or a machine loses power, another one loads the last save and finishes. Anything the old machine sends late is refused. You need enough spare memory to run the model without it.',
+    how: [
+      { where: 'worker.toml (excerpt): save progress to shared storage', lang: 'toml', code: `[state.checkpoint]
+enabled = true
+residency = "shared_durable"
+store_name = "checkpoints"` },
+      { where: 'worker.toml (excerpt): watch for a reclaim notice', lang: 'toml', code: `[ephemeral.notice_source]
+kind = "file"
+path = "/run/fdc-reclaim-notice"` },
+    ],
+    status: 'Opt-in',
+    href: '/fdc-cli/deployment/spot-and-elastic-scaling/#prepare-the-worker-image',
+    link: 'Copy the full settings',
   },
 ];
 ---
 
 <section class="story" aria-labelledby="story-title">
   <header class="lp-head">
-    <h2 id="story-title">Follow one question through your machines.</h2>
-    <p>It starts on a single laptop. Six steps later it has a whole pool behind it, and the answer survives losing a machine mid-sentence.</p>
+    <h2 id="story-title">How FDC works, in six steps</h2>
+    <p>Each step explains one feature and shows the command or setting that turns it on. If you started with <code>fdc create --model</code>, your <code>worker.toml</code> and <code>control.toml</code> are in <code>~/.fdc/hosts/default/</code>.</p>
   </header>
 
   {/* On wide screens the theater pins and the track's extra height drives it. */}
@@ -77,7 +124,7 @@ const beats = [
           id="story-svg"
           viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
           role="img"
-          aria-label="One model runs on a laptop, spreads across three machines, hands a request to the right specialist, reads a long prompt on its own machine, drafts ahead with a small helper, and finishes the reply on another machine after a rented GPU disconnects."
+          aria-label="A laptop reads a model from its SSD two layers at a time. Three machines then hold all of its layers in memory. A router picks a specialist from a tag on the request. One machine reads the new part of a prompt and another writes the reply. A helper guesses four words and the model corrects one. A rented GPU disconnects and another machine finishes the reply from saved progress."
           set:html={storySvg(0, 0, 'everyday')}
         />
         <div class="story-foot">
@@ -92,10 +139,18 @@ const beats = [
           {beats.map(({ name }, i) => <a href={`#story-${name.toLowerCase()}`} aria-current={i === 0 ? 'step' : undefined}>{name}</a>)}
         </nav>
         <ol class="story-beats" id="story-beats" role="list">
-          {beats.map(({ name, title, text, status, on, href, link }, i) => (
+          {beats.map(({ name, title, text, how, status, on, href, link }, i) => (
             <li id={`story-${name.toLowerCase()}`} data-active={i === 0 ? '' : undefined}>
-              <h3>{title.split(/(?<=\.) /).map((line) => <span>{line} </span>)}</h3>
+              <h3>{title}</h3>
               <p>{text}</p>
+              <div class="story-how">
+                {how.map(({ where, lang, code }) => (
+                  <div>
+                    <p>{where}</p>
+                    <Code lang={lang} code={code} frame="none" wrap />
+                  </div>
+                ))}
+              </div>
               <div class="story-more">
                 <p class="story-status" data-on={on ? '' : undefined}>{status}</p>
                 <a href={href}>{link}</a>
@@ -103,7 +158,6 @@ const beats = [
             </li>
           ))}
         </ol>
-        <p class="story-count" aria-hidden="true"><b id="story-count">1</b> of {beats.length}</p>
       </div>
     </div>
   </div>
@@ -121,7 +175,6 @@ const beats = [
   const links = [...document.querySelectorAll('.story-nav a')];
   const scenarioButtons = [...document.querySelectorAll('[data-scenario]')];
   const replyLine = $('story-reply');
-  const count = $('story-count');
   const meter = $('story-meter');
   const pause = $('story-pause');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -169,7 +222,6 @@ const beats = [
   function activate(index) {
     if (index === active) return;
     active = index;
-    count.textContent = index + 1;
     items.forEach((item, i) => item.toggleAttribute('data-active', i === index));
     links.forEach((link, i) => (i === index ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current')));
   }

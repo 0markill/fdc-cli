@@ -38,13 +38,15 @@ export const SCENARIOS = {
   },
 };
 
-const SOLO_MACHINES = [{ tier: 'unified', capacityGB: 16 }];
-export const SOLO = place(MODELS['70b'], SOLO_MACHINES);
+// With SSD streaming on, a worker reads every layer from disk for each token and
+// holds at most two in memory (dense_window_slots = 2 in the engine).
+export const SOLO = place(MODELS['70b'], []);
 
+// Together these hold the whole model, so nothing is read from an SSD.
 const POOL_MACHINES = [
   { tier: 'vram', capacityGB: 16 },
   { tier: 'unified', capacityGB: 16 },
-  { tier: 'ram', capacityGB: 8 },
+  { tier: 'ram', capacityGB: 24 },
 ];
 export const POOL = place(MODELS['70b'], POOL_MACHINES);
 const LAYERS = MODELS['70b'].layers;
@@ -135,50 +137,34 @@ function packet(P) {
   return pos;
 }
 
-// Beat 0 (Solo): one laptop running 70B alone (26 unified + 54 NVMe).
+// Beat 0 (Solo): one laptop reading a 70B model from its SSD, two layers at a time.
 const SOLO_STRIP = { x: 40, y: 34, pitch: 7, w: 5.4, h: 28 };
-const SOLO_MEM = { x: 56, y: 178, pitch: 15.2, w: 10, h: 36, perRow: 13, rowGap: 44 };
-const SOLO_SSD = { x: 346, y: 178, pitch: 11.8, w: 7.5, h: 24, perRow: 18, rowGap: 32 };
-const soloMemSlot = (i) => ({
-  x: SOLO_MEM.x + (i % SOLO_MEM.perRow) * SOLO_MEM.pitch,
-  y: SOLO_MEM.y + Math.floor(i / SOLO_MEM.perRow) * SOLO_MEM.rowGap,
-  w: SOLO_MEM.w,
-  h: SOLO_MEM.h,
-});
+const SOLO_SSD = { x: 342, y: 180, pitch: 11.5, w: 7.5, h: 18, perRow: 20, rowGap: 23 };
 const soloSsdSlot = (i) => ({
   x: SOLO_SSD.x + (i % SOLO_SSD.perRow) * SOLO_SSD.pitch,
   y: SOLO_SSD.y + Math.floor(i / SOLO_SSD.perRow) * SOLO_SSD.rowGap,
   w: SOLO_SSD.w,
   h: SOLO_SSD.h,
 });
-const SOLO_WINDOW = { x: 256, y: 178, w: 10, h: 36 };
-const soloTicks = Array.from({ length: LAYERS }, (_, i) => {
-  const inMem = i < SOLO.counts.unified;
-  return {
-    tier: inMem ? 'unified' : 'ssd',
-    to: inMem ? soloMemSlot(i) : soloSsdSlot(i - SOLO.counts.unified),
-  };
-});
+const SOLO_WINDOWS = [56, 170].map((x) => ({ x, y: 184, w: 98, h: 78 }));
 
 // Beat 1 (Pool): every layer has a place in the strip and a slot in a machine.
 const STRIP = { x: 40, y: 34, pitch: 7, w: 5.4, h: 30 };
 const SOCKET = {
   vram: { x: 54, y: 178, pitch: 13.6, w: 9, h: 38, perRow: 13, rowGap: 46 },
   unified: { x: 284, y: 178, pitch: 13.6, w: 9, h: 38, perRow: 13, rowGap: 46 },
-  ram: { x: 512, y: 178, pitch: 13.2, w: 9, h: 38, perRow: 6, rowGap: 46 },
-  ssd: { x: 412, y: 328, pitch: 10.9, w: 7.5, h: 28, perRow: 17, rowGap: 0 },
+  ram: { x: 512, y: 178, pitch: 13.2, w: 9, h: 15, perRow: 6, rowGap: 19 },
 };
 const slot = (tier, i) => {
   const s = SOCKET[tier];
   return { x: s.x + (i % s.perRow) * s.pitch, y: s.y + Math.floor(i / s.perRow) * s.rowGap, w: s.w, h: s.h };
 };
-const SWEEP = { vram: [1.49, 1.57], unified: [1.585, 1.65], ram: [1.66, 1.7], ssd: [1.7, 1.725] };
+const SWEEP = { vram: [1.49, 1.57], unified: [1.585, 1.65], ram: [1.66, 1.725] };
 const ticks = TIERS.flatMap((tier) => Array.from({ length: POOL.counts[tier] }, (_, i) => ({
   tier,
   to: slot(tier, i),
   lit: lerp(...SWEEP[tier], i / POOL.counts[tier]),
 })));
-const WINDOW = slot('ram', POOL.counts.ram);
 
 // Beat 2 (Route): three specialists on one base model. The middle one is picked,
 // so its row sits on the packet's path, and the last is still loading.
@@ -226,18 +212,18 @@ function world(scenarioName = 'everyday') {
     trace(ENTRY, 'st-t-in'),
     TRACES.flatMap((points, i) => trace(points, `st-t${i}`)),
 
-    // Beat 0, Solo: one laptop, with the rest of the model on its SSD
+    // Beat 0, Solo: one laptop, with the model on its SSD
     region(0,
-      text(40, 20, 'st-s', `A 70B model, ${LAYERS} layers, one machine`),
+      text(40, 20, 'st-s', `A 70B model, ${LAYERS} layers, one laptop`),
       chip('st-solo-mac', 40, 118, 244, 162, 'unified', 'Your laptop, 16 GB'),
-      text(54, 165, 'st-s', `${SOLO.counts.unified} layers in memory`),
-      n('rect', { x: SOLO_WINDOW.x, y: SOLO_WINDOW.y, width: SOLO_WINDOW.w, height: SOLO_WINDOW.h, fill: 'none', stroke: 'var(--fdc-ssd)', 'stroke-dasharray': '3 2' }),
+      text(54, 165, 'st-s', 'Holds two layers at a time'),
+      SOLO_WINDOWS.map(({ x, y, w, h }) => n('rect', { x, y, width: w, height: h, rx: 2, fill: 'none', stroke: 'var(--fdc-ssd)', 'stroke-dasharray': '3 2' })),
       n('rect', { x: 326, y: 118, width: 254, height: 162, rx: 3, fill: RAISED, stroke: 'var(--fdc-ssd)', 'stroke-width': 1.75, 'stroke-dasharray': '5 3' }),
       text(342, 144, 'st-l', 'Its SSD'),
-      text(342, 165, 'st-s', `${SOLO.counts.ssd} layers read as needed`),
+      text(342, 165, 'st-s', `All ${SOLO.counts.ssd} layers, read for every word`),
       text(40, 318, 'st-s', `Each word waits at least ${SOLO_WAIT} s for the SSD`),
-      soloTicks.map((_, i) => n('rect', { id: `st-sk${i}`, rx: 1 })),
-      n('rect', { id: 'st-solo-page', rx: 1, fill: TIER.ssd, stroke: 'var(--fdc-ssd)' })),
+      Array.from({ length: LAYERS }, (_, i) => n('rect', { id: `st-sk${i}`, rx: 1 })),
+      SOLO_WINDOWS.map((_, i) => n('rect', { id: `st-solo-page${i}`, rx: 1, fill: TIER.unified }))),
 
     // Beat 1, Pool: the same laptop, joined by two more machines
     region(1,
@@ -248,11 +234,8 @@ function world(scenarioName = 'everyday') {
       text(284, 165, 'st-s', `${counts.unified} layers`),
       chip('st-ram', 500, 120, 100, 156, 'ram', 'Server'),
       text(514, 165, 'st-s', `${counts.ram} layers`),
-      n('rect', { x: 400, y: 318, width: 200, height: 48, rx: 3, fill: RAISED, stroke: 'var(--fdc-ssd)', 'stroke-width': 1.75, 'stroke-dasharray': '5 3' }),
-      text(386, 348, 'st-s', `${counts.ssd} left on SSD: ${Math.round(SOLO.counts.ssd / counts.ssd)}× less waiting`, end),
-      n('rect', { x: WINDOW.x, y: WINDOW.y, width: WINDOW.w, height: WINDOW.h, fill: 'none', stroke: 'var(--fdc-ssd)', 'stroke-dasharray': '3 2' }),
-      ticks.map((_, i) => n('rect', { id: `st-k${i}`, rx: 1 })),
-      n('rect', { id: 'st-page', rx: 1, fill: TIER.ssd, stroke: 'var(--fdc-ssd)' })),
+      text(40, 318, 'st-s', `All ${LAYERS} layers fit in memory, so nothing waits for an SSD`),
+      ticks.map((_, i) => n('rect', { id: `st-k${i}`, rx: 1 }))),
 
     // Beat 2, Route: the app tags a request, the router picks a specialist
     region(2,
@@ -279,8 +262,8 @@ function world(scenarioName = 'everyday') {
       flow('st-kvlink', [[270, 175], [390, 175]], INK),
       text(330, 148, 'st-s', 'Hand over', middle),
       chip('st-prefill', 30, 70, 240, 210, 'unified', 'Prompt reader'),
-      text(44, 264, 'st-s', `Reads only the ${blocks.length - CACHED} new parts`),
-      text(30, 314, 'st-s', `${CACHED} of ${blocks.length} parts already read`),
+      text(44, 264, 'st-s', `Reads only the ${blocks.length - CACHED} new blocks`),
+      text(30, 314, 'st-s', `${CACHED} of ${blocks.length} blocks reused`),
       blocks.map(({ from }) => n('rect', { x: from.x, y: from.y, width: from.w, height: from.h, rx: 1, fill: 'none', stroke: EDGE })),
       blocks.map(({ from }, i) => n('rect', { id: `st-b${i}`, x: from.x, width: from.w, rx: 1, fill: TIER.unified })),
       chip('st-decode', 390, 70, 220, 210, 'vram', 'Reply writer'),
@@ -292,17 +275,17 @@ function world(scenarioName = 'everyday') {
     region(4,
       flow('st-draftlink', [[180, 105], [250, 105]], INK),
       chip('st-drafter', 30, 60, 150, 90, 'ram', 'Fast helper'),
-      text(44, 112, 'st-s', 'guesses 4'),
-      text(44, 134, 'st-s', 'pieces ahead'),
+      text(44, 112, 'st-s', 'guesses the'),
+      text(44, 134, 'st-s', 'next 4 words'),
       chip('st-target', 250, 40, 360, 150, 'vram', 'Your 70B model'),
-      text(264, 90, 'st-s', 'checks all four in one pass'),
+      text(264, 90, 'st-s', 'checks all 4 in one pass'),
       n('rect', { x: 30, y: 240, width: 580, height: 68, rx: 3, fill: 'none', stroke: EDGE, 'stroke-dasharray': '5 4' }),
       text(30, 228, 'st-s', 'Reply'),
       [...sc.drafts, sc.corrected].map((word, i) => g({ id: `st-d${i}` },
         n('rect', { id: `st-d${i}r`, width: DRAFT_W, height: 36, rx: 3, 'stroke-width': 1.75 }),
         live(`st-d${i}t`, DRAFT_W / 2, 23, 'st-c', word, middle))),
       n('rect', { id: 'st-scan', x: 258, width: 344, height: 3, fill: INK }),
-      live('st-sum', 30, 344, 'st-s', '3 kept and 1 fixed in a single pass')),
+      live('st-sum', 30, 344, 'st-s', '3 kept, 1 corrected, all in one pass')),
 
     // Beat 5, Survive: progress is saved, another machine finishes, late work is refused
     region(5,
@@ -386,23 +369,26 @@ export function frame(P, t = 0, scenarioName = 'everyday') {
 
   if (shown[0]) {
     const u = P;
-    soloTicks.forEach((tick, i) => {
-      const start = 0.02 + 0.30 * (i / soloTicks.length);
+    for (let i = 0; i < LAYERS; i++) {
+      const start = 0.02 + 0.30 * (i / LAYERS);
       const e = move(u, start, start + 0.16);
-      const pos = between({ x: SOLO_STRIP.x + i * SOLO_STRIP.pitch, y: SOLO_STRIP.y, w: SOLO_STRIP.w, h: SOLO_STRIP.h }, tick.to, e);
+      const pos = between({ x: SOLO_STRIP.x + i * SOLO_STRIP.pitch, y: SOLO_STRIP.y, w: SOLO_STRIP.w, h: SOLO_STRIP.h }, soloSsdSlot(i), e);
       pos.y -= Math.sin(Math.PI * e) * 14;
       box(`st-sk${i}`, pos, {
-        fill: e > 0.35 ? TIER[tick.tier] : MUTED,
-        stroke: tick.tier === 'ssd' && e > 0.35 ? 'var(--fdc-ssd)' : 'none',
+        fill: e > 0.35 ? TIER.ssd : MUTED,
+        stroke: e > 0.35 ? 'var(--fdc-ssd)' : 'none',
         opacity: r(lerp(0.9, 0.92, e)),
       });
-    });
+    }
     glow('st-solo-mac', bump(u, 0.18, 0.45, 0.85));
-    const turn = t * 0.85;
-    const phase = turn % 1;
-    const ride = ease(clamp(phase / 0.6));
-    box('st-solo-page', between(soloSsdSlot(Math.floor(turn) % SOLO.counts.ssd), SOLO_WINDOW, ride), {
-      opacity: r(move(u, 0.38, 0.46) * (1 - seg(phase, 0.85, 1))),
+    // Layers take turns in the two slots, and each stays until the next arrives.
+    const turn = t * 0.85 + 2;
+    SOLO_WINDOWS.forEach((slotBox, i) => {
+      const round = Math.floor((turn - i) / 2);
+      const phase = (turn - i) / 2 - round;
+      box(`st-solo-page${i}`, between(soloSsdSlot((round * 2 + i) % LAYERS), slotBox, ease(clamp(phase / 0.3))), {
+        opacity: r(move(u, 0.38, 0.46) * lerp(0.85, 0, seg(phase, 0.92, 1))),
+      });
     });
   }
 
@@ -415,19 +401,12 @@ export function frame(P, t = 0, scenarioName = 'everyday') {
       pos.y -= Math.sin(Math.PI * e) * 16;
       box(`st-k${i}`, pos, {
         fill: e > 0.35 ? TIER[tick.tier] : MUTED,
-        stroke: tick.tier === 'ssd' && e > 0.35 ? 'var(--fdc-ssd)' : 'none',
         opacity: r(lerp(lerp(0.9, 0.5, e), 1, move(P, tick.lit, tick.lit + 0.02))),
       });
     });
     glow('st-gpu', bump(P, 1.47, 1.54, 1.6));
     glow('st-mac', bump(P, 1.57, 1.62, 1.69));
     glow('st-ram', move(P, 1.65, 1.7));
-    const turn = t * 0.9;
-    const phase = turn % 1;
-    const ride = ease(clamp(phase / 0.6));
-    box('st-page', between(slot('ssd', Math.floor(turn) % POOL.counts.ssd), WINDOW, ride), {
-      opacity: r(move(u, 0.42, 0.48) * (1 - seg(phase, 0.85, 1))),
-    });
   }
 
   if (shown[2]) {

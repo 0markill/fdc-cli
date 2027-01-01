@@ -25,15 +25,25 @@ If `fdc status` works and the test request fails, check the HTTPS address, certi
 
 ## OpenTelemetry GenAI
 
-Use OpenTelemetry to track request speed or follow a request across services. The shipped control and worker templates start with metrics, traces, and logs disabled.
+OpenTelemetry is a standard format for metrics, traces, and logs, so FDC can send its data to the monitoring tools you already use. A trace shows each step of one request and how long it took. All of this is off in the config templates that come with FDC.
 
-In the control or worker config, turn on `[observability].enabled`, then enable the signals you want. Use a collector that supports your selected transport and destinations. FDC sends data in the background through queues with fixed capacity.
+To turn it on, set `enabled = true` under `[observability]` in `control.toml` and `worker.toml`, along with `metrics_enabled`, `traces_enabled`, or `logs_enabled`. Then set `otlp_endpoint` to the address of your OpenTelemetry collector, the service that receives the data and passes it on. There's [a complete example of both files](#connect-your-own-cluster) below.
 
-- With Grafana, send data through an OTLP-compatible collector to your metrics and trace backends. Compare request duration and the wait for the first token across deployments.
-- With Langfuse, send GenAI request traces through a compatible collector.
-- With Apache SkyWalking, use its OTLP ingestion to inspect service and worker traces.
+Your collector can forward the data to:
 
-Look for `gen_ai.server.request.duration` for total request time, `gen_ai.server.time_to_first_token` for the wait before the reply starts, and `gen_ai.server.time_per_output_token` for the pace of the reply.
+- **Grafana**, through a metrics store such as Prometheus and a trace store such as Tempo, to compare speed across deployments.
+- **Langfuse**, to read the trace of each model request.
+- **Apache SkyWalking**, to see the calls between control and your workers.
+
+FDC sends telemetry in the background. If the collector falls behind and the queue fills up, FDC drops data instead of slowing down requests.
+
+These three metrics tell you how fast replies are:
+
+| Metric | What it measures |
+| --- | --- |
+| `gen_ai.server.request.duration` | The whole request, from start to finish |
+| `gen_ai.server.time_to_first_token` | The wait before the reply starts |
+| `gen_ai.server.time_per_output_token` | The gap between tokens once the reply is streaming |
 
 :::note[Keep prompt text out of traces]
 Leave `capture_llm_text = false` unless you intend to capture prompt or response text. Check the trace destination, access controls, and retention first.

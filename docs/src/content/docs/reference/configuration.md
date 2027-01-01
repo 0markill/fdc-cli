@@ -18,7 +18,7 @@ Each file below is complete. Copy it, change the names, paths, and IDs, and keep
 | [`relay.toml`](#relay) | None | A meeting point for machines behind NAT |
 | `integration.toml` | 1 | How FDC launches a client. See the [plugin manifest guide](/fdc-cli/integrations/custom-plugins/). |
 
-`fdc create --model` writes the host, control, worker, deployment, and policy files for you, with certificates. Write your own when you run roles on separate machines.
+`fdc create --model` writes the host, control, worker, deployment, and policy files for you, with certificates, in `~/.fdc/hosts/<context>/`. Write your own when you run roles on separate machines.
 
 **How to read the examples**
 
@@ -368,7 +368,9 @@ clock_uncertainty_millis = 250           # How far apart your machines' clocks c
 
 ### Draft ahead with speculative decoding
 
-This table sets the limits for [drafting](/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify). Every field is required, except the ones marked optional. Values ending in `_milli` are thousandths, so `250` means 25%.
+This table sets how [drafting](/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify) guesses tokens and when it stops. The table does nothing by itself. Also add `speculative_decoding` to [`performance_enhancements`](#performance) in both `control.toml` and `worker.toml`.
+
+Every field is required, except the ones marked optional. Values ending in `_milli` are thousandths, so `250` means 25%.
 
 ```toml
 [speculative]
@@ -875,6 +877,7 @@ A context is a saved connection to an FDC network. Each command reads its addres
 | `~/.fdc/contexts/<name>/client.toml` | The operator connection with `schema_version = 1`, `endpoint`, and `[security]`. |
 | `~/.fdc/contexts/<name>/api-origin` | The upstream HTTPS origin for a client launched through FDC. Use the origin alone, such as `https://localhost:8443`, with no path beyond `/`. |
 | `~/.fdc/contexts/<name>/api-token` | The credential for that upstream API. On Unix, use an owner-only regular file with mode `0600` in a private context directory. |
+| `~/.fdc/hosts/<name>/` | The host, control, worker, deployment, and policy files `fdc create --model` writes for that context. |
 | `~/.fdc/plugins/<id>/integration.toml` | An integration you installed for your account. |
 | `~/.fdc/rollback/<id>.json` | The private record FDC uses to undo its integration config changes. |
 | `~/.fdc/publisher.ed25519` | The optional trusted publisher key for updates. `fdc create` requires it when you install signed components. |
@@ -895,7 +898,7 @@ A context is a saved connection to an FDC network. Each command reads its addres
 
 ## Gateway
 
-A gateway gives clients one HTTPS URL for looking up routes across FDC clusters. Use absolute paths, because relative ones start from the folder you run the command in.
+A gateway is one HTTPS address that picks a specialist or a cluster for each request. Use absolute paths, because relative ones start from the folder you run the command in.
 
 ```toml
 listen = "0.0.0.0:8443"
@@ -1102,7 +1105,7 @@ grants = []
 | A list of names | Exactly those features |
 | `[]` | Every feature off, for a clean baseline |
 
-Today a worker's default is `exact_prefix_reuse`, and control has none. The next engine release turns on every safe optimization by default, as long as the settings it needs are in place. Features that depend on your operating system or need your permission stay opt-in, such as `distributed_philox_sampling`, which also needs `allow_distributed_philox_sampling = true` in your policy.
+In v0.4.1, a worker's default is `exact_prefix_reuse`, and control has none. The next engine release adds more defaults, including `subfloor_prompt_chunks`. Apart from those two, every feature in the table below stays off until you name it.
 
 **Use the defaults.** Leave the list out and set a block size, which prompt reuse needs:
 
@@ -1134,6 +1137,11 @@ FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`. The value h
 | --- | --- | --- | --- |
 | `exact_prefix_reuse` | Worker and control | Repeated prompts skip the part already read | `runtime_prefix_block_tokens` in the worker's `[process]` |
 | `speculative_decoding` | Worker and control | Several tokens from one pass | The [`[speculative]`](#draft-ahead-with-speculative-decoding) table in control |
+| `pd_disaggregation` | Worker and control | One group reads prompts while another writes replies | At least two ready groups for the model, and a fast link between them |
+| `ring_context_parallel_prefill` | Worker and control | Several groups share the reading of one long prompt | A fast link between the groups |
+| `streaming_weight_residency` | Worker only | Runs a Llama or Qwen3.5 model that doesn't fit in memory by reading its layers from the SSD | `uncached_direct_weight_io` in the same list, when the model is bigger than the machine's memory |
+| `moe_expert_caching` | Worker only | Keeps recently used experts of a mixture-of-experts model in memory and reads the rest from the SSD | The same |
+| `alora_effective_prefix_reuse` | Worker only | aLoRA adapters share the start of a prompt | `exact_prefix_reuse` in the same list |
 | `subfloor_prompt_chunks` | Worker and control | Long prompts are read in smaller pieces, so they interrupt active replies for less time | In the policy’s `[inference]` table, `allow_subfloor_chunks = true` and a `target_itl_millis` goal for the gap between tokens |
 | `cpu_variants` | Worker only | The worker picks the packaged build that matches its CPU | Nothing else. The gain depends on your CPU and model, so measure it. |
 | `owned_group_handoffs` | Worker only | Less copying when a worker passes data to the next group | Memory set aside in `[network].owned_handoff_bytes`. When that fills up, the worker copies as usual. |

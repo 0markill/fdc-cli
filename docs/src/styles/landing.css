@@ -81,6 +81,10 @@
   padding-block-start: 0.5rem;
 }
 
+.lp-strip-title {
+  font-weight: 600;
+}
+
 .lp-strip .lane {
   display: flex;
   block-size: clamp(3.5rem, 7vw, 5.5rem);
@@ -247,8 +251,7 @@
   font-size: 0.8rem;
 }
 
-.story-nav,
-.story-count {
+.story-nav {
   display: none;
 }
 
@@ -260,7 +263,7 @@
 
 .story-beats li {
   display: grid;
-  gap: 1rem;
+  gap: 0.9rem;
   align-content: center;
   min-block-size: 72vh;
   max-inline-size: 34rem;
@@ -268,7 +271,7 @@
 }
 
 .story-beats h3 {
-  font-size: clamp(1.6rem, 1.05rem + 1.5vw, 2.4rem);
+  font-size: clamp(1.4rem, 1.05rem + 0.9vw, 1.9rem);
   font-stretch: 112%;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -276,20 +279,38 @@
   text-wrap: balance;
 }
 
-.story-beats h3 span {
-  display: block;
-}
-
 .story-beats li > p {
   color: var(--fdc-muted);
-  font-size: clamp(1.05rem, 0.8rem + 0.4vw, 1.15rem);
-  line-height: 1.6;
+  font-size: 1.02rem;
+  line-height: 1.55;
+}
+
+/* The command or setting that turns the feature on. */
+.story-how {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  --ec-codeFontSize: 0.8rem;
+  --ec-codeLineHeight: 1.5;
+  --ec-codePadBlk: 0.6rem;
+  --ec-codePadInl: 0.85rem;
+}
+
+.story-how > div {
+  min-inline-size: 0;
+}
+
+.story-how p {
+  margin-block-end: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .story-more {
-  display: grid;
-  gap: 1rem;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.25rem;
+  align-items: center;
 }
 
 .story-more a {
@@ -325,8 +346,8 @@
 @media (min-width: 60rem) {
   .story-theater {
     display: grid;
-    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
-    gap: clamp(2rem, 4vw, 4rem);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: clamp(1.75rem, 3vw, 3rem);
   }
 
   .story-stage {
@@ -352,7 +373,7 @@
 /* The pinned theater. Picture and words hold still in one frame while the
  * track scrolls behind them. Without the room or the script for it, the words
  * flow past the picture instead. */
-@media (min-width: 60rem) and (min-height: 36rem) and (scripting: enabled) {
+@media (min-width: 60rem) and (min-height: 40rem) and (scripting: enabled) {
   .story-track {
     --frame: calc(100svh - var(--sl-nav-height));
     block-size: calc(var(--frame) + 6 * 80svh);
@@ -373,7 +394,7 @@
     position: relative;
     display: grid;
     grid-template-rows: auto 1fr;
-    gap: clamp(1.25rem, 5svh, 3rem);
+    gap: clamp(0.75rem, 3svh, 2rem);
   }
 
   /* One hairline, cut into six like the layers of a model. Each cut is a link. */
@@ -415,22 +436,9 @@
     transform-origin: 0 50%;
   }
 
-  .story-count {
-    display: block;
-    position: absolute;
-    inset: auto 0 0 auto;
-    color: var(--fdc-muted);
-    font-size: 0.85rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .story-count b {
-    color: var(--fdc-ink);
-  }
-
   .story-beats li {
     grid-area: 1 / 1;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     align-content: stretch;
     min-block-size: 0;
     pointer-events: none;
@@ -457,7 +465,7 @@
 }
 
 /* Words leave first, then the next ones settle in the direction of travel. */
-@media (min-width: 60rem) and (min-height: 36rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 60rem) and (min-height: 40rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .story-beats li > * {
     translate: 0 12px;
     transition: opacity 0.16s ease-in, translate 0.2s ease-in;
@@ -474,7 +482,7 @@
   }
 
   .story-beats li[data-active] > :nth-child(2) { --wait: 0.2s; }
-  .story-beats li[data-active] > :nth-child(3) { --wait: 0.26s; }
+  .story-beats li[data-active] > :nth-child(n + 3) { --wait: 0.26s; }
 }
 
 /* --- Ownership pillars ----------------------------------------------------- */
@@ -507,6 +515,11 @@
 .lp-pillars p {
   color: var(--fdc-muted);
   font-size: 0.98rem;
+}
+
+.lp-pillars .expressive-code {
+  min-inline-size: 0;
+  --ec-codeFontSize: 0.8rem;
 }
 
 .lp-pillars a {
@@ -554,6 +567,19 @@
 .lp-features dd {
   color: var(--fdc-muted);
   font-size: 0.95rem;
+}
+
+.lp-features .lp-how {
+  margin-block-start: 0.4rem;
+}
+
+/* Inline commands and settings in running text. */
+.fdc-lp :is(.lp-head, .lp-features, .lp-note, .lp-next) code {
+  padding: 0.1rem 0.35rem;
+  background: var(--fdc-ground-alt);
+  color: var(--fdc-ink);
+  font: 500 0.85em/1.5 var(--sl-font-mono);
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 50rem) {
@@ -627,6 +653,11 @@
 
 .lp-next span {
   color: var(--fdc-muted);
+}
+
+.lp-next code {
+  display: inline-block;
+  margin-block-start: 0.35rem;
 }
 
 .lp-next a:hover strong {

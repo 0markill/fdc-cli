@@ -13,7 +13,7 @@ import {
   place,
   samplePass,
 } from './placement.mjs';
-import { POSTERS, SCENARIOS, cue, frame, reply, storySvg } from './story.mjs';
+import { POOL, POSTERS, SCENARIOS, SOLO, cue, frame, reply, storySvg } from './story.mjs';
 
 test('placement keeps every layer and never overfills a machine', () => {
   for (const model of Object.values(MODELS)) {
@@ -85,6 +85,11 @@ test('every 6-beat story frame is finite and the visible packet never jumps', ()
       last = opacity > 0 ? [x, y] : undefined;
     }
   }
+});
+
+test('the story labels match the layer counts they describe', () => {
+  assert.equal(SOLO.counts.ssd, SOLO.layers); // "All 80 layers, read for every word"
+  assert.equal(POOL.counts.ssd, 0); // "All 80 layers fit in memory"
 });
 
 test('the words follow the picture, and the meter only moves forward', () => {

@@ -19,7 +19,7 @@ Each line shows a name, where it came from, and what FDC knows about it:
 | A feed's name | `catalog match` | The feed lists this model ID. |
 | `network` | `tier`, `readiness`, and details | The model is deployed on your cluster. |
 
-For a deployed model, `readiness: ready` means it's taking requests. `tier: RESIDENT` means the model file fits in one worker's free memory. `tier: unknown` means it doesn't, or that no worker has reported its memory yet. The model still runs if it's split across workers or [streamed from disk](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory), so go by `readiness`.
+For a deployed model, `readiness: ready` means it's taking requests. `tier: RESIDENT` means the model file fits in one worker's free memory. `tier: unknown` means it doesn't, or that no worker has reported its memory yet. The model can still run split across workers, or [from disk with SSD streaming on](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory), so go by `readiness`.
 
 ### Search a folder
 

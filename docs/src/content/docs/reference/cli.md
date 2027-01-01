@@ -24,7 +24,9 @@ Start the control and worker roles for a local FDC network.
 fdc create --model /path/to/my-model.gguf
 ```
 
-With `--model`, FDC sets up credentials, etcd, control, and a worker on this machine, then serves the file under its own name. Here that's `my-model`. Everything listens on loopback. Leave the command running while you use the network.
+With `--model`, FDC sets up credentials, etcd, control, and a worker on this machine, then serves the file under its own name. Here that's `my-model`. Everything listens on loopback, so only this machine can reach it. Leave the command running while you use the network.
+
+FDC writes the config files to `~/.fdc/hosts/default/`, or to a folder named after your `--context`. To change a setting, stop the command, edit `worker.toml`, `control.toml`, or `policy.toml` there, and run it again.
 
 To choose the addresses, roles, or limits yourself, start from a host file:
 

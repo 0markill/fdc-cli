@@ -31,7 +31,7 @@ v0.4.0 brought model setup, client sessions, and updates together in one CLI. St
 
 You can set up a host, deploy a model under a name you choose, and launch your client from `fdc`. The release includes eight integrations across coding tools such as Codex CLI and Claude Code, Antigravity, MCP over standard input and output, and the OpenAI and Anthropic Python SDKs. For a supported client, FDC can set up the connection just for that session. [Explore integrations](/fdc-cli/integrations/)
 
-Start on a CPU or use Apple Metal or NVIDIA CUDA when available. FDC uses what your workers report about their hardware and available space to decide where a model can run. When a model is bigger than memory, workers stream the remaining layers from SSD, and disk read speed sets the pace of those layers. Each layer that fits in memory, and especially GPU memory (VRAM), makes every token faster. [See what your hardware can run](/fdc-cli/networking-and-scale/hosts-and-hardware/)
+Start on a CPU or use Apple Metal or NVIDIA CUDA when available. FDC uses what your workers report about their hardware and available space to decide where a model can run. When a model is too big for one machine, FDC splits its layers across several. For Llama and Qwen3.5 models that still don't fit, you can turn on SSD streaming, which reads the layers from disk for every token. [See what your hardware can run](/fdc-cli/networking-and-scale/hosts-and-hardware/)
 
 ### Connect your devices
 

@@ -104,7 +104,7 @@ If you run the worker through systemd, launchd, or the Windows Service Control M
 
 Workers discover the CPU and supported accelerators in your build, including Apple Metal and NVIDIA CUDA when available. FDC spreads work across devices and machines based on the memory and speed each one reports and how fast the links between them are. Devices that share unified memory draw from the same pool.
 
-If a model is bigger than available RAM, FDC [streams the remaining layers from SSD](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory). Leave room for the disk cache, data moving into memory, and the model's work on each request.
+If a model doesn't fit in your workers' memory, FDC doesn't load it. Add a worker, or [turn on SSD streaming](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) for Llama and Qwen3.5 models.
 
 To cap a worker's memory or disk use, set `[resources].max_memory_bytes` and `[resources].max_storage_bytes` in its config, then restart that role. The host runner's role-specific `memory_bytes` sets a separate limit for the worker or control process. `fdc host preview` doesn't read these caps. Workers, the host runner, and the OS still enforce them.
 

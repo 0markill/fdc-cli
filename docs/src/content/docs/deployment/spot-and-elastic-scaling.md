@@ -35,7 +35,7 @@ sequenceDiagram
 
 A node that vanishes with no warning skips step 1. Its replies resume from the last checkpoint, so you pay for the few tokens after it again.
 
-Recovery needs somewhere to go. Keep enough spare capacity to hold the model without your largest spot node, or let the displaced layers [stream from NVMe](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) at a slower pace until a replacement joins.
+Recovery needs somewhere to go. Keep enough spare capacity to hold the model without your largest spot node, or [turn on SSD streaming](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) on a worker that can take over at a slower pace until a replacement joins.
 
 ## Plan the cluster
 
@@ -288,7 +288,7 @@ A relayed hop takes two trips across the internet. Keep the layers of one model 
 
 ## Scale as traffic changes
 
-**Busier? Add nodes.** Raise the size of the Auto Scaling group, instance group, or Deployment. Each node reports its real memory and accelerators when it joins. FDC then uses it to hold more layers or to run another replica group. More replicas serve more requests at once, while more memory in a group makes each token faster until every layer is resident.
+**Busier? Add nodes.** Raise the size of the Auto Scaling group, instance group, or Deployment. Each node reports its real memory and accelerators when it joins. FDC then uses it to hold more layers or to run another replica group. More replicas serve more requests at once, while more memory in a group lets it run a bigger model.
 
 **Quieter? Drain nodes.** Scale the group down and let the shutdown hook move active replies. To take out one worker by hand:
 
@@ -309,13 +309,13 @@ fdc host limits --config /etc/fdc/host.toml \
 
 ## Put cheap nodes to work
 
-These features turn small spot machines into faster replies. Name the ones you want in [`performance_enhancements`](/fdc-cli/models/execution-and-tuning/#turn-features-on). The next engine release turns on every safe one by default, once the settings it needs are in place.
+Each of these uses spare machines to speed up replies. All are opt-in, and each link shows the settings to add.
 
 | Spare capacity | Use it for | What you get | What governs it |
 | --- | --- | --- | --- |
 | Small GPUs and CPU nodes | [Elastic leased drafters](/fdc-cli/models/execution-and-tuning/#draft-ahead-and-verify) | Several tokens from one pass of the target | Acceptance rate and round trip to the target |
 | Mid-size GPUs | [Prefill and decode split](/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies) | Long prompts stop interrupting active replies | Bandwidth for the KV handoff |
 | A few matched GPUs in one zone | [Ring context parallelism](/fdc-cli/models/execution-and-tuning/#split-prompt-reading-from-replies) | A sooner first token on very long prompts | Bandwidth around the ring |
-| More replica groups | [Cache-affine routing](/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work) | Repeat prompts land where their prefix is warm | How much of each prompt repeats |
+| More replica groups | [Cache-affine routing](/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work) | Repeat prompts go to the copy that has already read them | How much of each prompt repeats |
 
 Keep all of them in the same region as the target.

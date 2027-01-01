@@ -3,7 +3,7 @@ title: Mix and match specialists
 description: Host one open-weight base model, add small adapters for different jobs, and combine them or let a route pick one.
 ---
 
-Running a separate large model for every job takes memory you may not have. With FDC you host one open-weight base model and add small adapters to it: one for code review, one for contracts, one for your house style. This page calls them specialists. The base model loads once and every specialist shares it, though each one still takes some memory of its own while it's loaded.
+Running a separate large model for every job takes memory you may not have. With FDC you host one open-weight base model and add small adapters to it: one for code review, one for contracts, one for your house style. An adapter, or LoRA, is a small file of extra weights trained for one job. This page calls a base model with an adapter applied a specialist. The base model loads once and every specialist shares it, though each one still takes some memory of its own while it's loaded.
 
 | What you want | What to use |
 | --- | --- |
@@ -61,7 +61,7 @@ fdc adapter activate --base DEPLOYMENT_ID --adapter WRITING_ADAPTER_ID \
 
 Any client can now ask for `code-reviewer` or `writing-coach` like any other model, including Claude Code and other tools that use Anthropic Messages.
 
-If your specialists are aLoRA adapters, FDC can reuse the part of a prompt the base model has already read when you switch between them. [Turn on aLoRA reuse](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora) to get this.
+An aLoRA is an adapter that only takes effect partway through the prompt. If your specialists are aLoRA adapters, FDC can reuse the part of a prompt the base model has already read when you switch between them. [Turn on aLoRA reuse](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora) to get this.
 
 ## 3. Blend specialists in one request
 

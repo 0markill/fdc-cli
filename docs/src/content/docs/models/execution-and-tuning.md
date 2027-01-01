@@ -1,13 +1,13 @@
 ---
 title: Execution and tuning
-description: What each FDC execution feature does when you turn it on, and the tradeoff that decides whether it pays off.
+description: What each performance feature does, the exact setting that turns it on, and when it helps.
 ---
 
-FDC runs well with no tuning. Pooling and SSD streaming are already on, and exact prefix reuse starts once you give it a block size. This page covers what each feature does for you and how to choose the ones that fit your traffic.
+You don't have to tune anything to start. FDC splits a model across your machines by default, and `fdc create --model` turns on prompt reuse. Everything else on this page is opt-in. Each section says what the feature does, how to turn it on, and when it helps.
 
 ## Turn features on
 
-`performance_enhancements` controls the optimizations. It goes at the top of your worker and control configs, before any table.
+`performance_enhancements` is a list of features. Put it at the top of `worker.toml` and `control.toml`, before any `[table]`, and restart the role to apply a change. If you started with `fdc create --model`, both files are in `~/.fdc/hosts/default/`, or the folder named after your context. Stop the command, edit them, and run it again.
 
 | What you write | What you get |
 | --- | --- |
@@ -15,9 +15,9 @@ FDC runs well with no tuning. Pooling and SSD streaming are already on, and exac
 | A list of names | Exactly those features |
 | `[]` | Every feature off, for a clean baseline |
 
-Today a worker's default is `exact_prefix_reuse`, and control has none. The next engine release turns on every safe optimization by default, as long as the settings it needs are in place. Until then, name the others yourself. Features that depend on your operating system or need your permission stay opt-in, such as `distributed_philox_sampling`.
+In v0.4.1, a worker's default is `exact_prefix_reuse`, and control has none. The next engine release adds more defaults, such as lossless compression of data sent between workers. The opt-in features below stay off until you name them.
 
-Your list replaces the defaults, so name everything you want. This worker config reuses repeated prompts and adds aLoRA prefix reuse:
+Your list replaces the defaults, so include everything you want to keep. This worker config keeps prompt reuse and adds aLoRA reuse:
 
 ```toml
 performance_enhancements = ["exact_prefix_reuse", "alora_effective_prefix_reuse"]
@@ -26,74 +26,116 @@ performance_enhancements = ["exact_prefix_reuse", "alora_effective_prefix_reuse"
 runtime_prefix_block_tokens = 64
 ```
 
-Both names need `runtime_prefix_block_tokens`. Add it to your existing `[process]` table, then restart the roles to apply the change. See [performance settings](/fdc-cli/reference/configuration/#performance) for its limits.
+If you already have a `[process]` table, add the line to it. A misspelled name stops the role from starting. See [performance settings](/fdc-cli/reference/configuration/#performance) for every name on this page and what it needs.
 
 The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs/performance-configuration.md) list every name, where it goes, and the settings it reads.
 
-| Your problem | What helps | What governs the gain |
+| Your problem | What to turn on | What decides the gain |
 | --- | --- | --- |
-| Replies stream too slowly | [Drafting](#draft-ahead-and-verify) | How often the target accepts a draft, and the round trip to the drafter |
-| Long prompts stall active chats | [Prefill and decode split](#split-prompt-reading-from-replies) | Bandwidth between the two groups |
-| One prompt is too long for one worker to read quickly | [Ring context parallelism](#split-prompt-reading-from-replies) | Bandwidth between the workers in the ring |
-| Repeat prompts land on cold workers | [Cache-affine routing](#skip-repeated-prompt-work) | How much of each prompt repeats |
-| A mixture-of-experts model is bigger than your GPU | [MoE offload](#run-a-model-bigger-than-memory) | Expert cache hit rate |
+| Replies stream too slowly | [Drafting](#draft-ahead-and-verify) | How many guesses are right, and how far away the drafter is |
+| Long prompts hold up replies in progress | [Prefill and decode split](#split-prompt-reading-from-replies) | The speed of the link between the two groups |
+| One prompt is too long for one worker to read quickly | [Ring context parallelism](#split-prompt-reading-from-replies) | The speed of the links between those workers |
+| Repeat prompts go to a worker that hasn't seen them | [Cache-affine routing](#skip-repeated-prompt-work) | How much of each prompt repeats |
+| The model doesn't fit in memory | [Another machine](#pool-layers-across-machines), or [SSD streaming](#run-a-model-bigger-than-memory) | Memory across your machines, or the speed of your SSD |
 
 ## Pool layers across machines
 
-Each worker holds a run of layers and passes its result straight to the next worker. GPUs, Macs, and CPU servers can hold different amounts of the same model, and control stays out of the token path.
+A model is a stack of layers that run in order. When it doesn't fit on one machine, FDC gives each worker a run of layers that fits in its memory. Each worker runs its layers and sends the result straight to the next one. GPUs, Macs, and CPU servers can hold different amounts of the same model.
 
-Every boundary between machines adds one network hop per pass. Keep the workers that share a model on one LAN, and use separate replica groups across regions.
+This is on by default. To use it, [add a worker](/fdc-cli/networking-and-scale/networks-and-join-keys/#invite-and-enroll-a-device) and deploy a model. Each token crosses the network once for every boundary between machines, so keep workers that share a model on one LAN. In separate regions, run a full copy of the model in each.
 
 ## Run a model bigger than memory
 
-**SSD streaming** is on by default. Workers keep as many layers in memory as they can and read the rest from NVMe for every pass. The model runs instead of failing to load, and disk read speed sets the pace of the streamed layers. Each layer you move into memory makes every token faster.
+By default, FDC only runs a model that fits in memory, on one worker or split across several. If it doesn't fit, you can add a machine or turn on SSD streaming.
+
+**SSD streaming** keeps one or two layers in memory at a time and reads every layer from the SSD for each token. Add both names to the worker's list:
+
+```toml
+performance_enhancements = [
+  "exact_prefix_reuse",
+  "streaming_weight_residency",
+  "uncached_direct_weight_io",
+]
+```
+
+Without `uncached_direct_weight_io`, FDC sets aside enough memory to cache the whole file, so the model still has to fit. Streaming works with Llama and Qwen3.5 models. A worker that streams reads all of its layers from disk, so turn it on only where you need it.
+
+The SSD sets the speed. A 42 GB model on a 7 GB/s drive takes at least 6 seconds per token.
 
 Once a model is deployed, `fdc discover` shows its memory tier:
 
 | Tier | What it means |
 | --- | --- |
 | `RESIDENT` | The model file fits in one worker's free memory. |
-| `unknown` | It doesn't fit in one worker, or no worker has reported its memory yet. The model still runs if it's split across workers or streamed from disk. |
+| `unknown` | It doesn't fit in one worker, or no worker has reported its memory yet. The model can still run split across workers, or from disk with SSD streaming on. |
 
 To see whether the model is taking requests, [check its `readiness`](/fdc-cli/models/discovery-and-catalogs/#find-a-model).
 
-**MoE offload** runs mixture-of-experts models that don't fit on your GPU. They use a few experts per token, so FDC keeps the busy ones in GPU memory and fetches the others as tokens need them. Speed follows the cache hit rate: steady topics reuse the same experts, and mixed traffic fetches more.
+**MoE offload** is for mixture-of-experts models, which use only a few of their parts, called experts, for each token. FDC caches the experts used most recently and reads the others from the SSD as tokens need them. Add `moe_expert_caching` to the worker's list. If the model is bigger than the machine's memory, add `uncached_direct_weight_io` too. Replies slow down when the topic changes often, because more experts have to be read.
 
 ## Skip repeated prompt work
 
-**Exact prefix reuse** is on by default, and it starts once you set `runtime_prefix_block_tokens` in the worker's `[process]` table. When a request starts with the same tokens as an earlier one, FDC loads the saved KV blocks and reads only what's new, in whole blocks of that size. Coding agents gain the most, because they send the same system prompt and repo context on every turn. Put the stable text first, since reuse stops at the first token that differs.
+**Exact prefix reuse** saves the work FDC did on the start of a prompt. When a later request starts with the same tokens, FDC loads that work and reads only what's new. Coding agents gain the most, because they send the same system prompt and files on every turn. Put the text that doesn't change first, since reuse stops at the first difference.
 
-**Cache-affine routing** sends requests that carry the same `prompt_cache_key` to the worker group that already holds their prefix. When several arrive together, prefix coalescing computes the shared part once. The tradeoff is balance: a popular key concentrates load on one group.
+`fdc create --model` turns this on. In a `worker.toml` you write yourself, set the block size. FDC saves and reuses prompts in whole blocks of this many tokens:
 
-**aLoRA prefix reuse** builds on exact prefix reuse, so a list of your own needs [both names and the block size](#turn-features-on). Switching between compatible adapters keeps the shared prompt warm up to each adapter's trigger. See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
+```toml
+[process]
+runtime_prefix_block_tokens = 64
+```
+
+**Cache-affine routing** matters when you run several copies of a model. Each copy remembers only the prompts it has read, so related requests should go to the same one. Two things turn it on:
+
+1. In `policy.toml`, set the dispatch stage's `strategy` to `"least_predicted_work"`. The default, `"static_one_group"`, doesn't look at keys.
+2. In each related request, send the same `prompt_cache_key`, such as `"prompt_cache_key": "my-project"`.
+
+A key that gets most of your traffic can overload one copy while the others sit idle.
+
+**aLoRA prefix reuse** does the same across aLoRA adapters. These adapters start working at a trigger partway through the prompt, so the text before it can be shared. It needs [both names and the block size](#turn-features-on). See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/#reuse-the-start-of-a-prompt-with-alora).
 
 ## Draft ahead and verify
 
-Drafting needs a [`[speculative]` table](/fdc-cli/reference/configuration/#draft-ahead-with-speculative-decoding) in your control config. A cheap drafter proposes the next few tokens, and the target checks them all in one parallel pass. It keeps the ones it agrees with and replaces the first miss, so one pass can write several tokens. The target has the final say on every token.
+A model normally writes one token per pass. With drafting, a cheap drafter guesses the next few tokens, and your model checks them all in one pass. It keeps the correct ones and replaces the first wrong one, so one pass can write several tokens. Your model decides every token.
 
-With acceptance rate α and k drafted tokens, a pass writes this many tokens on average:
+Drafting needs a name in both files and a table in one:
+
+1. At the top of `worker.toml` and `control.toml`, add `speculative_decoding` to the list:
+
+   ```toml
+   performance_enhancements = ["exact_prefix_reuse", "speculative_decoding"]
+   ```
+
+2. In `control.toml`, paste the [full `[speculative]` table](/fdc-cli/reference/configuration/#draft-ahead-with-speculative-decoding). Start with `strategy = "ngram"`, which needs no second model.
+
+If a share α of guesses is right and the drafter guesses k tokens, one pass writes this many on average:
 
 ```text
 (1 − α^(k+1)) / (1 − α)
 ```
 
-At 80% acceptance and four drafted tokens, that's 3.36 tokens per pass. At 40%, it's 1.65. Subtract the time spent drafting to get your real gain. Try your own numbers in the [simulator](/fdc-cli/interactive-simulator/).
+With four guesses and 80% of them right, that's 3.36 tokens per pass. At 40%, it's 1.65. The time spent drafting comes off that gain. Try your own numbers in the [simulator](/fdc-cli/interactive-simulator/).
 
-| Drafter | Best for |
+| `strategy` | Best for |
 | --- | --- |
-| N-gram, SuffixDecoding, and REST | Code edits, summaries, and other replies that repeat their input. They need no draft model. |
-| MTP and local EAGLE-3 | Models with matching draft heads. Drafting stays beside the target, so there is no extra round trip. |
-| Elastic leased drafters | Spare or spot machines running a small model. FDC widens or narrows the draft window as the round trip changes, and the target carries on alone if a drafter leaves. |
+| `ngram`, `suffix` | Code edits, summaries, and other replies that repeat their input. They need no draft model. |
+| `mtp`, `eagle3` | Models that come with matching draft layers. Drafting runs beside the model, with no network trip. |
+| `draft_model` | Spare or spot machines running a small model. If a drafter leaves, your model carries on alone. |
 
-Place remote drafters close to the target. A long round trip costs more than the accepted tokens save.
+Keep remote drafters on the same fast network as the model. Over a slow link, waiting for guesses takes longer than they save.
 
 ## Split prompt reading from replies
 
-With the **prefill and decode split**, one group reads prompts and another writes replies, so a long prompt no longer interrupts replies already streaming. The prefill group sends its KV state to the decode group in bulk or a window of layers at a time.
+Reading a prompt (prefill) and writing a reply (decode) compete for the same hardware, so one long prompt can hold up every reply in progress.
 
-Each request pays for that transfer once. The split pays off when long prompts arrive alongside active chats and the two groups share a fast link. For short prompts or a single user, leave it off.
+With the **prefill and decode split**, one worker group reads the prompt, then sends its saved state to another group that writes the reply. You need at least two ready groups for the model. Add the name to the list in every `worker.toml` and `control.toml`:
 
-With **ring context parallelism**, several workers each read part of one very long prompt and pass KV state around a ring. The first token arrives sooner, and the workers need a fast link to each other.
+```toml
+performance_enhancements = ["exact_prefix_reuse", "pd_disaggregation"]
+```
+
+Each request pays for that transfer once. It's worth it when long prompts arrive while other people are chatting, and the groups share a fast link. For short prompts or a single user, leave it off.
+
+With **ring context parallelism**, several groups each read part of one very long prompt and pass their state around a ring, so the reply starts sooner. Use `ring_context_parallel_prefill` in the same places. The groups need a fast link to each other.
 
 ## Measure the change
 
@@ -103,7 +145,7 @@ Set `performance_enhancements = []` in every worker and control config, restart 
 | --- | --- |
 | `gen_ai.server.time_to_first_token` | Prefix reuse, ring context, and cache-affine routing |
 | `gen_ai.server.time_per_output_token` | Drafting, layer placement, and the prefill and decode split |
-| `gen_ai.server.request.duration` | Everything together, as your users feel it |
+| `gen_ai.server.request.duration` | The whole request, from start to finish |
 
 ## Tune the network
 
@@ -113,5 +155,5 @@ Worker and control configs share these `[network]` settings. The defaults suit a
 | --- | --- |
 | `congestion_controller` | Chooses `cubic`, `new_reno`, or `bbr`. |
 | `initial_congestion_window_bytes` | Sets how much a new connection sends before its first acknowledgement. Requires `congestion_controller`. |
-| `initial_rtt_micros` | Gives the transport a starting round-trip estimate, which helps on long links. |
+| `initial_rtt_micros` | Sets the first guess at the round-trip time, which helps on long links. |
 | `segmentation_offload` | Hands packet splitting to the system, which frees CPU time on fast links. |

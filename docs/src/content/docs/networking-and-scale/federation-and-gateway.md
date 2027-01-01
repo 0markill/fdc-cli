@@ -1,11 +1,13 @@
 ---
 title: Federation and gateway
-description: Give people one HTTPS address that picks a specialist or a cluster for each request, while every cluster keeps the final say.
+description: Give people one HTTPS address that picks a specialist or a cluster for each request. Each cluster still decides who can use it.
 ---
 
 Run a standalone gateway when you want one HTTPS address that picks the right specialist or cluster for each request. It works for one cluster with several adapters, and for independent clusters that agree to share.
 
-The gateway only recommends. Each cluster still decides who may use it and whether to accept a request, and the cluster that issued a person's credentials has to approve every routed request made with them.
+The gateway chooses where a request should go, but it never runs the model or sees the prompt. Each cluster still decides who can use it and whether to accept a request. The cluster that issued a person's credentials also has to approve each routed request they make.
+
+Federation means linking clusters run by different people, such as two teams or two homes, so people on one can run requests on another. Each cluster keeps its own users, workers, and policy.
 
 If you run one cluster and your apps already know which model they want, you don't need a gateway. [Name your adapter sets](/fdc-cli/adapters-and-routing/mixture-of-loras/#give-the-set-a-model-name) and call them directly.
 

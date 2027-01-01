@@ -1,9 +1,11 @@
 ---
 title: Mixture-of-LoRAs
-description: Load a set of adapters together and control where the gateway can send requests.
+description: Run several adapters on one base model at once, and manage the routes that choose between them.
 ---
 
-Load several adapters together on one base model, and control where the gateway can send requests. This page lists the commands. For a walkthrough from adapter file to automatic routing, start with [Mix and match specialists](/fdc-cli/adapters-and-routing/mix-and-match-specialists/).
+An adapter, or LoRA, is a small file that changes how a base model behaves, such as making it better at code review. A mixture of LoRAs applies several to the same base model at once, so one reply can draw on all of them.
+
+This page lists the commands for adapter sets, routes, and providers. For a walkthrough from adapter file to automatic routing, start with [Mix and match specialists](/fdc-cli/adapters-and-routing/mix-and-match-specialists/).
 
 ## Activate an adapter set
 
@@ -44,9 +46,9 @@ The adapters with a scale above or below zero have to match a set you activated 
 
 See [automatic adapter loading and aLoRA](/fdc-cli/adapters-and-routing/elastic-residency-and-alora/) for how workers prepare and cache adapters.
 
-## Route and provider command forms
+## Manage routes and providers
 
-A route picks a destination for each request from a list of candidates, using your local rules. A provider is an outside service that chooses the route, runs the model request, or does both.
+A route is a model name, such as `assistant-auto`, that stands for a list of candidates. When a request uses that name, the [gateway](/fdc-cli/networking-and-scale/federation-and-gateway/) picks one of them using your rules. A provider is a model endpoint the gateway can use to choose between candidates, to run requests, or both. It can be on your own cluster or outside it.
 
 Set your first routes in the [gateway config](/fdc-cli/reference/configuration/#gateway). After that, manage them from the CLI while the gateway runs. Your changes survive reloads and restarts, and from the first one on they replace the routes in `gateway.toml`. These commands find the gateway through [your active context](/fdc-cli/networking-and-scale/federation-and-gateway/#change-routes-while-it-runs).
 
@@ -73,11 +75,9 @@ fdc provider test PROVIDER_ID
 fdc provider remove PROVIDER_ID
 ```
 
-## External API fallback
+### Validate and run the gateway
 
-Private workloads stay within FDC. For everything else, your policy grants two separate permissions: one lets an external service choose a route, and the other lets it run the model request. Before any work leaves your cluster, FDC checks the request's privacy settings, the caller's permissions, and which destinations are available. The gateway ranks the options that are ready, and control makes the final choice.
-
-To apply your gateway config, validate it and start the gateway. Validation prints `valid` when it succeeds.
+Check your gateway config, then start the gateway. Validation prints `valid` when it succeeds.
 
 ```sh
 fdc gateway validate --config ./gateway.toml
@@ -93,3 +93,12 @@ FDC_GATEWAY_CONFIG=./gateway.toml fdc gateway metrics
 ```
 
 To call the gateway from your own script, [get a token with `fdc gateway delegate`](/fdc-cli/networking-and-scale/federation-and-gateway/#call-the-gateway-directly-over-https).
+
+## External API fallback
+
+When your own workers can't take a request, control can send it to an outside API instead. This is off by default. To turn it on:
+
+1. In `control.toml`, [add the provider](/fdc-cli/reference/configuration/#send-work-to-an-external-provider) with its address, its API key file, and the models it can stand in for.
+2. In `policy.toml`, [set `external_route_allowed = true`](/fdc-cli/reference/configuration/#allow-an-external-provider) and list the reasons a request may leave, such as `no_placement` (no worker can run the model) or `overloaded`.
+
+FDC keeps a request on your cluster if it's marked private or the caller's credentials don't allow outside providers.
