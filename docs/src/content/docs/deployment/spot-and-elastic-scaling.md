@@ -35,7 +35,7 @@ sequenceDiagram
 
 A node that vanishes with no warning skips step 1. Its replies resume from the last checkpoint, so you pay for the few tokens after it again.
 
-Recovery needs somewhere to go. Keep enough spare capacity to hold the model without your largest spot node, or [turn on SSD streaming](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) on a worker that can take over at a slower pace until a replacement joins.
+Recovery needs somewhere to go. Keep enough spare capacity to hold the model without your largest spot node, or [turn on SSD streaming](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) on a worker that can take over, at the speed its SSD allows, until a replacement joins.
 
 ## Plan the cluster
 

@@ -183,7 +183,7 @@ With four guesses and 80% of them right, that's 3.36 tokens per pass. At 40%, it
 | `mtp`, `eagle3` | Models that come with matching draft layers. Drafting runs beside the model, with no network trip. |
 | `draft_model` | Spare or spot machines running a small model. If a drafter leaves, your model carries on alone. |
 
-Keep remote drafters on the same fast network as the model. Over a slow link, waiting for guesses takes longer than they save.
+Keep remote drafters on the same fast network as the model. Guesses have to cross the link before your model can check them, so drafting helps only when that takes less time than the guesses save.
 
 ### Draft on prompts longer than the draft model's context
 

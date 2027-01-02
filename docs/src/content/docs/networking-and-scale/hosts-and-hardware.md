@@ -7,7 +7,7 @@ FDC runs models on a CPU and speeds up with each layer that fits in GPU memory (
 
 ## Choose a layout
 
-**Home or office LAN.** One machine runs control, and the others join as workers. Everything connects directly, so this is the fastest way to share one model's layers.
+**Home or office LAN.** One machine runs control, and the others join as workers. Everything connects directly, so passing data between one model's layers adds only your LAN's latency.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
   class desktop vram
 ```
 
-**Across the internet.** When machines sit behind NAT, each one dials out to a [relay you run](/fdc-cli/networking-and-scale/self-hosted-relay/). The relay passes encrypted traffic along and can't read it. Keep each model's layers on one side, because a relayed hop is slow.
+**Across the internet.** When machines sit behind NAT, each one dials out to a [relay you run](/fdc-cli/networking-and-scale/self-hosted-relay/). The relay passes encrypted traffic along and can't read it. Keep each model's layers on one side. A relayed hop adds two trips across the internet to every token, so throughput depends on link latency and bandwidth.
 
 ```mermaid
 flowchart LR

@@ -8,7 +8,7 @@ const beats = [
   {
     name: 'Solo',
     title: 'Run a model on your own computer',
-    text: 'FDC loads a model file (GGUF) and serves it to your apps. Your prompts stay on your machine. Llama and Qwen3.5 models too big for your memory can still run: FDC reads their layers from the SSD for every word, which is slow.',
+    text: 'FDC loads a model file (GGUF) and serves it to your apps. Your prompts stay on your machine. Llama and Qwen3.5 models too big for your memory can still run: FDC reads their layers from the SSD for every word, so reply speed depends on your disk’s read speed and the size of the model.',
     how: [
       { where: 'Terminal', lang: 'sh', code: 'fdc create --model ./my-model.gguf' },
       { where: 'worker.toml, only if the model doesn’t fit in memory', lang: 'toml', code: `performance_enhancements_add = [

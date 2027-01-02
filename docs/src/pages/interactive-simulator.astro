@@ -169,7 +169,7 @@ const machines = [
 
       <h3>Why more memory helps</h3>
       <p>
-        If the model doesn’t fit in memory, FDC has to read all of it from the SSD (labelled NVMe above) for every pass, and an SSD is many times slower than memory. To see the difference, choose “Home setup” and 70B. One pass takes about 6 seconds. Now move Server RAM from 8 GB to 10 GB. The model fits, and a pass takes about 160 milliseconds.
+        If the model doesn’t fit in memory, FDC has to read all of it from the SSD (labelled NVMe above) for every pass, so the SSD’s read speed sets how long a pass takes. To see the difference, choose “Home setup” and 70B. One pass takes about 6 seconds. Now move Server RAM from 8 GB to 10 GB. The model fits, and a pass takes about 160 milliseconds.
       </p>
       <p>
         Once the model fits, more RAM makes no difference. More GPU memory still helps, because it moves parts of the model out of slower memory.

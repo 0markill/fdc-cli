@@ -9,7 +9,7 @@ FDC lets you run AI models on computers you already have. Start on one computer,
 
 A CPU and system RAM are enough to start. FDC also uses Apple Metal and unified memory, NVIDIA CUDA and GPU memory, or other backends your worker supports. The more of a model that sits in GPU memory (VRAM), the faster it replies.
 
-When a model is too big for one machine, FDC splits its layers across several. If it still doesn't fit, you can [turn on SSD streaming](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory), which is much slower. Leave some memory free for the conversation itself.
+When a model is too big for one machine, FDC splits its layers across several. If it still doesn't fit, you can [turn on SSD streaming](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory), which reads the layers from disk for every token, so speed depends on your SSD's read speed. Leave some memory free for the conversation itself.
 
 ## Follow a request
 

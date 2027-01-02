@@ -91,7 +91,7 @@ const features = [
       ['Several copies of a model', '/fdc-cli/models/execution-and-tuning/#skip-repeated-prompt-work', 'Spread requests across copies. Give related requests the same `prompt_cache_key`, and FDC prefers the copy that has already read the text they share. New `fdc create` hosts are set up for this. On others, set it in `policy.toml`.', 'strategy = "least_predicted_work"'],
       ['Test a change on live traffic', '/fdc-cli/models/execution-and-tuning/#bounded-trials', 'FDC tries a change on a few matching requests, within time limits you set. It keeps the change only while it beats your current setup. Set it in `control.toml`.', '[autonomous_optimization]'],
       ['Test a worker feature side by side', '/fdc-cli/models/execution-and-tuning/#execution-trials', 'FDC runs a copy with the new setting beside your current setup and compares them. If the copy gets slower later, FDC closes only the copy. Set it in `control.toml`.', 'baseline_mode = "incumbent"'],
-      ['Relay', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Connect machines behind home routers and firewalls. Relayed traffic is slower than a direct connection.', 'fdc relay serve --config ./relay.toml'],
+      ['Relay', '/fdc-cli/networking-and-scale/self-hosted-relay/', 'Connect machines behind home routers and firewalls. Relayed traffic takes an extra hop, so speed depends on the latency and bandwidth of the links to your relay.', 'fdc relay serve --config ./relay.toml'],
       ['Background jobs', '/fdc-cli/workloads-and-security/deadline-jobs/', 'Queue work with a deadline and collect the result later.', 'fdc job submit'],
     ],
   },

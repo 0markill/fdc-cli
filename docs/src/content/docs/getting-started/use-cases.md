@@ -440,7 +440,7 @@ fdc invite create --ttl 86400 --role worker --pool spot-gpu
 
 FDC uses the machines that join, and your cloud's autoscaler starts and stops them. Before you depend on it:
 
-- **Keep each copy of a model at one site.** Its layers pass data between machines for every token, and a relayed hop is slow. Run a full copy in the cloud instead of splitting one between home and cloud.
+- **Keep each copy of a model at one site.** Its layers pass data between machines for every token, and a relayed hop adds two trips across the internet each time, so throughput depends on link latency and bandwidth. Run a full copy in the cloud instead of splitting one between home and cloud.
 - **Turn on [checkpoints](/fdc-cli/deployment/spot-and-elastic-scaling/#turn-on-checkpoints).** They let another worker finish a reply when a spot machine is taken back. They're off until you set them up.
 
 ## A model too big for one machine
@@ -453,7 +453,7 @@ FDC uses the machines that join, and your cloud's autoscaler starts and stops th
 
 Add both names to [`performance_enhancements_add`](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory) at the top of `worker.toml`. Your other defaults stay on.
 
-If you can add a machine on the same network, try that before the SSD. A 42 GB model on a 7 GB/s drive takes at least 6 seconds per token, which can suit an overnight job but not a chat. Try your own machines in the [simulator](/fdc-cli/interactive-simulator/) first.
+If you can add a machine on the same network, try that before the SSD. A 42 GB model on a 7 GB/s drive takes at least 6 seconds per token, which can suit an overnight job better than a live chat. Try your own machines in the [simulator](/fdc-cli/interactive-simulator/) first.
 
 ## Next
 
