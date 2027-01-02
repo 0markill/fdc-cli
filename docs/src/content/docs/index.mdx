@@ -10,3 +10,12 @@ head:
 import LandingPage from '../../components/LandingPage.astro';
 
 <LandingPage />
+
+<div class="fdc-lp fdc-wide not-content">
+  <section aria-labelledby="lp-streaming">
+    <header class="lp-head">
+      <h2 id="lp-streaming">Run a model bigger than your memory</h2>
+      <p>Turn on SSD streaming for a Llama or Qwen3.5 model, and a worker reads it from disk as it runs. FDC checks everything it reads against a SHA-256 digest before using it. Engines newer than v0.4.2 can overlap that check with reading and compute, and keep only the methods that measure faster on your own disk. Your SSD's read speed is still the limit. <a href="/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration">See how disk-streaming acceleration works</a></p>
+    </header>
+  </section>
+</div>

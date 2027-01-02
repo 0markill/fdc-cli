@@ -5,6 +5,17 @@ description: All 5 targets including Linux ARM64, detached CUDA 12 and Vulkan bu
 
 FDC v0.4.2 ships all five targets together — including Linux ARM64 and detached `cuda12` and `vulkan` bundles for Windows and Linux — along with System One decision models, hosted gateway routing, and new opt-in prompt and drafting features.
 
+## Landed after v0.4.2: disk-streaming acceleration
+
+Four worker enhancements for models larger than RAM or VRAM are now in the engine. The v0.4.2 downloads don't include them, so don't add their names to a v0.4.2 config.
+
+- **Verified reads that overlap compute.** `parallel_verified_streaming` checks each block's SHA-256 digest as soon as it's read, while the next block loads and the model computes.
+- **Native batched reads.** `batched_direct_storage_io` uses `MTLIOCommandQueue` on macOS 13 or later, `io_uring` on Linux, and overlapped unbuffered `ReadFile` on Windows. It needs `uncached_direct_weight_io`.
+- **Shared reads planned once.** `verified_sweep_scheduling` reuses blocks that are still in memory, and counts the cost of loading a block again before evicting it.
+- **Paired reads from the original file.** `selective_streaming_layouts` reads neighboring blocks together, with no second copy of the model on disk.
+
+All four are permitted by default, and streaming itself stays opt-in. Each streaming stage times them on its own file and uses only the ones that are faster. A stage that fits in memory pays nothing. No end-to-end FDC speedup has been measured yet. [See how they work and how to turn them off](/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration)
+
 ## All 5 targets and detached GPU bundles
 
 Every release download is verified and Ed25519-signed offline, and every archive stays under 2 GiB with no split parts:

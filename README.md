@@ -32,6 +32,12 @@ Once you’ve set up the local connection, `fdc run codex` starts Codex with tho
 
 If the control and worker executables are next to your `fdc` binary, you can start them with `fdc create --config ./config/host.toml`.
 
+## Run models larger than memory
+
+If a model doesn’t fit in RAM or VRAM, add a machine, or turn on SSD streaming. A worker then reads the weights from disk as it runs. This works for Llama, Qwen3.5, and mixture-of-experts models. FDC checks every block against its SHA-256 digest before using it.
+
+Four enhancements that landed in the engine after v0.4.2 can overlap that check with reading and compute, batch reads through the operating system, and reuse blocks already in memory. They’re permitted by default, and each streaming stage uses only the ones that measure faster on its own file. Models that fit in memory pay nothing for them, and streaming itself stays opt-in. [See how disk-streaming acceleration works](https://0markill.github.io/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration).
+
 ## Supported integrations
 
 Install your client separately. FDC gives it connection settings for the session. Integrations that support saving settings let you opt in.

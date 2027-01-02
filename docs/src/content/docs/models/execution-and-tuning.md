@@ -3,7 +3,7 @@ title: Execution and tuning
 description: What each performance feature does, the exact setting that turns it on, and when it helps.
 ---
 
-You don't have to tune anything to start. FDC splits a model across your machines by default, and `fdc create --model` turns on prompt reuse. Everything else on this page is opt-in. Each section says what the feature does, how to turn it on, and when it helps. To find out which ones fit your cluster, [run `fdc advise`](#ask-fdc-what-to-change).
+You don't have to tune anything to start. FDC splits a model across your machines by default, and `fdc create --model` turns on prompt reuse. Everything else on this page is opt-in, except [disk-streaming acceleration](#disk-streaming-acceleration), which is permitted by default but only runs once you turn on streaming. Each section says what the feature does, how to turn it on, and when it helps. To find out which ones fit your cluster, [run `fdc advise`](#ask-fdc-what-to-change).
 
 ## Turn features on
 
@@ -89,7 +89,7 @@ performance_enhancements_add = [
 
 Without `uncached_direct_weight_io`, FDC sets aside enough memory to cache the whole file, so the model still has to fit. Streaming works with Llama and Qwen3.5 models. A worker that streams reads all of its layers from disk, so turn it on only where you need it.
 
-The SSD sets the speed. A 42 GB model on a 7 GB/s drive takes at least 6 seconds per token.
+The SSD sets the speed. A 42 GB model on a 7 GB/s drive takes at least 6 seconds per token. FDC also checks everything it reads against a SHA-256 digest before using it. [Disk-streaming acceleration](#disk-streaming-acceleration) covers how newer engines overlap that check with reading and compute.
 
 Once a model is deployed, `fdc discover` shows its memory tier:
 
@@ -101,6 +101,149 @@ Once a model is deployed, `fdc discover` shows its memory tier:
 To see whether the model is taking requests, [check its `readiness`](/fdc-cli/models/discovery-and-catalogs/#find-a-model).
 
 **MoE offload** is for mixture-of-experts models, which use only a few of their parts, called experts, for each token. FDC caches the experts used most recently and reads the others from the SSD as tokens need them. Add `moe_expert_caching` to `performance_enhancements_add` in `worker.toml`. If the model is bigger than the machine's memory, add `uncached_direct_weight_io` too. Replies slow down when the topic changes often, because more experts have to be read.
+
+## Disk-streaming acceleration
+
+A worker that [streams weights from disk](#run-a-model-bigger-than-memory) reads each part of the model, checks it against its SHA-256 digest, and then computes with it. Four worker enhancements overlap, combine, or avoid parts of that work. FDC times each one on your own file and disk, and uses it only where it's faster.
+
+:::note[Newer than v0.4.2]
+These four enhancements landed in the engine after v0.4.2, so the v0.4.2 downloads don't include them. Don't name them in a v0.4.2 `worker.toml`, because a name the worker doesn't know stops it from starting. SSD streaming itself is in v0.4.2.
+:::
+
+| Enhancement | Engine bit | What it does | What you gain |
+| --- | --- | --- | --- |
+| `parallel_verified_streaming` | 60 | Hashes each extent on the I/O lane that read it, while the next extent loads and the stage computes | Hashing no longer waits in line with compute |
+| `batched_direct_storage_io` | 61 | Submits two neighboring extents to the operating system as one batch | Less submission work per byte, on disks where the batch is faster |
+| `verified_sweep_scheduling` | 62 | Plans reads, prefetch, and eviction around the extents that consumers share | Fewer repeated reads and hashes, and data that's costly to reload stays in memory longer |
+| `selective_streaming_layouts` | 63 | Reads two neighboring extents of the original file as one larger read | Fewer reads, with no second copy of the model on disk |
+
+An extent is a block of the model file with its own SHA-256 digest. FDC picks its size from a storage probe when the worker starts.
+
+None of this raises your SSD's read speed, which is still the limit.
+
+### When they apply
+
+On by default means permitted by default. These enhancements don't turn streaming on. They apply only to a stage that streams, which takes one of these:
+
+- `streaming_weight_residency` is on, and the model is a Llama or Qwen3.5 model.
+- An MoE residency feature, such as `moe_expert_caching`, is active.
+- The stage hosts MoE experts for other workers, with `uncached_direct_weight_io` on.
+
+Those features are off by default, so a worker with no overrides doesn't stream. To stream a dense model with all four enhancements permitted, turn on streaming in `worker.toml`:
+
+```toml
+performance_enhancements_add = ["streaming_weight_residency", "uncached_direct_weight_io"]
+```
+
+`batched_direct_storage_io` needs `uncached_direct_weight_io`. Without it, the worker still starts, and the batch path reports `Disabled`. The other three work with buffered or uncached reads.
+
+A stage that fits in memory pays nothing for these defaults. It creates no streaming store, runs no comparison, and reserves no extra memory. If your config can't stream at all, the worker doesn't probe native storage backends either.
+
+### What each one does
+
+**`parallel_verified_streaming`** hashes on the lane that completed the read, so the check overlaps with prefetch and compute. It needs a storage queue deeper than 1. A verified result belongs to one scan of one file, so it can't vouch for bytes from another scan. Expect higher CPU use while it runs, because hashing and compute happen at the same time.
+
+**`batched_direct_storage_io`** uses the native path for your platform:
+
+| Platform | Native batch path | Detected, but not used for reads |
+| --- | --- | --- |
+| macOS 13 or later | `MTLIOCommandQueue` | None |
+| Linux | `io_uring` with registered files and fixed buffers | NVIDIA GDS (`cuFile`) |
+| Windows | Overlapped, unbuffered `ReadFile` | DirectStorage |
+
+DirectStorage and GDS are discovery seams only. FDC can find their libraries, but no read goes through them yet, and finding them doesn't mark them as available. On every platform, data still passes through host memory instead of going straight to GPU memory.
+
+When the worker starts, it compares native pairs with two ordinary reads running at once, on the disk that holds your artifact cache. It hashes every byte both ways, and a result counts only when the operating system's physical-read counter matches the bytes read. Each stage then repeats the comparison on its own file.
+
+**`verified_sweep_scheduling`** counts each shared extent once, and reuses a verified extent that's still in memory instead of reading and hashing it again. When memory runs short, it weighs how long each extent would take to read and verify again. For MoE speculation with `moe_front_pass_prediction`, it also prices the draft width: the extra expert reads, the cost of a rejected draft, and the request's deadline. FDC measures it against a matched baseline, which makes the same reads from the same warm state.
+
+**`selective_streaming_layouts`** reads pairs through `CoDemandPack::raw_pairs`, a view over the original model file that's tied to the current scan. A stage uses either this or native batching, whichever measured faster. It has three limits today:
+
+- **No separate pack files.** The runtime can accept one if every descriptor matches the trusted scan and the pack measured faster, but FDC doesn't include a pack builder yet.
+- **Q and K tensors are still read.** Skipping them is deferred until the native graph can prove it's in a terminal state, with no continuation or KV owed.
+- **No CPU zstd compression.** It was slower than raw reads on all nine real GGUF tensors in the [prototype](#prototype-measurements).
+
+### How FDC picks and falls back
+
+Before a streaming stage goes live, the worker times each permitted enhancement against the best combination so far. It uses the stage's own file, queue, and verifier, and reads up to three extents. An enhancement is selected only if it's faster. The comparison needs temporary host memory for about six extents. If that doesn't fit, FDC skips it and loads the stage without the enhancements.
+
+- **Integrity checks never relax.** Every extent read from disk has to pass SHA-256 before its bytes are used. A mismatch fails the read.
+- **A path that fails is withdrawn.** If a batch or paired read fails, FDC stops using that enhancement for the life of the prepared stage and carries on with ordinary verified reads. Running out of spare memory or cancelling a read doesn't withdraw it.
+- **Measurements expire.** They last for the session lease time that was left when the stage was prepared. After that, the stage uses ordinary verified reads and reports `Stale`. A later calibration run measures again. It brings the previous set back only if every member wins again, and it never adds an enhancement.
+
+### Turn them off
+
+To remove one and keep your other defaults, name it in `worker.toml`:
+
+```toml
+performance_enhancements_remove = ["batched_direct_storage_io"]
+```
+
+To remove all four:
+
+```toml
+performance_enhancements_remove = [
+  "parallel_verified_streaming",
+  "batched_direct_storage_io",
+  "verified_sweep_scheduling",
+  "selective_streaming_layouts",
+]
+```
+
+`performance_enhancements = []` turns off every worker enhancement, including the ones that have nothing to do with streaming. These names only go in `worker.toml`. Control refuses to start if `control.toml` lists one.
+
+### Check what a stage selected
+
+`fdcctl` comes with the host package. Point `--config` at your context's `client.toml`, then ask about a worker or a whole deployment. `fdc host status` prints worker IDs, and `fdc models` prints deployment IDs.
+
+```sh
+fdcctl --config ~/.fdc/contexts/default/client.toml worker get WORKER_ID
+fdcctl --config ~/.fdc/contexts/default/client.toml deployment get DEPLOYMENT_ID
+```
+
+Look for lines like these:
+
+```text
+streaming_capability feature=batched_direct_storage_io backend=MacOsMetalIoQueue available=true authorized=true
+streaming feature=batched_direct_storage_io backend=MacOsMetalIoQueue eligible=true selected=true measured_unix_millis=1798858800000 fallback=none
+```
+
+For a worker, `streaming_capability` shows what it can use, and `streaming` shows what each streaming stage selected. For a deployment, FDC combines the stages that report, so `eligible` and `selected` are true only if all of them agree. A stage that fits in memory has no `streaming` lines.
+
+`selected=true` means the path is eligible and has served a read. Otherwise, `fallback` can tell you why:
+
+| `fallback` | What it means |
+| --- | --- |
+| `Disabled` | Your config removed it, or native batching is missing `uncached_direct_weight_io` |
+| `Unavailable` | The backend doesn't work here, or the stage has no native batch plan, for example because batching lost at startup |
+| `Incompatible` | The stage or file can't use it, for example a file shorter than two extents |
+| `Unfunded` | The memory it needs didn't fit |
+| `Unmeasured` | No comparison has finished for this stage |
+| `Slower` | It didn't beat the alternative |
+| `Stale` | Its measurement expired |
+| `Failed` | It failed and was withdrawn |
+
+### Prototype measurements
+
+These numbers tested the ideas in a standalone program. They aren't FDC benchmarks, and no end-to-end FDC speedup has been measured for these enhancements.
+
+The program ran on the CPU of one Apple M1 Max with 32 GiB of RAM, with cold reads from NVMe. The first three rows use `Qwen3-0.6B-Q8_0`. The last uses nine tensors sampled from several GGUF files. Times are medians, and a run counted only when the disk bytes reported by the operating system matched the bytes read.
+
+| Prototype comparison | Baseline | Treatment |
+| --- | ---: | ---: |
+| Read, hash, and copy 268 MB: one reader, then four | 266.1 ms | 99.5 ms |
+| Second output step for two sequences: hashing in order, then overlapped, both with a copy | 357.2 ms | 197.0 ms |
+| Disk bytes per output: separate passes, then one shared pass | 634.3 MB | 317.1 MB |
+| Nine GGUF tensors: raw reads, then CPU zstd | Faster on 9 | Faster on 0 |
+
+Keep these limits in mind:
+
+- Overlapped hashing read the same number of bytes, but raised CPU use from 137% to 250% of one core.
+- The shared-pass saving includes request batching, which FDC could already do.
+- The prototype read files with `pread` only. It says nothing about Metal I/O, `io_uring`, Windows, or GDS.
+- FDC's dense streaming covers Llama and Qwen3.5 models, not Qwen3, so you can't repeat this exact test in FDC.
+
+Each stage's own comparison decides what it uses on your hardware. To see the effect on your requests, [measure the change](#measure-the-change).
 
 ## Skip repeated prompt work
 

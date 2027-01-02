@@ -1239,6 +1239,8 @@ These are the defaults:
 | Worker | `exact_prefix_reuse` and `coalesced_prefix_copy` (once you set a block size), `subfloor_prompt_chunks`, `concurrent_group_sends`, `native_output_handoffs`, `compute_transfer_overlap`, `lossless_activation_coding`, `saved_stage_sizing`, `sparse_penalties`, `overlapped_range_lists`, `value_per_byte_cache_reclaim`, `distributed_moe_experts`, `cross_host_tensor_parallel`, and, on Linux, `linux_gguf_page_cache_release` |
 | Control | `subfloor_prompt_chunks`, `lossless_activation_coding`, `measured_route_windows`, `heterogeneous_placement_search`, `independent_device_contexts`, `measured_placement_selection`, `measured_cut_balance`, `measured_member_search`, `kv_pressure_ranking`, `pipelined_prompt_forecast`, `overlapped_range_lists`, `prefix_hit_scoring`, `power_of_two_work_v1`, `skip_unchanged_reconcile`, and, once you configure it, `forecast_correction` |
 
+On engines newer than v0.4.2, workers also have four [disk-streaming enhancements](#disk-streaming-enhancements) on by default. They do nothing until a worker streams weights from disk.
+
 Everything else stays off until you name it.
 
 **Use the defaults.** Set a block size, which prompt reuse needs:
@@ -1302,3 +1304,43 @@ FDC reuses prompts in whole blocks of `runtime_prefix_block_tokens`. The value h
 If you build from source, `FDC_GGML_BACKENDS` selects the native backends, such as `CPU;BLAS;METAL` on a Mac with those toolchains.
 
 [Execution and tuning](/fdc-cli/models/execution-and-tuning/) explains when each kind of feature pays off, and the [engine performance settings](https://github.com/0markill/fdc/blob/main/docs/performance-configuration.md) cover the details.
+
+### Disk-streaming enhancements
+
+These four worker enhancements apply when a stage reads its weights from disk while it runs. They landed in the engine after v0.4.2. On a v0.4.2 download, leave their names out, because a name the worker doesn't know stops it from starting.
+
+| Name | Engine bit | What you get | What it needs |
+| --- | --- | --- | --- |
+| `parallel_verified_streaming` | 60 | SHA-256 checks run on the lane that finished the read, alongside prefetch and compute | A storage queue deeper than 1 |
+| `batched_direct_storage_io` | 61 | Two neighboring reads go to the operating system as one native batch | `uncached_direct_weight_io`. Without it, the worker starts and the batch path reports `Disabled`. |
+| `verified_sweep_scheduling` | 62 | Shared reads are planned once, and eviction counts the cost of loading data again | Nothing else. Draft-width pricing applies to MoE speculation with `moe_front_pass_prediction`. |
+| `selective_streaming_layouts` | 63 | Two neighboring blocks of the original file are read together, with no second copy on disk | Nothing else. A stage uses this or native batching, whichever measured faster. |
+
+All four are permitted by default, but they don't turn streaming on, and a stage that fits in memory pays nothing for them. Each streaming stage times them first and uses only the ones that are faster.
+
+**Stream a dense model.** This works for Llama and Qwen3.5 models, and keeps all four permitted:
+
+```toml
+performance_enhancements_add = ["streaming_weight_residency", "uncached_direct_weight_io"]
+```
+
+**Opt out of one or more.** Streaming carries on with ordinary verified reads. This removes all four:
+
+```toml
+performance_enhancements_remove = [
+  "parallel_verified_streaming",
+  "batched_direct_storage_io",
+  "verified_sweep_scheduling",
+  "selective_streaming_layouts",
+]
+```
+
+If you also add features, put both lines in the same file. To turn off every worker enhancement, including streaming itself, use the exact empty list on its own:
+
+```toml
+performance_enhancements = []
+```
+
+These names only go in `worker.toml`. Control refuses to start if `control.toml` names one in `performance_enhancements`, `performance_enhancements_add`, or `performance_enhancements_remove`.
+
+See [how each one works, how FDC picks between them, and how to check what a stage selected](/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration).

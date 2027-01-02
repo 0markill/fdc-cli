@@ -23,6 +23,16 @@ Look for `Streaming tool call received`. The same check works with integrations 
 
 If `fdc status` works and the test request fails, check the HTTPS address, certificate, and credentials for the inference API. Then confirm that the endpoint and model support your client’s API format.
 
+## Check disk streaming
+
+On engines newer than v0.4.2, `fdcctl` from the host package shows which [disk-streaming enhancements](/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration) a worker can use and which ones each streaming stage selected:
+
+```sh
+fdcctl --config ~/.fdc/contexts/default/client.toml worker get WORKER_ID
+```
+
+`streaming_capability` lines show what the worker can use, and `streaming` lines show what each streaming stage selected. If one says `selected=false`, its `fallback` value can tell you why, such as `Slower`, `Stale`, or `Unfunded`. A stage that fits in memory has no `streaming` lines. See [what each fallback means](/fdc-cli/models/execution-and-tuning/#check-what-a-stage-selected).
+
 ## OpenTelemetry GenAI
 
 OpenTelemetry is a standard format for metrics, traces, and logs, so FDC can send its data to the monitoring tools you already use. A trace shows each step of one request and how long it took. All of this is off in the config templates that come with FDC.
