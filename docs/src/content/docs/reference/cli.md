@@ -1,6 +1,6 @@
 ---
 title: CLI reference
-description: Syntax and behavior for all 28 top-level FDC commands.
+description: Syntax and behavior for every top-level FDC command.
 ---
 
 Add `--help` to any command, such as `fdc deploy --help`, to see the flags in your installed version. In the examples, replace values such as `DEPLOYMENT_ID` with your own.
@@ -452,7 +452,9 @@ FDC starts the named client with the connection settings for that session. Set u
 fdc run --integration openai-sdk -- python3 ./example.py
 ```
 
-Use `--port` to pick a local port, such as one you saved with `fdc init`. If you omit it, the HTTP launcher uses an available port. Use `fdc run mcp-stdio` to start the built-in MCP server on standard input and output. See [integration setup](/fdc-cli/integrations/).
+Use `--port` to pick a local port, such as one you saved with `fdc init`. If you omit it, the HTTP launcher uses an available port. See [integration setup](/fdc-cli/integrations/).
+
+Use `fdc run mcp-stdio` to start the built-in MCP server on standard input and output. In v0.4.2 it offers `submit_job`. In newer builds it's read-only, and [fdc mcp](#fdc-mcp) has the options for job tools and HTTP.
 
 To let a standalone gateway pick the specialist for each request, add `--gateway` and use a route's name as the model.
 
@@ -461,6 +463,37 @@ fdc run --gateway ./gateway-client.toml codex -- codex --model assistant-auto
 ```
 
 `--gateway` points to a [`gateway-client.toml`](/fdc-cli/reference/configuration/#gateway-client) file with the gateway's address and certificate authority. It doesn't work with `mcp-stdio`. See [how to use the gateway from fdc run](/fdc-cli/networking-and-scale/federation-and-gateway/#use-the-gateway-from-fdc-run).
+
+## fdc mcp
+
+Run FDC's MCP server with more control than `fdc run mcp-stdio` gives you. This command is newer than v0.4.2 and ships in the next CLI release.
+
+```sh
+fdc mcp stdio
+fdc mcp serve --token-file ~/.fdc/mcp.token
+```
+
+`fdc mcp stdio` talks to one client over standard input and output, and supports MCP `2025-06-18` and `2026-07-28`. Without flags, it does the same thing as `fdc run mcp-stdio`.
+
+`fdc mcp serve` answers `POST /mcp` over HTTP for clients that support `2026-07-28`. It runs on macOS and Linux and keeps running until you stop it.
+
+Both commands take these flags:
+
+| Flag | When to use it |
+| --- | --- |
+| `--allow-operator-tools` | Add cluster and job tools to the three read-only ones. Your cluster still checks your role on every call. |
+| `--trust-elicitation` | Collect job approvals through a form in the client when there's no terminal. Needs `--allow-operator-tools`. Use it only with a client that shows you the form. |
+
+`fdc mcp serve` also takes:
+
+| Flag | When to use it |
+| --- | --- |
+| `--token-file <path>` | Required. A file with mode `0600` that holds `ROLE:tls:<certificate-sha256> <token>`. `ROLE` is `discovery`, or `operator` with `--allow-operator-tools`. |
+| `--bind <address:port>` | Listen somewhere other than `127.0.0.1:8765`. Any address that isn't loopback needs TLS, and `0.0.0.0` isn't accepted. |
+| `--allow-origin <origin>` | Let a browser app at this exact origin call the server. Repeat it to allow more. |
+| `--tls-cert <path>`, `--tls-key <path>` | Serve HTTPS. Pass both. The key file needs mode `0600`. |
+
+See [how to create the token file, approve jobs, and fix errors](/fdc-cli/integrations/mcp-stdio/#serve-mcp-over-http).
 
 ## fdc job
 

@@ -26,8 +26,8 @@ export default defineConfig({
         ] },
         { label: 'Integrations', items: [
           { label: 'Integration overview', slug: 'integrations' }, 'integrations/codex',
-          'integrations/claude-code', 'integrations/opencode', 'integrations/deepseek-cli',
-          'integrations/antigravity', 'integrations/mcp-stdio', 'integrations/openai-sdk',
+          'integrations/claude-code', 'integrations/deepseek-harness', 'integrations/opencode',
+          'integrations/deepseek-cli', 'integrations/antigravity', 'integrations/mcp-stdio', 'integrations/openai-sdk',
           'integrations/anthropic-sdk', 'integrations/custom-plugins',
         ] },
         { label: 'Networking and Scale', items: [

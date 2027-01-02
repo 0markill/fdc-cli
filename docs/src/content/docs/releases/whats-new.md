@@ -47,6 +47,25 @@ The last three stay off until you name them in `worker.toml`.
 
 [View the v0.4.2 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.2), or [download it](/fdc-cli/releases/downloads/).
 
+## Unreleased on `0markill/fdc` `main` (`d0d60c42`)
+
+These changes are in the engine and ship in the next tagged CLI release. v0.4.2 is still the latest download. Its 40 assets are signed with Ed25519, and none of them include the changes in this section.
+
+- **Look up models from any MCP client.** `fdc run mcp-stdio` now lists your models and routes and checks whether a model fits. Add `--allow-operator-tools` to `fdc mcp stdio` for cluster status, tuning advice, and background jobs. [Set up the MCP server](/fdc-cli/integrations/mcp-stdio/)
+- **Serve MCP over HTTP.** `fdc mcp serve` listens on loopback by default and needs a token that's tied to your client certificate. Any other address needs TLS. [Serve MCP over HTTP](/fdc-cli/integrations/mcp-stdio/#serve-mcp-over-http)
+- **Approve the exact job.** Each approval covers one submit or cancel, works once, and expires after two minutes. [Approve each job](/fdc-cli/integrations/mcp-stdio/#approve-each-job)
+- **Follow jobs as MCP tasks.** Clients that support MCP `2026-07-28` can track a deadline job as a task and collect its result. [Follow jobs as tasks](/fdc-cli/integrations/mcp-stdio/#follow-jobs-as-mcp-tasks)
+- **Native bundles.** Claude Code and Codex can install FDC as a plugin from a local marketplace folder. There are also bundles for DeepSeek Harness, OpenCode, and Antigravity, and examples for the OpenAI and Anthropic SDKs. [See what's been tested](/fdc-cli/integrations/#find-an-integration)
+- **DeepSeek Harness.** Use your FDC models in `dsh`. Its FDC tools don't load yet because of a bug in the MCP server's tool list. [Set up DeepSeek Harness](/fdc-cli/integrations/deepseek-harness/)
+- **DeepSeek TUI setup.** FDC selects the `openai` provider for you and checks that you have version `0.8.35`. [Use DeepSeek TUI](/fdc-cli/integrations/deepseek-cli/)
+
+The marketplace catalog and its index files aren't signed yet. Release downloads still are.
+
+:::caution[Before you update]
+- **MCP clients that submit jobs:** `fdc run mcp-stdio` becomes read-only. Change the arguments to `["mcp", "stdio", "--allow-operator-tools"]` to keep `submit_job`.
+- **Saved Codex profiles:** FDC now saves to `fdc.config.toml` instead of editing `config.toml`. Run `fdc integrations rollback codex` after you update, then [save the profile again](/fdc-cli/integrations/codex/#save-it-permanently-optional).
+:::
+
 ## Also in v0.4.1
 
 FDC v0.4.1 gave you more control over adapters: load them before traffic arrives, call a set by name, and keep your cluster in step with a manifest.

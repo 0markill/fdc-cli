@@ -40,6 +40,44 @@ fdc integrations rollback claude-code
 
 Look for `Managed settings restored`. If a setting changed after FDC wrote it, see [config recovery](/fdc-cli/integrations/#recover-a-config-edit).
 
+On builds newer than v0.4.2, FDC respects `CLAUDE_CONFIG_DIR`. If you set it, FDC saves to `settings.json` in that directory and passes the variable to Claude Code.
+
+## Add the FDC plugin
+
+The native plugin gives Claude Code FDC's [MCP server](/fdc-cli/integrations/mcp-stdio/) and four skills. It's newer than v0.4.2, so you need an `fdc` build from `main`.
+
+First, [build a local marketplace folder](/fdc-cli/integrations/#build-a-local-marketplace). Then add it and install the plugin:
+
+```sh
+claude plugin marketplace add "$HOME/fdc-marketplace"
+claude plugin install fdc@fdc-official-marketplace
+```
+
+Look for `Successfully installed plugin`. To try the plugin for one session instead, pass its folder when you start Claude Code:
+
+```sh
+claude --plugin-dir "$HOME/fdc-marketplace/integrations/claude-code"
+```
+
+| Skill | What it does |
+| --- | --- |
+| `/fdc:models` | Shows your models and routes, and which are ready |
+| `/fdc:fit` | Checks whether a model fits at the context length you want |
+| `/fdc:advise` | Summarizes tuning advice. Needs operator tools. |
+| `/fdc:jobs` | Checks on background jobs, and submits or cancels one when you ask. Needs operator tools. |
+
+Claude Code can use the first two on its own. The last two run only when you type them. The plugin's server is read-only, so add a second server to use them:
+
+```sh
+claude mcp add --scope user fdc-operator -- fdc mcp stdio --allow-operator-tools
+```
+
+You still [approve each job](/fdc-cli/integrations/mcp-stdio/#approve-each-job) before FDC submits or cancels it.
+
+To remove the plugin, run `claude plugin uninstall fdc@fdc-official-marketplace`.
+
+The plugin passes Claude Code `2.1.358`'s strict validator, installs, and registers its tools. It's licensed under Apache-2.0 or MIT.
+
 <a id="verify-the-protocol"></a>
 
 ## Check that it works
@@ -74,6 +112,7 @@ live_probe_fixture = "claude-messages-tool-turn.json"
 rollback_fields = ["env.ANTHROPIC_BASE_URL", "model"]
 
 [detection]
+config_path = "~/.claude"
 binary = "claude"
 
 [env_injection]

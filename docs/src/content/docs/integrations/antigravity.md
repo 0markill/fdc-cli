@@ -3,7 +3,7 @@ title: Antigravity
 description: Configure and verify the Antigravity integration for FDC.
 ---
 
-Use **Antigravity** to submit FDC background jobs from the IDE through the Model Context Protocol (MCP).
+Connect **Antigravity** to FDC through the Model Context Protocol (MCP), so its agent can work with your models from the IDE.
 
 <a id="start-a-session"></a>
 
@@ -30,6 +30,16 @@ fdc run antigravity
 
 FDC saves the `mcpServers.fdc` entry and prints the change. When Antigravity uses that entry, it starts the server with `fdc run mcp-stdio`.
 
+What the agent can do depends on your version of FDC. In v0.4.2, it can submit background jobs. In newer builds, this entry is read-only, and the agent can look up models and routes and check whether a model fits.
+
+To use [cluster and job tools](/fdc-cli/integrations/mcp-stdio/#allow-cluster-and-job-tools) on a newer build, add a second entry next to `fdc`. If you leave the `fdc` entry as it is, rollback keeps working.
+
+```json
+"fdc-operator": { "command": "fdc", "args": ["mcp", "stdio", "--allow-operator-tools"] }
+```
+
+Submitting or cancelling a job also needs a way to [approve it](/fdc-cli/integrations/mcp-stdio/#approve-each-job). That hasn't been confirmed inside Antigravity yet.
+
 <a id="roll-back-managed-fields"></a>
 
 Undo the registration with this command.
@@ -44,29 +54,21 @@ Look for `Managed settings restored`. If you edited the server entry after FDC w
 
 ## Check that it works
 
-Check whether FDC can load your local network settings and find the plugin.
+Check that FDC can load your network settings and that its MCP server answers.
 
 ```sh
-fdc doctor --integration antigravity
+fdc doctor --integration antigravity --live
 ```
 
-Look for `antigravity · McpStdio` in the output. For a live check, send the server the same opening message an MCP client sends.
-
-```sh
-printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' | fdc run mcp-stdio
-```
-
-Look for `"name":"fdc"` under `serverInfo` and a `tools` entry under `capabilities`.
-
-:::note
-The live doctor check is for HTTP APIs. Use the handshake above in place of `fdc doctor --integration antigravity --live --model my-model`.
-:::
+Look for `MCP initialize succeeded (local handler)`. This check runs on your machine and doesn't open Antigravity. To check the IDE itself, ask its agent to list your FDC models.
 
 ## Details & plugin manifest
 
 To preview the integration without writing settings, run `fdc init --integration antigravity`.
 
-Antigravity talks to the server over standard input and output. You approve each job before FDC submits it. See [MCP stdio](/fdc-cli/integrations/mcp-stdio/) for how the server works.
+Antigravity talks to the server over standard input and output. See [MCP server](/fdc-cli/integrations/mcp-stdio/) for how it works.
+
+Newer builds also have a native bundle in `integrations/antigravity`. It has the same server entry, a skill for finding models, and a rule that points the agent to the `ui://fdc/status` view. The bundle passes FDC's offline checks but hasn't been confirmed inside Antigravity yet.
 
 <a id="shipped-manifest"></a>
 
@@ -82,6 +84,7 @@ live_probe_fixture = "mcp-initialize"
 rollback_fields = ["mcpServers.fdc"]
 
 [detection]
+config_path = "~/.gemini/config/mcp_config.json"
 binary = "antigravity"
 
 [env_injection]

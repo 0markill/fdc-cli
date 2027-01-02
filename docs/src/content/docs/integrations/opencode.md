@@ -44,6 +44,12 @@ fdc integrations rollback opencode
 
 Look for `Managed settings restored`. If a setting changed after FDC wrote it, see [config recovery](/fdc-cli/integrations/#recover-a-config-edit).
 
+## Keep the model list current
+
+FDC's native bundle for OpenCode is a local plugin in `integrations/opencode`. When OpenCode starts through `fdc run opencode`, the plugin asks FDC which models are available and hides any saved `fdc` models that aren't. It doesn't add new ones, so save each model with the command above first. Restart OpenCode to refresh the list.
+
+The bundle is newer than v0.4.2 and targets `@opencode/plugin` `2.7.0`. It passes FDC's offline checks but hasn't been confirmed inside OpenCode yet.
+
 <a id="verify-the-protocol"></a>
 
 ## Check that it works
@@ -83,6 +89,7 @@ rollback_fields = [
 ]
 
 [detection]
+config_path = "~/.config/opencode"
 binary = "opencode"
 
 [env_injection]

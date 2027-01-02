@@ -21,7 +21,7 @@ FDC opens Codex with a local API URL and a temporary key for this session. Choos
 
 ## Save it permanently (optional)
 
-Save a named profile called `fdc` in `~/.codex/config.toml` so you can reuse your model and connection settings. Replace `my-model` with the model's public name. Use the same local port when you save the profile and when you launch Codex.
+Save a named profile called `fdc` so you can reuse your model and connection settings. Replace `my-model` with the model's public name. Use the same local port when you save the profile and when you launch Codex.
 
 ```sh
 fdc init --integration codex --write-config --model my-model --port 8765
@@ -29,6 +29,19 @@ fdc run codex --port 8765 -- codex --profile fdc
 ```
 
 The first command prints the settings FDC wrote. The second opens Codex with the saved profile and supplies its temporary key.
+
+Where the profile goes depends on your version of FDC:
+
+| FDC version | File | Settings |
+| --- | --- | --- |
+| v0.4.2 | `~/.codex/config.toml` | Under `[profiles.fdc]` |
+| Newer than v0.4.2 | `$CODEX_HOME/fdc.config.toml`, or `~/.codex/fdc.config.toml` by default | `model` and `model_provider` at the top level |
+
+Newer builds leave your `config.toml` alone.
+
+:::caution[Updating from v0.4.2 or earlier]
+If you saved a profile with an older version, run `fdc integrations rollback codex` once after you update. Then save it again with the command above. FDC won't write the new profile until the old one is rolled back.
+:::
 
 <a id="roll-back-managed-fields"></a>
 
@@ -39,6 +52,30 @@ fdc integrations rollback codex
 ```
 
 Look for `Managed settings restored`. If a setting changed after FDC wrote it, see [config recovery](/fdc-cli/integrations/#recover-a-config-edit).
+
+## Add the FDC plugin
+
+The native plugin gives Codex FDC's [MCP server](/fdc-cli/integrations/mcp-stdio/) and a skill for looking up models and checking fit. It's newer than v0.4.2, so you need an `fdc` build from `main`.
+
+First, [build a local marketplace folder](/fdc-cli/integrations/#build-a-local-marketplace). Then add it and install the plugin:
+
+```sh
+codex plugin marketplace add "$HOME/fdc-marketplace"
+codex plugin add fdc@fdc-official-marketplace
+codex mcp list
+```
+
+Look for `fdc` with the arguments `run mcp-stdio` and the status `enabled`.
+
+The plugin's server is read-only. To let Codex read tuning advice and manage background jobs, add a second server. You still [approve each job](/fdc-cli/integrations/mcp-stdio/#approve-each-job).
+
+```sh
+codex mcp add fdc-operator -- fdc mcp stdio --allow-operator-tools
+```
+
+To remove the plugin, run `codex plugin remove fdc@fdc-official-marketplace`.
+
+The plugin installs and registers its tools in Codex `0.180.0`.
 
 <a id="verify-the-protocol"></a>
 
@@ -60,6 +97,8 @@ To preview the integration without writing settings, run `fdc init --integration
 
 Codex uses the OpenAI Responses API. FDC gives Codex a local URL ending in `/v1` through `OPENAI_BASE_URL` and a temporary key through `OPENAI_API_KEY`. The saved profile reads its key from that same variable.
 
+This is the manifest on `main`. In v0.4.2, `path` is `~/.codex/config.toml`, and the first two rollback fields start with `profiles.fdc.`.
+
 <a id="shipped-manifest"></a>
 
 <details><summary>View plugin manifest (integration.toml)</summary>
@@ -72,8 +111,8 @@ category = "harness"
 protocol = "openai_responses"
 live_probe_fixture = "codex-responses-turn.json"
 rollback_fields = [
-  "profiles.fdc.model_provider",
-  "profiles.fdc.model",
+  "model_provider",
+  "model",
   "model_providers.fdc.name",
   "model_providers.fdc.base_url",
   "model_providers.fdc.env_key",
@@ -81,6 +120,7 @@ rollback_fields = [
 ]
 
 [detection]
+config_path = "~/.codex"
 binary = "codex"
 
 [env_injection]
@@ -89,7 +129,7 @@ OPENAI_API_KEY = "session_token"
 
 [config_transform]
 kind = "codex_profile"
-path = "~/.codex/config.toml"
+path = "~/.codex/fdc.config.toml"
 provider = "fdc"
 wire_api = "responses"
 ```

@@ -35,9 +35,12 @@ This plugin starts your client with a local API address and temporary key. The c
 - Set `protocol` to the API your client speaks. Choose `openai_responses` for OpenAI Responses, `openai_chat` for Chat Completions, `anthropic_messages` for Anthropic Messages, or `mcp_stdio` for MCP over standard input and output.
 - Set `detection` to `mode = "explicit"` to have users select the plugin by ID. If you declare a binary instead, FDC can look for it on PATH without launching it.
 - Use the environment variable names and value sources from the schema. Choose a built-in `config_transform`. If it writes client settings, copy the exact list of fields it can undo into `rollback_fields`.
+- Leave out variables that change how programs load or run. FDC refuses a manifest that sets names such as `PATH`, `HOME`, `NODE_OPTIONS`, `HTTPS_PROXY`, or anything starting with `LD_`. Builds newer than v0.4.2 also refuse `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `DSH_HOME`, and `DEEPSEEK_PROVIDER`, which FDC manages for its own integrations.
 - For `live_probe_fixture`, give a JSON filename without directories or use `mcp-initialize`. The HTTP doctor check chooses its request from the protocol. The filename serves as metadata.
 
 Validate the parsed TOML against the [version 1 manifest schema](https://github.com/0markill/fdc-cli/blob/main/plugins/schema/integration-manifest.v1.json). FDC also checks the manifest when it loads the plugin.
+
+A manifest only describes a connection. FDC never runs your client while it lists, detects, or inspects plugins. It starts your client when you use `fdc run`.
 
 ## Install and test
 
@@ -83,3 +86,7 @@ fdc integrations remove local-client
 ```
 
 FDC reports `Integration removed` and deletes `~/.fdc/plugins/local-client/integration.toml`.
+
+## Share your plugin
+
+Send people the manifest file, and they can install it with `fdc integrations install`. Manifests aren't signed, so ask them to read it first. FDC's own [marketplace catalog](/fdc-cli/integrations/#build-a-local-marketplace) isn't signed yet either.

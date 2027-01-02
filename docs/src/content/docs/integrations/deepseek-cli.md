@@ -3,19 +3,21 @@ title: DeepSeek TUI
 description: Configure and verify the DeepSeek TUI integration for FDC.
 ---
 
-Use **DeepSeek TUI** with your FDC models for a single terminal session.
+Use **DeepSeek TUI** with your FDC models for a single terminal session. This page is for the `deepseek` command. If yours is `dsh`, see [DeepSeek Harness](/fdc-cli/integrations/deepseek-harness/).
 
 <a id="start-a-session"></a>
 
 ## Quick start (zero config changes)
 
-Use DeepSeek TUI version `0.8.35` with its `openai` provider. Make sure `deepseek` is on your PATH and [connect FDC to your model API](/fdc-cli/integrations/#connect-the-active-context).
+Use DeepSeek TUI version `0.8.35`. Make sure `deepseek` is on your PATH and [connect FDC to your model API](/fdc-cli/integrations/#connect-the-active-context).
 
 ```sh
 fdc run deepseek-cli
 ```
 
-FDC opens DeepSeek TUI with a local API URL and a temporary key. Use the `openai` provider and select your model by its public name.
+FDC opens DeepSeek TUI with a local API URL and a temporary key. Select your model by its public name.
+
+On v0.4.2, choose the `openai` provider yourself. Newer builds set `DEEPSEEK_PROVIDER=openai` for you. They also check the version when you run `fdc run` or `fdc doctor`, and stop with `DeepSeek TUI requires version 0.8.35` if yours is different.
 
 <a id="config-and-rollback"></a>
 
@@ -41,7 +43,9 @@ Look for `Streaming tool call received`. To check DeepSeek TUI itself, send a pr
 
 To preview the integration without writing settings, run `fdc init --integration deepseek-cli`.
 
-Discovery looks for the `deepseek` executable on PATH. Check the installed version separately. FDC sets `OPENAI_BASE_URL` to a local URL ending in `/v1` and puts a temporary key in `OPENAI_API_KEY`.
+Discovery looks for the `deepseek` executable on PATH without running it. On v0.4.2, check the version yourself with `deepseek --version`. FDC sets `OPENAI_BASE_URL` to a local URL ending in `/v1` and puts a temporary key in `OPENAI_API_KEY`.
+
+There's no native bundle for DeepSeek TUI. The connection passes FDC's offline checks but hasn't been confirmed inside the app yet.
 
 <a id="shipped-manifest"></a>
 
