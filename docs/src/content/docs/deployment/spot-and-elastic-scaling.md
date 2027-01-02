@@ -80,6 +80,30 @@ All three settings are required, and a misspelled key stops the worker from star
 
 The HTTP probe sends no custom headers, which EC2's IMDSv2 and GCP's metadata server both require. On those clouds, have a small watcher write the notice file.
 
+### GPU drivers and backends on spot instances
+
+FDC doesn't install GPU drivers, so put them in the cloud base image, AMI, or container runtime. That could be an NVIDIA GPU AMI with the driver and CUDA runtime support, a ROCm image for AMD, or an image with the Intel GPU runtime. v0.4.2 has no `hip` or `sycl` bundle, so its AMD and Intel nodes need a Vulkan driver. [See the bundles for each target](/fdc-cli/releases/downloads/#backend-bundles).
+
+**Every node has the same GPU type.** Build the exact backend into the worker image, so nodes don't download it at boot. Name the backend instead of using `auto`, which checks the machine that builds the image.
+
+```sh
+sh ./install.sh --components host --backends cuda12
+```
+
+If the image already has the host package, run `fdc host install-backends --backends cuda12` instead.
+
+**The pool mixes NVIDIA, AMD, Intel, or CPU-only nodes.** You have two options:
+
+- **Build them all in.** List every backend the pool needs, such as `--backends cuda12,vulkan`. They install side by side.
+- **Choose at boot.** Run this in your boot step, before `fdc host start`. Each node attaches only the bundles that match its own GPUs and drivers. Point it at the release on your [mirror](/fdc-cli/deployment/hosting-these-docs/#release-mirror) that matches the host in your image.
+
+```sh
+fdc host install-backends --backends auto \
+  --release-url https://mirror.example.org/releases/download/v0.4.2
+```
+
+Either way, each node probes its hardware and reports its real memory and qualified accelerators when it joins. If a GPU is temporarily unreadable, the node retries it. [See how FDC handles mixed GPUs](/fdc-cli/networking-and-scale/hosts-and-hardware/#multi-gpu-and-mixed-hardware).
+
 ### Turn on checkpoints
 
 Checkpoints are off until you configure them. To resume on a different machine, save them to an S3-compatible bucket that every worker can reach. Add this to each `worker.toml`:

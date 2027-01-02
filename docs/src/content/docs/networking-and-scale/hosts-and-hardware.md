@@ -116,3 +116,21 @@ fdc host stop
 ```
 
 Both act on the host that `fdc create --model` set up in your active context. For a host started from your own file, add `--config ./config/host.toml`.
+
+## Multi-GPU and mixed hardware
+
+One machine can mix GPUs from different vendors. Take a desktop with NVIDIA, AMD, and Intel GPUs and 32 GB of system RAM. FDC attaches the [matching backend bundles](/fdc-cli/getting-started/installation/#gpu-drivers-and-backend-bundles) side by side, then works out what each device can hold. The [bundles you can get](/fdc-cli/releases/downloads/#backend-bundles) depend on your release and target.
+
+**Each card's VRAM counts once.** Two backends can see the same card, such as CUDA and Vulkan on one NVIDIA GPU. FDC matches them by the card's physical PCI identity, so its VRAM isn't counted twice. If one backend's view of a card hasn't qualified, it can't shrink the usable VRAM of a backend that has, and it can't add a memory pool that doesn't exist.
+
+**Discrete GPUs keep VRAM apart from system RAM.** Each discrete GPU has its own VRAM pool. Discrete backends refuse host-RAM fallback modes that FDC can't attribute, so a VRAM allocation can't silently spill into system RAM that FDC hasn't charged for. Integrated GPUs and Apple Silicon share the host RAM pool with CPU layers. On the desktop above, an integrated GPU and any CPU layers would draw from the same 32 GB.
+
+**Each device qualifies on its own.** At startup, every device view from the `vulkan`, `sycl`, and `hip` backends goes through an isolated probe. It checks that memory allocations are accounted for correctly and that results match a CPU reference. FDC places layers on a device only after it passes. On mixed-generation or multi-tile GPUs, each view is tested separately, so compatible cards contribute and unsupported ones stay out.
+
+**Measured performance picks the backend.** When several qualified backends cover the same card, FDC keeps them as alternatives and chooses by measured performance.
+
+To see the GPUs and drivers FDC detected, the architecture matches, the installed bundles, and the status of each probe, run:
+
+```sh
+fdc doctor --backends
+```

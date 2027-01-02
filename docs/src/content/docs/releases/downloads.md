@@ -21,7 +21,25 @@ Find the published archives and checksums on [GitHub Releases](https://github.co
 
 The core download includes `fdc` and its `plugins/` directory. Keep them together when you unpack the archive. You can use the CLI to connect to an existing host without Python or a local inference engine.
 
-To run models on this machine, add the host package. It includes `fdcctl`, the control service, the worker, and `etcd v3.7.1`. Add a matching detached backend bundle (`metal`, `blas`, `vulkan`, or `cuda12`, depending on your target) to enable GPU acceleration; NVIDIA drivers and Vulkan loaders remain host prerequisites. You can also download `fdc-gateway` and `fdc-relay` as standalone services, or `fdc-adapter-tools` for Python tools that work with model adapters.
+To run models on this machine, add the host package. It includes `fdcctl`, the control service, the worker, and `etcd v3.7.1`. For GPU acceleration, add the [backend bundles](#backend-bundles) that match your hardware. You can also download `fdc-gateway` and `fdc-relay` as standalone services, or `fdc-adapter-tools` for Python tools that work with model adapters.
+
+### Backend bundles
+
+Backend bundles are separate from the host package. When you install `host`, the default `--backends auto` selects every bundle that matches your machine and attaches them side by side. [Choose backends yourself](/fdc-cli/getting-started/installation/#gpu-drivers-and-backend-bundles) if you’d rather not use the default.
+
+| Release target | Bundles in v0.4.2 |
+| --- | --- |
+| `aarch64-apple-darwin` | `metal`, `blas` |
+| `x86_64-apple-darwin` | None. The host package runs models on the CPU. |
+| `aarch64-unknown-linux-gnu` | `vulkan`, `cuda12` |
+| `x86_64-unknown-linux-gnu` | `vulkan`, `cuda12` |
+| `x86_64-pc-windows-msvc` | `vulkan`, `cuda12` |
+
+FDC doesn’t install GPU drivers. The NVIDIA driver, Vulkan loader and driver (ICD), ROCm/HIP driver, and Intel Level Zero driver are host prerequisites, so install the ones your GPUs need first.
+
+The v0.4.2 `cuda12` and `vulkan` bundles passed archive and signature checks, but runtime tests on physical GPUs are still open. [See the v0.4.2 notes](/fdc-cli/releases/whats-new/#all-5-targets-and-detached-gpu-bundles).
+
+**Not in v0.4.2:** `hip` (ROCm) and `sycl` (Intel oneAPI) for Linux x86-64. The release tooling can already package both for upcoming releases, with multipart archives for large vendor runtimes. Before either is published, it still needs builds against the external Linux SDKs and qualification on physical GPUs.
 
 ## Verify before installing
 

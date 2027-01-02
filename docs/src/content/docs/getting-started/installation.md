@@ -30,6 +30,54 @@ On Windows, save [install.ps1](https://raw.githubusercontent.com/0markill/fdc-cl
 
 Next, [run a model on your computer](/fdc-cli/getting-started/quickstart/). If you want FDC to start as a background service on Linux, see [running FDC with systemd](/fdc-cli/deployment/linux-systemd/).
 
+### GPU drivers and backend bundles
+
+FDC doesn’t install kernel or display drivers. Install your GPU vendor’s driver before you add the host:
+
+- **NVIDIA:** the CUDA driver.
+- **AMD:** the ROCm/HIP driver, or a Vulkan driver (ICD).
+- **Intel:** the Level Zero driver, or a Vulkan driver.
+- **Apple:** nothing to install. Metal is built into macOS.
+
+FDC’s own GPU support comes in signed `ggml` backend bundles. When you install `host`, both installers default to `--backends auto` (`-Backends auto` in PowerShell, or `FDC_BACKENDS=auto` for either one). FDC then checks your machine for:
+
+- its GPUs
+- the driver libraries installed in the OS
+- each GPU’s architecture: the CUDA compute capability for NVIDIA, the `gfx*` target reported by KFD for AMD, and the PCI ID or portable `spir64` target for Intel
+
+It downloads every compatible bundle in the release and attaches them side by side. A machine with an NVIDIA GPU can get `cuda12` alongside `vulkan`. A Linux host with NVIDIA, AMD, and Intel GPUs can get `cuda12`, `hip`, and `sycl` when the release includes those bundles. v0.4.2 doesn’t include `hip` or `sycl`. [See the bundles for each target](/fdc-cli/releases/downloads/#backend-bundles).
+
+To choose for yourself, pass a comma-separated list, or use `none` or `cpu` to add no GPU support. On macOS or Linux, the option is `--backends`. This example is for a Linux machine:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/0markill/fdc-cli/main/install.sh | sh -s -- --components host --backends cuda12,vulkan
+```
+
+On Windows, it’s `-Backends`:
+
+```powershell
+.\install.ps1 -Components host -Backends cuda12,vulkan
+```
+
+To change backends later, run one of these and restart the host. Your new choice replaces the backends it has now, so list every one you want to keep.
+
+```sh
+# Download from the release
+fdc host install-backends --backends cuda12,vulkan
+
+# Use a signed bundle you already have, with no network access
+fdc host install-backends --backends auto --offline --bundle-dir ./fdc-release
+
+# Use a backend you built yourself
+fdc host install-backends --backends auto --offline --local-backend ./my-backend
+```
+
+FDC doesn’t check the signature of a `--local-backend`, so only use one you trust. To see the GPUs, drivers, and installed backends FDC found, run:
+
+```sh
+fdc doctor --backends
+```
+
 ## Air-gapped and self-hosted installs
 
 If your computer can reach an internal server, you can download FDC from that server. Put the release files at your [mirror root](/fdc-cli/deployment/hosting-these-docs/#release-mirror) and bring a copy of the installer to the target machine.
