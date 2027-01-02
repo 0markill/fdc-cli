@@ -5,10 +5,6 @@ description: Use your FDC models in DeepSeek Harness (dsh), and add the FDC bund
 
 Use **DeepSeek Harness** (`dsh`) with your local or shared FDC models.
 
-:::note[Newer than v0.4.2]
-This integration is on FDC's `main` branch and ships in the next CLI release. The v0.4.2 download doesn't include it.
-:::
-
 ## Check which DeepSeek tool you have
 
 Two different tools use the DeepSeek name, and each has its own FDC integration.
@@ -66,8 +62,8 @@ fdc run --integration deepseek-harness -- dsh web --patch ./fdc-provider.yml
 
 The bundle adds FDC's [MCP server](/fdc-cli/integrations/mcp-stdio/) to a `dsh` profile, so the agent can look up your models and check whether one fits. It doesn't change which model `dsh` talks to.
 
-:::caution[The FDC tools don't load yet]
-At commit `d0d60c42`, `dsh` `0.2.1-rc.2` installs the bundle and starts the FDC server, then rejects its tool list. FDC's reply leaves out two fields that MCP `2026-07-28` requires, `ttlMs` and `cacheScope`. `dsh` warns `1 entry did not activate` and carries on without the FDC tools. Chatting with your model through the quick start above isn't affected.
+:::note[Tool loading hasn't been retested in `dsh`]
+`dsh` `0.2.1-rc.2` used to reject FDC's tool list because it left out two fields that MCP `2026-07-28` requires, `ttlMs` and `cacheScope`. v0.4.3 sends both, and FDC's own tests cover them, but nobody has confirmed the fix inside `dsh` yet. If you see `1 entry did not activate`, the FDC tools didn't load. You can still chat with your model through the quick start above.
 :::
 
 You need `pnpm` on your PATH, because `dsh` uses it to manage plugins. [Build a local marketplace folder](/fdc-cli/integrations/#build-a-local-marketplace), then add the bundle to the profile you use:
@@ -79,7 +75,7 @@ dsh --profile web --dump-config
 
 Look for `@fdc/deepseek-harness` near the end of the output. `dsh` links to the folder instead of copying it, so leave it where it is.
 
-The bundle is a small Cordis plugin. Its `cordis.patch.yml` adds one entry named `fdc`, which uses `@deepseek-ai/dsh-mcp-client` to start `fdc run mcp-stdio`. Once the tools load, they're named `mcp__fdc__list_models`, `mcp__fdc__list_routes`, and `mcp__fdc__preview_model`.
+The bundle is a small Cordis plugin. Its `cordis.patch.yml` adds one entry named `fdc`, which uses `@deepseek-ai/dsh-mcp-client` to start `fdc run mcp-stdio`. The tools are named `mcp__fdc__list_models`, `mcp__fdc__list_routes`, and `mcp__fdc__preview_model`.
 
 To remove it:
 

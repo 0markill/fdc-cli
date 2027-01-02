@@ -134,9 +134,18 @@ See which network you’re using, how many workers are connected, and which depl
 
 ```sh
 fdc status
+fdc status --watch
 ```
 
-Look for `Connected workers` and the number of `ready groups` next to each deployment. This command uses your active context by default.
+Look for `Active worker sessions` and the number of `ready groups` next to each deployment. If something is holding a deployment back, it’s listed after `blockers`. This command uses your active context by default.
+
+| Flag | When to use it |
+| --- | --- |
+| `--watch` | Keep refreshing until you press Ctrl-C. |
+| `--interval <seconds>` | Change how long `--watch` waits between snapshots. The default is 5. |
+| `--json` | Print one JSON object per snapshot, for scripts. |
+
+Each snapshot takes at most 10 seconds. If part of the cluster doesn’t answer in time, FDC shows what it has and marks the listing `incomplete`. `Measured links` always reads `unavailable` in this version.
 
 ## fdc doctor
 
@@ -454,7 +463,7 @@ fdc run --integration openai-sdk -- python3 ./example.py
 
 Use `--port` to pick a local port, such as one you saved with `fdc init`. If you omit it, the HTTP launcher uses an available port. See [integration setup](/fdc-cli/integrations/).
 
-Use `fdc run mcp-stdio` to start the built-in MCP server on standard input and output. In v0.4.2 it offers `submit_job`. In newer builds it's read-only, and [fdc mcp](#fdc-mcp) has the options for job tools and HTTP.
+Use `fdc run mcp-stdio` to start the built-in MCP server on standard input and output. It's read-only. For cluster tools, job tools, or HTTP, use [fdc mcp](#fdc-mcp).
 
 To let a standalone gateway pick the specialist for each request, add `--gateway` and use a route's name as the model.
 
@@ -466,7 +475,7 @@ fdc run --gateway ./gateway-client.toml codex -- codex --model assistant-auto
 
 ## fdc mcp
 
-Run FDC's MCP server with more control than `fdc run mcp-stdio` gives you. This command is newer than v0.4.2 and ships in the next CLI release.
+Run FDC's MCP server with more control than `fdc run mcp-stdio` gives you.
 
 ```sh
 fdc mcp stdio
@@ -493,7 +502,7 @@ Both commands take these flags:
 | `--allow-origin <origin>` | Let a browser app at this exact origin call the server. Repeat it to allow more. |
 | `--tls-cert <path>`, `--tls-key <path>` | Serve HTTPS. Pass both. The key file needs mode `0600`. |
 
-See [how to create the token file, approve jobs, and fix errors](/fdc-cli/integrations/mcp-stdio/#serve-mcp-over-http).
+See [which tools, prompts, and resources a client gets](/fdc-cli/integrations/mcp-stdio/#what-a-client-can-do), and [how to create the token file](/fdc-cli/integrations/mcp-stdio/#serve-mcp-over-http).
 
 ## fdc job
 
@@ -570,7 +579,7 @@ FDC verifies the signed manifest and reports the current and available versions.
 | --- | --- |
 | `--check` | Read and verify the manifest and check versions. This takes precedence over `--dry-run` if you pass both. |
 | `--dry-run` | Verify the manifest and see the install directory and selected archives before changing files. |
-| `--version <vX.Y.Z>` | Choose a release tag such as `v0.4.2`. |
+| `--version <vX.Y.Z>` | Choose a release tag such as `v0.4.3`. |
 | `--components <list>` | Include available components, such as `gateway,relay,host,adapter-tools`, separated by commas. |
 | `--backends <list>` | Update the managed host too, and choose its GPU support. Takes the same values as [fdc create](#fdc-create). Without it, FDC keeps the backends you have. |
 | `--release-url <url>` | Use a particular release download directory. The environment fallback is `FDC_RELEASE_URL`. |

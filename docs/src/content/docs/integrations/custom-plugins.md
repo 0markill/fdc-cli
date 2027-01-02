@@ -35,7 +35,7 @@ This plugin starts your client with a local API address and temporary key. The c
 - Set `protocol` to the API your client speaks. Choose `openai_responses` for OpenAI Responses, `openai_chat` for Chat Completions, `anthropic_messages` for Anthropic Messages, or `mcp_stdio` for MCP over standard input and output.
 - Set `detection` to `mode = "explicit"` to have users select the plugin by ID. If you declare a binary instead, FDC can look for it on PATH without launching it.
 - Use the environment variable names and value sources from the schema. Choose a built-in `config_transform`. If it writes client settings, copy the exact list of fields it can undo into `rollback_fields`.
-- Leave out variables that change how programs load or run. FDC refuses a manifest that sets names such as `PATH`, `HOME`, `NODE_OPTIONS`, `HTTPS_PROXY`, or anything starting with `LD_`. Builds newer than v0.4.2 also refuse `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `DSH_HOME`, and `DEEPSEEK_PROVIDER`, which FDC manages for its own integrations.
+- Leave out variables that change how programs load or run. FDC refuses a manifest that sets names such as `PATH`, `HOME`, `NODE_OPTIONS`, `HTTPS_PROXY`, or anything starting with `LD_`. It also refuses `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `DSH_HOME`, and `DEEPSEEK_PROVIDER`, which FDC manages for its own integrations.
 - For `live_probe_fixture`, give a JSON filename without directories or use `mcp-initialize`. The HTTP doctor check chooses its request from the protocol. The filename serves as metadata.
 
 Validate the parsed TOML against the [version 1 manifest schema](https://github.com/0markill/fdc-cli/blob/main/plugins/schema/integration-manifest.v1.json). FDC also checks the manifest when it loads the plugin.

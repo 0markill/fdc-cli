@@ -82,7 +82,7 @@ The HTTP probe sends no custom headers, which EC2's IMDSv2 and GCP's metadata se
 
 ### GPU drivers and backends on spot instances
 
-FDC doesn't install GPU drivers, so put them in the cloud base image, AMI, or container runtime. That could be an NVIDIA GPU AMI with the driver and CUDA runtime support, a ROCm image for AMD, or an image with the Intel GPU runtime. v0.4.2 has no `hip` or `sycl` bundle, so its AMD and Intel nodes need a Vulkan driver. [See the bundles for each target](/fdc-cli/releases/downloads/#backend-bundles).
+FDC doesn't install GPU drivers, so put them in the cloud base image, AMI, or container runtime. That could be an NVIDIA GPU AMI with the driver and CUDA runtime support, a ROCm image for AMD, or an image with the Intel GPU runtime. On Linux, the `cuda12` bundle needs NVIDIA driver `550.54.14` or later. v0.4.3 has no `hip` or `sycl` bundle, so its AMD and Intel nodes need a Vulkan driver. [See the bundles for each target](/fdc-cli/releases/downloads/#backend-bundles).
 
 **Every node has the same GPU type.** Build the exact backend into the worker image, so nodes don't download it at boot. Name the backend instead of using `auto`, which checks the machine that builds the image.
 
@@ -99,7 +99,7 @@ If the image already has the host package, run `fdc host install-backends --back
 
 ```sh
 fdc host install-backends --backends auto \
-  --release-url https://mirror.example.org/releases/download/v0.4.2
+  --release-url https://mirror.example.org/releases/download/v0.4.3
 ```
 
 Either way, each node probes its hardware and reports its real memory and qualified accelerators when it joins. If a GPU is temporarily unreadable, the node retries it. [See how FDC handles mixed GPUs](/fdc-cli/networking-and-scale/hosts-and-hardware/#multi-gpu-and-mixed-hardware).

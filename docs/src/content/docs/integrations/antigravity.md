@@ -30,9 +30,9 @@ fdc run antigravity
 
 FDC saves the `mcpServers.fdc` entry and prints the change. When Antigravity uses that entry, it starts the server with `fdc run mcp-stdio`.
 
-What the agent can do depends on your version of FDC. In v0.4.2, it can submit background jobs. In newer builds, this entry is read-only, and the agent can look up models and routes and check whether a model fits.
+This entry is read-only. The agent can look up models and routes, and check whether a model fits.
 
-To use [cluster and job tools](/fdc-cli/integrations/mcp-stdio/#allow-cluster-and-job-tools) on a newer build, add a second entry next to `fdc`. If you leave the `fdc` entry as it is, rollback keeps working.
+To use [cluster and job tools](/fdc-cli/integrations/mcp-stdio/#allow-cluster-and-job-tools), add a second entry next to `fdc`. If you leave the `fdc` entry as it is, rollback keeps working.
 
 ```json
 "fdc-operator": { "command": "fdc", "args": ["mcp", "stdio", "--allow-operator-tools"] }
@@ -68,7 +68,7 @@ To preview the integration without writing settings, run `fdc init --integration
 
 Antigravity talks to the server over standard input and output. See [MCP server](/fdc-cli/integrations/mcp-stdio/) for how it works.
 
-Newer builds also have a native bundle in `integrations/antigravity`. It has the same server entry, a skill for finding models, and a rule that points the agent to the `ui://fdc/status` view. The bundle passes FDC's offline checks but hasn't been confirmed inside Antigravity yet.
+The [engine source](/fdc-cli/integrations/#build-a-local-marketplace) also has a native bundle in `integrations/antigravity`, which isn't in the release archives. It has the same server entry, a skill for finding models and checking your cluster, and a rule that points the agent to the `ui://fdc/status` view. The bundle passes FDC's offline checks but hasn't been confirmed inside Antigravity yet.
 
 <a id="shipped-manifest"></a>
 

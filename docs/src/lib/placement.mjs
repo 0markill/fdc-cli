@@ -112,6 +112,9 @@ export const PRESETS = {
   },
 };
 
+/** The rig the simulator starts on. */
+export const DEFAULT_PRESET = 'lan';
+
 /**
  * Fill machines in order with contiguous layers. `fit` is how many layers each machine has
  * room for, with the leftovers under `ssd`. `counts` is where each pass reads them from.

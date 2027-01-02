@@ -8,7 +8,7 @@ If a client can’t reach FDC or get a reply, start with your local connection s
 ## Check your connection and model
 
 1. Run `fdc context show` to see which network you’ve selected. Run `fdc doctor` to check your local client configuration. Look for `Client configuration loaded`.
-2. Run `fdc status` to see connected workers and which deployments have workers ready to serve. Use `fdc host status` for worker details and `fdc models` for deployment details.
+2. Run `fdc status` to see active worker sessions and which deployments have workers ready to serve. Add `--watch` to keep it refreshing while you make changes. Use `fdc host status` for worker details and `fdc models` for deployment details.
 3. Run `fdc integrations inspect codex` to see which API format the Codex integration uses. Check that the active context has an HTTPS `api-origin` and a private `api-token`. See [context paths and permissions](/fdc-cli/reference/configuration/#context-and-credentials).
 
 ## Send a test request
@@ -25,7 +25,7 @@ If `fdc status` works and the test request fails, check the HTTPS address, certi
 
 ## Check disk streaming
 
-On engines newer than v0.4.2, `fdcctl` from the host package shows which [disk-streaming enhancements](/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration) a worker can use and which ones each streaming stage selected:
+`fdcctl` from the host package shows which [disk-streaming enhancements](/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration) a worker can use and which ones each streaming stage selected:
 
 ```sh
 fdcctl --config ~/.fdc/contexts/default/client.toml worker get WORKER_ID

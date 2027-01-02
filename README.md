@@ -2,7 +2,7 @@
 
 **Run AI models on hardware you already have.** Start on one computer, add workers on your network, or connect clusters across the internet. FDC can run on a CPU. GPU memory (VRAM) can speed things up.
 
-[![Release v0.4.2](https://img.shields.io/badge/release-v0.4.2-blue)](https://github.com/0markill/fdc-cli/releases/tag/v0.4.2)
+[![Release v0.4.3](https://img.shields.io/badge/release-v0.4.3-blue)](https://github.com/0markill/fdc-cli/releases/tag/v0.4.3)
 [![Docs](https://img.shields.io/badge/docs-read-green)](https://0markill.github.io/fdc-cli/)
 [![License Apache-2.0 / MIT](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-green)](#license)
 
@@ -36,7 +36,7 @@ If the control and worker executables are next to your `fdc` binary, you can sta
 
 If a model doesn’t fit in RAM or VRAM, add a machine, or turn on SSD streaming. A worker then reads the weights from disk as it runs. This works for Llama, Qwen3.5, and mixture-of-experts models. FDC checks every block against its SHA-256 digest before using it.
 
-Four enhancements that landed in the engine after v0.4.2 can overlap that check with reading and compute, batch reads through the operating system, and reuse blocks already in memory. They’re permitted by default, and each streaming stage uses only the ones that measure faster on its own file. Models that fit in memory pay nothing for them, and streaming itself stays opt-in. [See how disk-streaming acceleration works](https://0markill.github.io/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration).
+Workers can also overlap that check with reading and compute, batch reads through the operating system, and reuse blocks already in memory. These four enhancements are permitted by default, and each streaming stage uses only the ones that measure faster on its own file. Models that fit in memory pay nothing for them, and streaming itself stays opt-in. [See how disk-streaming acceleration works](https://0markill.github.io/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration).
 
 ## Supported integrations
 
@@ -71,11 +71,11 @@ docker build -f deploy/docs-container/Dockerfile -t fdc-docs .
 docker run --rm -p 8080:80 -v "$PWD/mirror:/srv/releases:ro" fdc-docs
 ```
 
-In your mirror, put the archives and `SHA256SUMS` in `download/v0.4.2/`. Put the current set in `latest/download/`. To install from the mirror, set `FDC_MIRROR` to a URL such as `https://your-mirror.example/releases`.
+In your mirror, put the archives and `SHA256SUMS` in `download/v0.4.3/`. Put the current set in `latest/download/`. To install from the mirror, set `FDC_MIRROR` to a URL such as `https://your-mirror.example/releases`.
 
 The core download is `fdc-<target>.tar.gz` on macOS and Linux, or `fdc-<target>.zip` on Windows. Keep `plugins/` beside the CLI. Optional archives use `fdc-<component>-<target>` with the same extension. The installers check each archive against `SHA256SUMS` and place optional components under `components/<component>/`. They also put the selected gateway and relay executables beside the CLI.
 
-If you publish releases, copy the final archives and `SHA256SUMS` from `dist-release` into your release assets directory. Run `python3 scripts/dist_sync.py <assets-dir> --version 0.4.2` to update the release index, Homebrew formula, and Scoop manifest. Publish the signed updater manifests with the archives.
+If you publish releases, copy the final archives and `SHA256SUMS` from `dist-release` into your release assets directory. Run `python3 scripts/dist_sync.py <assets-dir> --version 0.4.3` to update the release index, Homebrew formula, and Scoop manifest. Publish the signed updater manifests with the archives.
 
 You can also run your own gateway or relay with the [Kubernetes manifests](deploy/k8s/), or launch the loopback **3D Cluster Walk & Full Observability Showcase** (Apache SkyWalking 11 Horizon 3D + Grafana 34-metric Control Panel + Tempo + Loki) with Tilt:
 

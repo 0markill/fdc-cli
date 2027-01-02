@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   BANDWIDTH,
+  DEFAULT_PRESET,
   GPU_CLASSES,
   INTERCONNECTS,
   MODELS,
@@ -56,6 +57,15 @@ test('two layers too many cost the home setup a full read of the 70B model', () 
   assert.equal(over.fit.ssd, 2);
   assert.ok(passTime(over).total > 6);
   assert.ok(passTime(at(PRESETS.home.ram + 2)).total < 0.2);
+});
+
+test('the simulator starts on the LAN pool, where 70B fits and a pass takes about 47 ms', () => {
+  assert.equal(DEFAULT_PRESET, 'lan');
+  const rig = PRESETS[DEFAULT_PRESET];
+  const plan = place(MODELS['70b'], ['vram', 'unified', 'ram'].map((tier) => ({ tier, capacityGB: rig[tier] })));
+  assert.equal(plan.counts.ssd, 0);
+  const pass = passTime(plan, INTERCONNECTS[rig.interconnect].hopMs / 1000, { vramBw: GPU_CLASSES[rig.gpuClass].bw });
+  assert.equal(Math.round(pass.total * 1000), 47);
 });
 
 test('an oversized MoE reads only the active share of the experts left on the SSD', () => {

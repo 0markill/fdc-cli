@@ -40,11 +40,11 @@ fdc integrations rollback claude-code
 
 Look for `Managed settings restored`. If a setting changed after FDC wrote it, see [config recovery](/fdc-cli/integrations/#recover-a-config-edit).
 
-On builds newer than v0.4.2, FDC respects `CLAUDE_CONFIG_DIR`. If you set it, FDC saves to `settings.json` in that directory and passes the variable to Claude Code.
+If you set `CLAUDE_CONFIG_DIR`, FDC saves to `settings.json` in that directory and passes the variable to Claude Code.
 
 ## Add the FDC plugin
 
-The native plugin gives Claude Code FDC's [MCP server](/fdc-cli/integrations/mcp-stdio/) and four skills. It's newer than v0.4.2, so you need an `fdc` build from `main`.
+The native plugin gives Claude Code FDC's [MCP server](/fdc-cli/integrations/mcp-stdio/) and seven skills. It needs FDC v0.4.3 or later.
 
 First, [build a local marketplace folder](/fdc-cli/integrations/#build-a-local-marketplace). Then add it and install the plugin:
 
@@ -63,10 +63,13 @@ claude --plugin-dir "$HOME/fdc-marketplace/integrations/claude-code"
 | --- | --- |
 | `/fdc:models` | Shows your models and routes, and which are ready |
 | `/fdc:fit` | Checks whether a model fits at the context length you want |
+| `/fdc:stats` | Reports what's ready. With operator tools, it also covers workers and metrics. |
+| `/fdc:diagnose` | Looks for what's holding a model or route back. It only reads, and finds more with operator tools. |
+| `/fdc:watch` | Opens the [status App](/fdc-cli/integrations/mcp-stdio/#watch-your-cluster-in-the-status-app), or compares text snapshots if Claude Code can't show it |
 | `/fdc:advise` | Summarizes tuning advice. Needs operator tools. |
 | `/fdc:jobs` | Checks on background jobs, and submits or cancels one when you ask. Needs operator tools. |
 
-Claude Code can use the first two on its own. The last two run only when you type them. The plugin's server is read-only, so add a second server to use them:
+Claude Code can use the first four on its own. The last three run only when you type them. The plugin's server is read-only, so add a second server for the operator tools:
 
 ```sh
 claude mcp add --scope user fdc-operator -- fdc mcp stdio --allow-operator-tools

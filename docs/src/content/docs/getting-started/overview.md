@@ -11,7 +11,7 @@ A CPU and system RAM are enough to start. FDC also uses Apple Metal and unified 
 
 When a model is too big for one machine, FDC splits its layers across several. If it still doesn't fit, you can [turn on SSD streaming](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory), which reads the layers from disk for every token, so speed depends on your SSD's read speed. Leave some memory free for the conversation itself.
 
-FDC checks everything it streams against a SHA-256 digest before using it. Engines newer than v0.4.2 can overlap that check with reading and compute, combine neighboring reads, and reuse data that's already in memory. Each part of the model tries these on its own file and keeps only what's faster there. [See how disk-streaming acceleration works](/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration).
+FDC checks everything it streams against a SHA-256 digest before using it. It can overlap that check with reading and compute, combine neighboring reads, and reuse data that's already in memory. Each part of the model tries these on its own file and keeps only what's faster there. [See how disk-streaming acceleration works](/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration).
 
 ## Follow a request
 

@@ -144,6 +144,39 @@ Three more fields only work with LFM3 models. Any other model answers `400` if y
 
 Images, audio, video, file fields, `multiple: true`, and fields FDC doesn't know get `400`. When the model isn't ready or the cluster is busy, you get `503` with `Retry-After`.
 
+## Turn text into speech
+
+Deploy a text-to-speech model to read replies, alerts, or documents aloud on your own machines. These models come as two GGUF files: the language model, and a projector that holds the vocoder, which turns the model's output into sound. Describe the projector with the same [five `mmproj_` lines used for transcription](/fdc-cli/getting-started/use-cases/#transcribe-voice-notes).
+
+Once it's ready, send the text as `input`:
+
+```sh
+curl -sS --cacert ./control-ca.pem \
+  -H "Authorization: Bearer $FDC_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "my-voice", "input": "Your order has shipped."}' \
+  -o speech.wav \
+  https://control.example.org:8443/v1/audio/speech
+```
+
+You get a WAV file. These fields are optional:
+
+| Field | What it does |
+| --- | --- |
+| `voice` | Picks one of the model's voices. `GET /v1/models` lists them under `speech`, along with its languages. |
+| `response_format` | `wav` (default) or `pcm` for raw 16-bit samples |
+| `stream` | Set it to `true` to get audio while the model is still generating |
+| `speed` | Speaks faster or slower |
+| `speaker_ref` | A recording of the voice to copy, sent as a multipart file. Use it only with the speaker's permission. |
+
+Each model supports different fields, and FDC answers `400` if you send one the model can't use. A model that doesn't produce speech answers `501`. When there's no free capacity, you get `503` with `Retry-After`.
+
+FDC recognizes these families: Qwen3 TTS, Pocket TTS, Soprano, LFM3 Audio, Chatterbox, Drama3, Zonos3, YuE2, MiniMax Music 3, Fish S2, Kokoro, TinyVoca, VoxCPM2, and Reverb.
+
+If one worker can't hold both files, FDC can run the whole language model on one worker and the vocoder on another. This is on by default. To keep both on one worker, set [`speech_split_enabled = false`](/fdc-cli/reference/configuration/#control) in `control.toml`. Speech requests never go to an external provider.
+
+`/audio/speech` works the same way. `/tts` also accepts `prompt` instead of `input`, and its `pcm` format is 32-bit float.
+
 ## Drain and remove
 
 Use the deployment ID from `fdc models` to take the model out of service. FDC stops taking new requests for it and gives requests it already accepted time to finish. It removes the deployment record after the drain succeeds. This example gives the drain 30 seconds.

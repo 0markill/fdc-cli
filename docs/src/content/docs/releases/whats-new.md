@@ -1,13 +1,35 @@
 ---
-title: What's new in v0.4.2
-description: All 5 targets including Linux ARM64, detached CUDA 12 and Vulkan bundles, System One decision models, hosted gateway routing, and new opt-in speedups.
+title: What's new in v0.4.3
+description: An MCP server with a status App, a live cluster summary, faster disk streaming, tuning advice, text to speech, and a new NVIDIA driver minimum on Linux.
 ---
 
-FDC v0.4.2 ships all five targets together — including Linux ARM64 and detached `cuda12` and `vulkan` bundles for Windows and Linux — along with System One decision models, hosted gateway routing, and new opt-in prompt and drafting features.
+FDC v0.4.3 lets your coding agent look up models and check your cluster, speeds up reading big models from disk, and suggests settings that fit your traffic. It can also turn text into speech.
 
-## Landed after v0.4.2: disk-streaming acceleration
+:::caution[Before you update]
+- **Update every host together.** v0.4.3 uses a new wire protocol, so control and workers on older versions can't connect to it.
+- **Plan to deploy your models again.** v0.4.3 can't read the worker group records an older version saved. [Undeploy your models](/fdc-cli/models/deploying-models/#drain-and-remove) before you update, then deploy them afterwards.
+- **Check your NVIDIA driver on Linux.** The `cuda12` bundle needs version `550.54.14` or later. Run `nvidia-smi` to see yours.
+- **MCP clients that submit jobs:** `fdc run mcp-stdio` is now read-only. Change the arguments to `["mcp", "stdio", "--allow-operator-tools"]` to keep `submit_job`.
+- **Saved Codex profiles:** FDC now saves to `fdc.config.toml` instead of editing `config.toml`. Run `fdc integrations rollback codex` after you update, then [save the profile again](/fdc-cli/integrations/codex/#save-it-permanently-optional).
+:::
 
-Four worker enhancements for models larger than RAM or VRAM are now in the engine. The v0.4.2 downloads don't include them, so don't add their names to a v0.4.2 config.
+## Work with FDC from your agent
+
+- **Look up models from any MCP client.** `fdc run mcp-stdio` lists your models and routes and checks whether a model fits. Use `fdc mcp stdio --allow-operator-tools` for cluster status, tuning advice, and background jobs. [Set up the MCP server](/fdc-cli/integrations/mcp-stdio/)
+- **See your cluster in the chat.** In clients that support MCP Apps, the status App shows an overview, deployments, workers, and diagnostics. It only reads. [Open the status App](/fdc-cli/integrations/mcp-stdio/#watch-your-cluster-in-the-status-app)
+- **Approve the exact job.** Each approval covers one submit or cancel, works once, and expires after two minutes. [Approve each job](/fdc-cli/integrations/mcp-stdio/#approve-each-job)
+- **Follow jobs as MCP tasks.** Clients that support MCP `2026-07-28` can track a deadline job as a task and collect its result. [Follow jobs as tasks](/fdc-cli/integrations/mcp-stdio/#follow-jobs-as-mcp-tasks)
+- **Serve MCP over HTTP.** `fdc mcp serve` listens on loopback by default and needs a token that's tied to your client certificate. Any other address needs TLS. [Serve MCP over HTTP](/fdc-cli/integrations/mcp-stdio/#serve-mcp-over-http)
+- **Add native bundles.** There are bundles for Claude Code, Codex, DeepSeek Harness, OpenCode, and Antigravity. They aren't in the release archives, so you build them from the engine source, and the marketplace catalog isn't signed yet. [See what's been tested](/fdc-cli/integrations/#find-an-integration)
+- **Use DeepSeek tools.** FDC can start [DeepSeek Harness](/fdc-cli/integrations/deepseek-harness/) (`dsh`). For [DeepSeek TUI](/fdc-cli/integrations/deepseek-cli/), it now selects the `openai` provider and checks that you have version `0.8.35`.
+
+## Watch your cluster in a terminal
+
+`fdc status --watch` keeps the cluster summary on screen while you add a machine or wait for a model to load. Add `--json` to send each snapshot to a script. [See every flag](/fdc-cli/reference/cli/#fdc-status)
+
+## Read big models from disk faster
+
+Four worker enhancements speed up [SSD streaming](/fdc-cli/models/execution-and-tuning/#run-a-model-bigger-than-memory), which runs models larger than RAM or VRAM.
 
 - **Verified reads that overlap compute.** `parallel_verified_streaming` checks each block's SHA-256 digest as soon as it's read, while the next block loads and the model computes.
 - **Native batched reads.** `batched_direct_storage_io` uses `MTLIOCommandQueue` on macOS 13 or later, `io_uring` on Linux, and overlapped unbuffered `ReadFile` on Windows. It needs `uncached_direct_weight_io`.
@@ -16,7 +38,30 @@ Four worker enhancements for models larger than RAM or VRAM are now in the engin
 
 All four are permitted by default, and streaming itself stays opt-in. Each streaming stage times them on its own file and uses only the ones that are faster. A stage that fits in memory pays nothing. No end-to-end FDC speedup has been measured yet. [See how they work and how to turn them off](/fdc-cli/models/execution-and-tuning/#disk-streaming-acceleration)
 
-## All 5 targets and detached GPU bundles
+## Tune your cluster with less editing
+
+- **Get advice that fits your traffic.** `fdc advise` suggests changes and shows what it measured. It can apply live policy changes after a dry run. [Ask FDC what to change](/fdc-cli/models/execution-and-tuning/#ask-fdc-what-to-change)
+- **Change one feature at a time.** `performance_enhancements_add` and `performance_enhancements_remove` keep the rest of the defaults, so you don't have to copy the whole list. [Performance settings](/fdc-cli/reference/configuration/#performance)
+- **Share work as soon as a second machine joins.** A host made with `fdc create --model` sends requests to machines you add with `fdc join`, with no policy edits. [See what create sets up](/fdc-cli/reference/cli/#fdc-create)
+- **Try a setting on live traffic, with a limit.** In `bounded_trials` mode, control compares a change with your current setting and stops at the loss you allow. It's off by default. [Let control run bounded trials](/fdc-cli/reference/configuration/#let-control-run-bounded-trials)
+
+## Turn text into speech
+
+Deploy a text-to-speech model and send text to `POST /v1/audio/speech`. You get WAV or raw PCM back, all at once or as it's generated. If one worker can't hold the whole model, the vocoder can run on another. [Serve a speech model](/fdc-cli/models/deploying-models/#turn-text-into-speech)
+
+## Smaller GPU kernels on Linux
+
+The Linux `cuda12` bundles now compress their GPU kernels with LZ4, which keeps support for eight GPU architectures within the size a Linux library can link. That's why they need the newer driver. FDC doesn't check the driver version for you. [Check what your GPU needs](/fdc-cli/getting-started/installation/#gpu-drivers-and-backend-bundles)
+
+v0.4.3 has the same five targets and backend bundles as v0.4.2. Every archive has a SHA-256 checksum and is listed in a signed manifest. Runtime tests on physical GPUs are still open for `cuda12` and `vulkan`.
+
+[View the v0.4.3 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.3), or [download it](/fdc-cli/releases/downloads/).
+
+## Also in v0.4.2
+
+FDC v0.4.2 added Linux ARM64, separate GPU bundles for Windows and Linux, decision models, and gateway routing across your own clusters.
+
+### All 5 targets and detached GPU bundles
 
 Every release download is verified and Ed25519-signed offline, and every archive stays under 2 GiB with no split parts:
 
@@ -26,45 +71,25 @@ Every release download is verified and Ed25519-signed offline, and every archive
 - **Linux ARM64** (`aarch64-unknown-linux-gnu`): host package + `vulkan` and `cuda12` bundles
 - **Linux x86-64** (`x86_64-unknown-linux-gnu`): host package + `vulkan` and `cuda12` bundles
 
-All three `cuda12` bundles include 174 `ggml-cuda` kernels compiled uncompressed for `sm_61` through `sm_120a`, plus bundled CUDA 12.8.1 runtime libraries (`libcudart`, `libcublas`, `libcublasLt`) and NVIDIA license notices. Your host's NVIDIA driver (`nvcuda.dll` / `libcuda.so.1`) and Vulkan loader (`vulkan-1.dll` / `libvulkan.so.1`) stay host prerequisites and aren't bundled.
+All three `cuda12` bundles include 174 `ggml-cuda` kernels compiled for `sm_61` through `sm_120a`, plus bundled CUDA 12.8.1 runtime libraries (`libcudart`, `libcublas`, `libcublasLt`) and NVIDIA license notices. Your host's NVIDIA driver (`nvcuda.dll` / `libcuda.so.1`) and Vulkan loader (`vulkan-1.dll` / `libvulkan.so.1`) stay host prerequisites and aren't bundled.
 
-All archives passed architecture, export, linkage-closure, checksum, and signature verification. Physical GPU runtime qualification (`cuda12` on Windows/Linux and `vulkan`) runs separately from the build and remains open pending physical GPU test hosts.
+All archives passed architecture, export, linkage-closure, checksum, and signature verification.
 
-## Included in v0.4.2
+### Decision models, routing, and prompt features
 
-These use a new wire protocol version relative to v0.4.1, so update control and workers together.
+These use a different wire protocol from v0.4.1, so the two versions don't connect to each other.
 
 - **Gateway routing across clusters.** Route requests to your own clusters with `fdc run --gateway` and issue scoped gateway tokens with `fdc gateway delegate`. [Connect clusters through a gateway](/fdc-cli/networking-and-scale/federation-and-gateway/)
 - **Decision models.** Deploy a System One model and ask it to choose, score, or judge text through `POST /v1/systemone`. Every answer comes with probabilities. [Serve a decision model](/fdc-cli/models/deploying-models/#serve-a-decision-model)
 - **Decision models for routing.** Point a gateway route at a decision model on your own cluster with an `fdc://` address. It sees only the hints you allow, uses the caller's own permissions, and can say it doesn't know. [Host the decision model](/fdc-cli/networking-and-scale/federation-and-gateway/#host-the-decision-model-on-your-own-cluster)
 - **Stricter private routing.** A private request now skips every decision provider except an `fdc://` one or one on a loopback IP address. `local_decision_provider_id` has to name one of those too, or the gateway refuses the config. [Provider settings](/fdc-cli/reference/configuration/#gateway)
-- **Easier performance toggles.** Use `performance_enhancements_add` and `performance_enhancements_remove` to change individual features without rewriting the full default list. Check cluster-specific suggestions with `fdc advise`. [Execution and tuning](/fdc-cli/models/execution-and-tuning/)
 - **New prompt blocks saved to disk.** `kv_creation_tier_placement` writes a block to the SSD when it's made instead of waiting for it to be reused. [Save new prompt blocks](/fdc-cli/models/execution-and-tuning/#save-new-prompt-blocks-to-disk-right-away)
 - **Drafting on long prompts.** `bounded_draft_kv` keeps a small draft model working after the prompt outgrows its context. [Draft on long prompts](/fdc-cli/models/execution-and-tuning/#draft-on-prompts-longer-than-the-draft-models-context)
 - **Branched EAGLE-3.** `branched_eagle3` guesses several next tokens at once and checks them in one pass. [Try several next tokens](/fdc-cli/models/execution-and-tuning/#try-several-next-tokens-with-eagle-3)
 
 The last three stay off until you name them in `worker.toml`.
 
-[View the v0.4.2 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.2), or [download it](/fdc-cli/releases/downloads/).
-
-## Unreleased on `0markill/fdc` `main` (`d0d60c42`)
-
-These changes are in the engine and ship in the next tagged CLI release. v0.4.2 is still the latest download. Its 40 assets are signed with Ed25519, and none of them include the changes in this section.
-
-- **Look up models from any MCP client.** `fdc run mcp-stdio` now lists your models and routes and checks whether a model fits. Add `--allow-operator-tools` to `fdc mcp stdio` for cluster status, tuning advice, and background jobs. [Set up the MCP server](/fdc-cli/integrations/mcp-stdio/)
-- **Serve MCP over HTTP.** `fdc mcp serve` listens on loopback by default and needs a token that's tied to your client certificate. Any other address needs TLS. [Serve MCP over HTTP](/fdc-cli/integrations/mcp-stdio/#serve-mcp-over-http)
-- **Approve the exact job.** Each approval covers one submit or cancel, works once, and expires after two minutes. [Approve each job](/fdc-cli/integrations/mcp-stdio/#approve-each-job)
-- **Follow jobs as MCP tasks.** Clients that support MCP `2026-07-28` can track a deadline job as a task and collect its result. [Follow jobs as tasks](/fdc-cli/integrations/mcp-stdio/#follow-jobs-as-mcp-tasks)
-- **Native bundles.** Claude Code and Codex can install FDC as a plugin from a local marketplace folder. There are also bundles for DeepSeek Harness, OpenCode, and Antigravity, and examples for the OpenAI and Anthropic SDKs. [See what's been tested](/fdc-cli/integrations/#find-an-integration)
-- **DeepSeek Harness.** Use your FDC models in `dsh`. Its FDC tools don't load yet because of a bug in the MCP server's tool list. [Set up DeepSeek Harness](/fdc-cli/integrations/deepseek-harness/)
-- **DeepSeek TUI setup.** FDC selects the `openai` provider for you and checks that you have version `0.8.35`. [Use DeepSeek TUI](/fdc-cli/integrations/deepseek-cli/)
-
-The marketplace catalog and its index files aren't signed yet. Release downloads still are.
-
-:::caution[Before you update]
-- **MCP clients that submit jobs:** `fdc run mcp-stdio` becomes read-only. Change the arguments to `["mcp", "stdio", "--allow-operator-tools"]` to keep `submit_job`.
-- **Saved Codex profiles:** FDC now saves to `fdc.config.toml` instead of editing `config.toml`. Run `fdc integrations rollback codex` after you update, then [save the profile again](/fdc-cli/integrations/codex/#save-it-permanently-optional).
-:::
+[View the v0.4.2 release on GitHub](https://github.com/0markill/fdc-cli/releases/tag/v0.4.2).
 
 ## Also in v0.4.1
 

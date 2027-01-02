@@ -72,6 +72,9 @@ schema_version = 2
 # performance_enhancements_add = ["pd_disaggregation"]            # Defaults, plus these.
 # performance_enhancements_remove = ["pipelined_prompt_forecast"]  # Defaults, without these.
 
+# speech_split_enabled = true  # Optional. Lets a speech model and its vocoder run on different
+                               # workers. Default true.
+
 # A UUIDv7. Give every control server its own.
 control_node_id = "018f0000-0000-7000-8000-000000000001"
 
@@ -551,6 +554,9 @@ schema_version = 2
 # Optional. Leave both out to get the engine's defaults. See Performance below.
 # performance_enhancements_add = ["pd_disaggregation"]          # Defaults, plus these.
 # performance_enhancements_remove = ["coalesced_prefix_copy"]   # Defaults, without these.
+
+# speech_split_enabled = true  # Optional. Lets this worker run one half of a split speech model.
+                               # Default true.
 
 # A UUIDv7. Give every worker its own. policy.toml picks workers by this ID or by label.
 worker_id = "018f0000-0000-7000-8000-000000000003"
@@ -1239,7 +1245,7 @@ These are the defaults:
 | Worker | `exact_prefix_reuse` and `coalesced_prefix_copy` (once you set a block size), `subfloor_prompt_chunks`, `concurrent_group_sends`, `native_output_handoffs`, `compute_transfer_overlap`, `lossless_activation_coding`, `saved_stage_sizing`, `sparse_penalties`, `overlapped_range_lists`, `value_per_byte_cache_reclaim`, `distributed_moe_experts`, `cross_host_tensor_parallel`, and, on Linux, `linux_gguf_page_cache_release` |
 | Control | `subfloor_prompt_chunks`, `lossless_activation_coding`, `measured_route_windows`, `heterogeneous_placement_search`, `independent_device_contexts`, `measured_placement_selection`, `measured_cut_balance`, `measured_member_search`, `kv_pressure_ranking`, `pipelined_prompt_forecast`, `overlapped_range_lists`, `prefix_hit_scoring`, `power_of_two_work_v1`, `skip_unchanged_reconcile`, and, once you configure it, `forecast_correction` |
 
-On engines newer than v0.4.2, workers also have four [disk-streaming enhancements](#disk-streaming-enhancements) on by default. They do nothing until a worker streams weights from disk.
+Workers also have four [disk-streaming enhancements](#disk-streaming-enhancements) on by default. They do nothing until a worker streams weights from disk.
 
 Everything else stays off until you name it.
 
@@ -1307,7 +1313,7 @@ If you build from source, `FDC_GGML_BACKENDS` selects the native backends, such 
 
 ### Disk-streaming enhancements
 
-These four worker enhancements apply when a stage reads its weights from disk while it runs. They landed in the engine after v0.4.2. On a v0.4.2 download, leave their names out, because a name the worker doesn't know stops it from starting.
+These four worker enhancements apply when a stage reads its weights from disk while it runs.
 
 | Name | Engine bit | What you get | What it needs |
 | --- | --- | --- | --- |

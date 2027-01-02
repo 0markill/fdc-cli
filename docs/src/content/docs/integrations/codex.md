@@ -30,17 +30,10 @@ fdc run codex --port 8765 -- codex --profile fdc
 
 The first command prints the settings FDC wrote. The second opens Codex with the saved profile and supplies its temporary key.
 
-Where the profile goes depends on your version of FDC:
-
-| FDC version | File | Settings |
-| --- | --- | --- |
-| v0.4.2 | `~/.codex/config.toml` | Under `[profiles.fdc]` |
-| Newer than v0.4.2 | `$CODEX_HOME/fdc.config.toml`, or `~/.codex/fdc.config.toml` by default | `model` and `model_provider` at the top level |
-
-Newer builds leave your `config.toml` alone.
+FDC saves the profile in `~/.codex/fdc.config.toml`, or in `$CODEX_HOME/fdc.config.toml` if you set `CODEX_HOME`. It leaves your `config.toml` alone.
 
 :::caution[Updating from v0.4.2 or earlier]
-If you saved a profile with an older version, run `fdc integrations rollback codex` once after you update. Then save it again with the command above. FDC won't write the new profile until the old one is rolled back.
+Older versions saved the profile in `config.toml`. If you have one, run `fdc integrations rollback codex` once after you update. Then save it again with the command above. FDC won't write the new profile until the old one is rolled back.
 :::
 
 <a id="roll-back-managed-fields"></a>
@@ -55,7 +48,7 @@ Look for `Managed settings restored`. If a setting changed after FDC wrote it, s
 
 ## Add the FDC plugin
 
-The native plugin gives Codex FDC's [MCP server](/fdc-cli/integrations/mcp-stdio/) and a skill for looking up models and checking fit. It's newer than v0.4.2, so you need an `fdc` build from `main`.
+The native plugin gives Codex FDC's [MCP server](/fdc-cli/integrations/mcp-stdio/) and a skill for looking up models, checking fit, reading cluster stats, and diagnosing problems. It needs FDC v0.4.3 or later.
 
 First, [build a local marketplace folder](/fdc-cli/integrations/#build-a-local-marketplace). Then add it and install the plugin:
 
@@ -67,7 +60,7 @@ codex mcp list
 
 Look for `fdc` with the arguments `run mcp-stdio` and the status `enabled`.
 
-The plugin's server is read-only. To let Codex read tuning advice and manage background jobs, add a second server. You still [approve each job](/fdc-cli/integrations/mcp-stdio/#approve-each-job).
+The plugin's server is read-only. To let Codex read cluster details and tuning advice, and manage background jobs, add a second server. You still [approve each job](/fdc-cli/integrations/mcp-stdio/#approve-each-job).
 
 ```sh
 codex mcp add fdc-operator -- fdc mcp stdio --allow-operator-tools
@@ -96,8 +89,6 @@ Look for `Streaming tool call received`. To check Codex itself, send a prompt fr
 To preview the integration without writing settings, run `fdc init --integration codex`.
 
 Codex uses the OpenAI Responses API. FDC gives Codex a local URL ending in `/v1` through `OPENAI_BASE_URL` and a temporary key through `OPENAI_API_KEY`. The saved profile reads its key from that same variable.
-
-This is the manifest on `main`. In v0.4.2, `path` is `~/.codex/config.toml`, and the first two rollback fields start with `profiles.fdc.`.
 
 <a id="shipped-manifest"></a>
 

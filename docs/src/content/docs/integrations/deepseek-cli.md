@@ -17,7 +17,7 @@ fdc run deepseek-cli
 
 FDC opens DeepSeek TUI with a local API URL and a temporary key. Select your model by its public name.
 
-On v0.4.2, choose the `openai` provider yourself. Newer builds set `DEEPSEEK_PROVIDER=openai` for you. They also check the version when you run `fdc run` or `fdc doctor`, and stop with `DeepSeek TUI requires version 0.8.35` if yours is different.
+FDC sets `DEEPSEEK_PROVIDER=openai` for you. It also checks the version when you run `fdc run` or `fdc doctor`, and stops with `DeepSeek TUI requires version 0.8.35` if yours is different.
 
 <a id="config-and-rollback"></a>
 
@@ -43,7 +43,7 @@ Look for `Streaming tool call received`. To check DeepSeek TUI itself, send a pr
 
 To preview the integration without writing settings, run `fdc init --integration deepseek-cli`.
 
-Discovery looks for the `deepseek` executable on PATH without running it. On v0.4.2, check the version yourself with `deepseek --version`. FDC sets `OPENAI_BASE_URL` to a local URL ending in `/v1` and puts a temporary key in `OPENAI_API_KEY`.
+Discovery looks for the `deepseek` executable on PATH without running it. FDC sets `OPENAI_BASE_URL` to a local URL ending in `/v1` and puts a temporary key in `OPENAI_API_KEY`.
 
 There's no native bundle for DeepSeek TUI. The connection passes FDC's offline checks but hasn't been confirmed inside the app yet.
 

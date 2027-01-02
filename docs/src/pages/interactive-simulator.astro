@@ -1,12 +1,13 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import { GPU_CLASSES, INTERCONNECTS, MODELS, NVME_CLASSES, PRESETS, UNIFIED_CLASSES } from '../lib/placement.mjs';
+import { DEFAULT_PRESET, GPU_CLASSES, INTERCONNECTS, MODELS, NVME_CLASSES, PRESETS, UNIFIED_CLASSES } from '../lib/placement.mjs';
 import '../styles/bench.css';
 
+const rig = PRESETS[DEFAULT_PRESET];
 const machines = [
-  { tier: 'vram', name: 'GPU pool', value: 24 },
-  { tier: 'unified', name: 'Mac unified', value: 16 },
-  { tier: 'ram', name: 'Server RAM', value: 8 },
+  { tier: 'vram', name: 'GPU pool', value: rig.vram },
+  { tier: 'unified', name: 'Mac unified', value: rig.unified },
+  { tier: 'ram', name: 'Server RAM', value: rig.ram },
 ];
 ---
 
@@ -36,7 +37,7 @@ const machines = [
       <div class="bench-bar bench-presets">
         <span class="bench-presets-label">Rig preset</span>
         <div class="fdc-seg" id="presets" role="group" aria-label="Cluster presets">
-          {Object.entries(PRESETS).map(([id, { label }]) => <button type="button" data-preset={id} aria-pressed={String(id === 'home')}>{label}</button>)}
+          {Object.entries(PRESETS).map(([id, { label }]) => <button type="button" data-preset={id} aria-pressed={String(id === DEFAULT_PRESET)}>{label}</button>)}
         </div>
       </div>
 
@@ -109,9 +110,9 @@ const machines = [
             <button type="button" data-parallel="tp" aria-pressed="false">Tensor (TP)</button>
           </div>
           <label for="tp-ways">TP GPUs <output id="tp-out" for="tp-ways"></output></label>
-          <input id="tp-ways" type="range" min="1" max="8" step="1" value="1" />
+          <input id="tp-ways" type="range" min="1" max="8" step="1" value={rig.tpWays} />
           <label for="batch">Concurrent users <output id="batch-out" for="batch"></output></label>
-          <input id="batch" type="range" min="1" max="16" step="1" value="1" />
+          <input id="batch" type="range" min="1" max="16" step="1" value={rig.batch} />
         </fieldset>
         <fieldset>
           <legend>Hardware classes</legend>
@@ -152,7 +153,7 @@ const machines = [
         </fieldset>
       </div>
 
-      <p class="bench-status" id="status" role="status">Everything is connected. Try switching to 405B or picking the 8× Spot GPU preset.</p>
+      <p class="bench-status" id="status" role="status">You’re on a LAN pool, and the whole 70B model fits in memory. Pick “Home setup” to see what happens when it doesn’t.</p>
     </section>
 
     <section class="bench-notes" aria-labelledby="bench-explained">
@@ -169,7 +170,7 @@ const machines = [
 
       <h3>Why more memory helps</h3>
       <p>
-        If the model doesn’t fit in memory, FDC has to read all of it from the SSD (labelled NVMe above) for every pass, so the SSD’s read speed sets how long a pass takes. To see the difference, choose “Home setup” and 70B. One pass takes about 6 seconds. Now move Server RAM from 8 GB to 10 GB. The model fits, and a pass takes about 160 milliseconds.
+        If the model doesn’t fit in memory, FDC has to read all of it from the SSD (labelled NVMe above) for every pass, so the SSD’s read speed sets how long a pass takes. The simulator starts on “LAN pool” with 70B, which fits, so a pass takes about 47 milliseconds. Choose “Home setup” and it no longer fits. One pass takes about 6 seconds. Now move Server RAM from 8 GB to 10 GB. The model fits, and a pass takes about 160 milliseconds.
       </p>
       <p>
         Once the model fits, more RAM makes no difference. More GPU memory still helps, because it moves parts of the model out of slower memory.
@@ -205,6 +206,7 @@ const machines = [
 
   <script>
     import {
+      DEFAULT_PRESET,
       GPU_CLASSES,
       INTERCONNECTS,
       MODELS,
@@ -228,8 +230,8 @@ const machines = [
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const state = {
       model: '70b',
-      preset: 'home',
-      ...PRESETS.home,
+      preset: DEFAULT_PRESET,
+      ...PRESETS[DEFAULT_PRESET],
       draft: true,
       alpha: 0.78,
       k: 4,
@@ -565,7 +567,7 @@ const machines = [
       refresh();
     };
 
-    applyPreset('home');
+    applyPreset(DEFAULT_PRESET);
     calm.addEventListener('change', syncMotion);
     syncMotion();
   </script>

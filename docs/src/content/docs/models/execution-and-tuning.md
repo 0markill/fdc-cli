@@ -30,7 +30,7 @@ runtime_prefix_block_tokens = 64
 
 If you already have a `[process]` table, add the line to it. To add several features, put all their names in one list. You can add and remove in the same file, but don't combine either one with `performance_enhancements`. That stops the role from starting, and so does a misspelled name. See [performance settings](/fdc-cli/reference/configuration/#performance) for every name on this page and what it needs.
 
-These add and remove settings are included in v0.4.2. On older v0.4.1 downloads, write the whole list in `performance_enhancements` and include `exact_prefix_reuse` to keep prompt reuse. [See what's new in v0.4.2](/fdc-cli/releases/whats-new/)
+These add and remove settings need v0.4.3 or later. On an older version, write the whole list in `performance_enhancements` and include `exact_prefix_reuse` to keep prompt reuse. [See what's new in v0.4.3](/fdc-cli/releases/whats-new/)
 
 The [engine performance settings](https://github.com/0markill/fdc/blob/main/docs/performance-configuration.md) list every name, where it goes, and the settings it reads.
 
@@ -89,7 +89,7 @@ performance_enhancements_add = [
 
 Without `uncached_direct_weight_io`, FDC sets aside enough memory to cache the whole file, so the model still has to fit. Streaming works with Llama and Qwen3.5 models. A worker that streams reads all of its layers from disk, so turn it on only where you need it.
 
-The SSD sets the speed. A 42 GB model on a 7 GB/s drive takes at least 6 seconds per token. FDC also checks everything it reads against a SHA-256 digest before using it. [Disk-streaming acceleration](#disk-streaming-acceleration) covers how newer engines overlap that check with reading and compute.
+The SSD sets the speed. A 42 GB model on a 7 GB/s drive takes at least 6 seconds per token. FDC also checks everything it reads against a SHA-256 digest before using it. [Disk-streaming acceleration](#disk-streaming-acceleration) covers how a worker overlaps that check with reading and compute.
 
 Once a model is deployed, `fdc discover` shows its memory tier:
 
@@ -105,10 +105,6 @@ To see whether the model is taking requests, [check its `readiness`](/fdc-cli/mo
 ## Disk-streaming acceleration
 
 A worker that [streams weights from disk](#run-a-model-bigger-than-memory) reads each part of the model, checks it against its SHA-256 digest, and then computes with it. Four worker enhancements overlap, combine, or avoid parts of that work. FDC times each one on your own file and disk, and uses it only where it's faster.
-
-:::note[Newer than v0.4.2]
-These four enhancements landed in the engine after v0.4.2, so the v0.4.2 downloads don't include them. Don't name them in a v0.4.2 `worker.toml`, because a name the worker doesn't know stops it from starting. SSD streaming itself is in v0.4.2.
-:::
 
 | Enhancement | Engine bit | What it does | What you gain |
 | --- | --- | --- | --- |

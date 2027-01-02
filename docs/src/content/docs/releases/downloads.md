@@ -5,7 +5,7 @@ description: Choose an archive, verify its integrity and update a CLI or optiona
 
 Download FDC for your computer, or use the updater if you already have the CLI. For a local model, you’ll also want the host package, which includes the programs that load and run it.
 
-The latest release is **v0.4.2**. It ships all five targets (including Linux ARM64), detached `metal`, `blas`, `vulkan`, and `cuda12` backend bundles, System One decision models, hosted gateway routing, and new opt-in speedups. [See what’s new](/fdc-cli/releases/whats-new/)
+The latest release is **v0.4.3**. It adds an MCP server with a status App, faster disk streaming, `fdc advise`, and text to speech. You can get it for all five targets, with separate `metal`, `blas`, `vulkan`, and `cuda12` backend bundles. [See what’s new](/fdc-cli/releases/whats-new/)
 
 ## Choose an archive
 
@@ -27,7 +27,7 @@ To run models on this machine, add the host package. It includes `fdcctl`, the c
 
 Backend bundles are separate from the host package. When you install `host`, the default `--backends auto` selects every bundle that matches your machine and attaches them side by side. [Choose backends yourself](/fdc-cli/getting-started/installation/#gpu-drivers-and-backend-bundles) if you’d rather not use the default.
 
-| Release target | Bundles in v0.4.2 |
+| Release target | Bundles in v0.4.3 |
 | --- | --- |
 | `aarch64-apple-darwin` | `metal`, `blas` |
 | `x86_64-apple-darwin` | None. The host package runs models on the CPU. |
@@ -37,9 +37,11 @@ Backend bundles are separate from the host package. When you install `host`, the
 
 FDC doesn’t install GPU drivers. The NVIDIA driver, Vulkan loader and driver (ICD), ROCm/HIP driver, and Intel Level Zero driver are host prerequisites, so install the ones your GPUs need first.
 
-The v0.4.2 `cuda12` and `vulkan` bundles passed archive and signature checks, but runtime tests on physical GPUs are still open. [See the v0.4.2 notes](/fdc-cli/releases/whats-new/#all-5-targets-and-detached-gpu-bundles).
+**Linux `cuda12` needs NVIDIA driver `550.54.14` or later** (CUDA 12.4), because its GPU kernels are compressed to fit. FDC doesn’t check this for you, so run `nvidia-smi` to see your version before you install. [See which GPUs need a newer driver](/fdc-cli/getting-started/installation/#gpu-drivers-and-backend-bundles).
 
-**Not in v0.4.2:** `hip` (ROCm) and `sycl` (Intel oneAPI) for Linux x86-64. The release tooling can already package both for upcoming releases, with multipart archives for large vendor runtimes. Before either is published, it still needs builds against the external Linux SDKs and qualification on physical GPUs.
+Runtime tests of the v0.4.3 `cuda12` and `vulkan` bundles on physical GPUs are still open.
+
+**Not in v0.4.3:** `hip` (ROCm) and `sycl` (Intel oneAPI) for Linux x86-64. The release tooling can package both, with multipart archives for large vendor runtimes. Before either is published, it still needs builds against the external Linux SDKs and qualification on physical GPUs.
 
 ## Verify before installing
 
@@ -49,7 +51,7 @@ The v0.4.2 `cuda12` and `vulkan` bundles passed archive and signature checks, bu
 
 ## Update
 
-If you run your own hosts on v0.4.0 or v0.4.1, [read what changes for your cluster](/fdc-cli/releases/whats-new/) before you move them to v0.4.2. Update all of them together.
+If you run your own hosts on an older version, [read what changes for your cluster](/fdc-cli/releases/whats-new/) before you move them to v0.4.3. Update all of them together.
 
 To see what’s available, check the signed release. FDC prints your current version and the one it found.
 
@@ -60,7 +62,7 @@ fdc update --check
 To preview an exact version with optional components, name the release and components in a dry run. FDC prints where it would install the files and which components it would use. Both the check and the dry run verify the manifest without downloading the archives.
 
 ```sh
-fdc update --dry-run --version v0.4.2 --components gateway,relay
+fdc update --dry-run --version v0.4.3 --components gateway,relay
 ```
 
 To update from the latest signed release and include the gateway and relay, run the update without the dry-run option.

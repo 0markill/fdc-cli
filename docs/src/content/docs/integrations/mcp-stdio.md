@@ -5,8 +5,8 @@ description: Let an MCP client look up FDC models, check fit, and manage backgro
 
 Connect an **MCP client** to FDC so it can look up your models, check whether one fits, and, if you allow it, manage background jobs.
 
-:::note[Newer than v0.4.2]
-This page covers the MCP server on FDC's `main` branch, which ships in the next CLI release. v0.4.2 has `fdc run mcp-stdio` with a single tool and no `fdc mcp` command. [See what's different on v0.4.2](#if-youre-on-v042).
+:::caution[Updating from v0.4.2 or earlier]
+`fdc run mcp-stdio` is now read-only, so `submit_job` disappears from clients that use it. To keep submitting jobs, change the arguments to `["mcp", "stdio", "--allow-operator-tools"]`.
 :::
 
 <a id="start-a-session"></a>
@@ -53,15 +53,34 @@ By default, a client gets three read-only tools. `--allow-operator-tools` turns 
 | --- | --- | --- |
 | `list_models`, `list_routes`, `preview_model` | See which models and routes are ready, and check whether a model fits at a context length | Always |
 | `cluster_status`, `list_adapters`, `explain_placement` | See worker and adapter state, and why a deployment was placed where it was | With `--allow-operator-tools` |
+| `list_workers`, `worker_status` | List workers and look at one in detail. Its rates are estimates of what the worker can do, not live throughput. | With `--allow-operator-tools` and an operator identity |
+| `list_deployments`, `deployment_status`, `scheduler_status`, `list_supply`, `observability_status` | Check deployments, scheduling, available capacity, and whether metrics, traces, and logs are on | With `--allow-operator-tools` and an operator identity |
 | `advise`, `list_jobs`, `job_status`, `submit_job`, `cancel_job` | Read tuning advice and manage [deadline jobs](/fdc-cli/workloads-and-security/deadline-jobs/) | With `--allow-operator-tools` and an operator identity |
 
 The flag doesn't grant any new access. Your cluster checks your certificate on every call, and the server lists only the tools your identity can use. If you pass the flag and still see three tools, check that the cluster is reachable and that your context has operator access.
 
 Clients can also use:
 
-- **Resources** `fdc://models` and `fdc://routes`, the same lists as JSON.
-- **Prompts** `fdc_check_fit` and `fdc_advise`, which point the model at the right tools.
-- **A status view**, `ui://fdc/status`, for clients that support MCP Apps. It shows totals such as `3 of 4 ready`, without model names. The page runs in a sandbox, loads nothing from the network, and only allows its own script to run.
+- **Resources** `fdc://models` and `fdc://routes`, the same lists as JSON. Operators also get `fdc://status`, `fdc://deployments`, and `fdc://workers`.
+- **Prompts** `fdc_check_fit` and `fdc_advise`, which point the model at the right tools. Operators also get `fdc_stats`, `fdc_diagnose`, `fdc_capacity`, and `fdc_watch`.
+- **The status App**, described next.
+
+## Watch your cluster in the status App
+
+If your client supports MCP Apps, open `ui://fdc/status` to see your cluster without leaving the chat. It only reads, so it can't submit or cancel a job.
+
+| View | What it shows |
+| --- | --- |
+| **Overview** | Readiness totals such as `3 of 4 ready`, without model names |
+| **Deployments** | Ready, preparing, retiring, and failed groups for each deployment, and what's blocking it |
+| **Workers** | Each worker, its CPU cores, and whether it's draining. For more on one, ask the agent to run `worker_status`. |
+| **Diagnostics** | Whether metrics, traces, and logs are on, and FDC's tuning advice |
+
+The last three views need the operator tools below. Without them, you see the Overview and a note that fleet details require operator access.
+
+Choose **Refresh** to update once, or **Auto** to update every 5 seconds until you choose **Pause**. Auto slows down after a failed update and pauses while the App is hidden. These buttons work only if your client lets Apps call server tools.
+
+The App runs in a sandbox, loads nothing from the network, and only allows its own script to run. In a terminal, [`fdc status --watch`](/fdc-cli/reference/cli/#fdc-status) gives you a similar summary.
 
 ## Allow cluster and job tools
 
@@ -187,20 +206,6 @@ Clients that support Tasks in MCP `2026-07-28` get a task back from `submit_job`
 | `-32003` FDC operation unavailable | 200 | Run `fdc status` to check the connection to your cluster. |
 
 Over HTTP, `401` means the token is wrong, and `403` means the host or origin doesn't match.
-
-## If you're on v0.4.2
-
-`fdc run mcp-stdio` offers one tool, `submit_job`, and asks for approval in the terminal. To check it, send the opening message an MCP client sends:
-
-```sh
-printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' | fdc run mcp-stdio
-```
-
-Look for `"name":"fdc"` under `serverInfo` and a `tools` entry under `capabilities`.
-
-:::caution[When you update]
-`fdc run mcp-stdio` becomes read-only, so `submit_job` disappears from clients that use it. To keep submitting jobs, change the arguments to `["mcp", "stdio", "--allow-operator-tools"]`.
-:::
 
 <a id="config-and-rollback"></a>
 

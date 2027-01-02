@@ -13,7 +13,7 @@ Pick your tool and follow its quick start.
 | --- | --- | --- | --- | --- |
 | [Claude Code](/fdc-cli/integrations/claude-code/) | `claude-code` | `harness` | Plugin | Live with `2.1.358` |
 | [Codex](/fdc-cli/integrations/codex/) | `codex` | `harness` | Plugin | Live with `0.180.0` |
-| [DeepSeek Harness](/fdc-cli/integrations/deepseek-harness/) | `deepseek-harness` | `harness` | Cordis plugin | Live with `0.2.1-rc.2`. The bundle installs, but [its tools don't load yet](/fdc-cli/integrations/deepseek-harness/#add-the-fdc-bundle). |
+| [DeepSeek Harness](/fdc-cli/integrations/deepseek-harness/) | `deepseek-harness` | `harness` | Cordis plugin | Live with `0.2.1-rc.2`, except [loading its tools](/fdc-cli/integrations/deepseek-harness/#add-the-fdc-bundle) |
 | [OpenCode](/fdc-cli/integrations/opencode/) | `opencode` | `harness` | Local plugin | Offline only |
 | [DeepSeek TUI](/fdc-cli/integrations/deepseek-cli/) | `deepseek-cli` | `harness` | None | Offline only, pinned to `0.8.35` |
 | [Antigravity](/fdc-cli/integrations/antigravity/) | `antigravity` | `ide` | Local plugin | Offline only |
@@ -23,8 +23,8 @@ Pick your tool and follow its quick start.
 
 **Live** means the bundle was installed in that version of the app on macOS. **Offline only** means the files pass FDC's own checks, but nobody has confirmed them inside the app yet.
 
-:::note[What's in v0.4.2]
-v0.4.2 includes every plugin in this table except DeepSeek Harness. The native bundles are on FDC's `main` branch and ship in the next CLI release.
+:::note[What's in the download]
+v0.4.3 includes every plugin in this table. The native bundles aren't in the release archives, so [build them from the engine source](#build-a-local-marketplace).
 :::
 
 To see what FDC can launch or help you set up, list the plugins it loaded.
@@ -102,7 +102,7 @@ Plugins only describe a connection. FDC never runs a program while it lists, det
 
 ## Build a local marketplace
 
-There's no public FDC marketplace to add yet, and the bundles aren't in the v0.4.2 download. If you have a checkout of the engine source (`0markill/fdc`) at `d0d60c42` or later, you can build a local one with Python 3.11 or later:
+There's no public FDC marketplace to add, and the bundles aren't in the release archives. If you have a checkout of the engine source (`0markill/fdc`) at `ddde59b1` or later, you can build a local one with Python 3.11 or later:
 
 ```sh
 cd /path/to/fdc

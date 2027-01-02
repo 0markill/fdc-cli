@@ -1,13 +1,13 @@
 {
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Pool heterogeneous compute for inference.",
   "homepage": "https://0markill.github.io/fdc-cli/",
   "license": "Apache-2.0 OR MIT",
   "notes": "scripts/dist_sync.py stamps this version and hash from finalized dist-release assets.",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.2/fdc-x86_64-pc-windows-msvc.zip",
-      "hash": "b13eac2181f56c72cf38640fa84c4e41e1761e2b240a4555e42ec6629478bf02"
+      "url": "https://github.com/0markill/fdc-cli/releases/download/v0.4.3/fdc-x86_64-pc-windows-msvc.zip",
+      "hash": "12b19f92b93dde63e08fc13161313dba8fb5d3d0b90da9441b0a9531f7ce730c"
     }
   },
   "bin": "fdc.exe"

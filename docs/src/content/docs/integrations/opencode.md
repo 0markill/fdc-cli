@@ -48,7 +48,7 @@ Look for `Managed settings restored`. If a setting changed after FDC wrote it, s
 
 FDC's native bundle for OpenCode is a local plugin in `integrations/opencode`. When OpenCode starts through `fdc run opencode`, the plugin asks FDC which models are available and hides any saved `fdc` models that aren't. It doesn't add new ones, so save each model with the command above first. Restart OpenCode to refresh the list.
 
-The bundle is newer than v0.4.2 and targets `@opencode/plugin` `2.7.0`. It passes FDC's offline checks but hasn't been confirmed inside OpenCode yet.
+The bundle isn't in the release archives, so you need a [checkout of the engine source](/fdc-cli/integrations/#build-a-local-marketplace). It targets `@opencode/plugin` `2.7.0`. It passes FDC's offline checks but hasn't been confirmed inside OpenCode yet.
 
 <a id="verify-the-protocol"></a>
 
