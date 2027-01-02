@@ -1,9 +1,12 @@
 ---
 title: Networks and join keys
-description: Start an FDC cluster, check connected workers, and learn how join keys work.
+description: Start an FDC cluster, add devices with join keys, and let workers find each other and control on your LAN.
 ---
 
-Start an FDC cluster on one machine, then use join keys to add devices. Each key sets what a device is allowed to do and how long the offer lasts.
+Start an FDC cluster on one machine, then add devices. Trust and discovery are separate steps:
+
+- **Trust.** A join key enrolls a device once and gives it its own certificates. Each key sets what a device is allowed to do and how long the offer lasts.
+- **Discovery.** Once authorized, workers find each other on the LAN automatically. They can find control through [LAN mDNS](#lan-auto-discovery-mdns), DNS SRV, or a static address.
 
 ## Create a cell
 
@@ -134,6 +137,31 @@ Use the `endpoint` from `client.toml` as the control address. Give every worker 
 ```
 
 Point the `[worker]` section of your host config at this file, then run `fdc host start --config ./config/host.toml`.
+
+### LAN auto-discovery (mDNS)
+
+mDNS finds addresses on your LAN. It doesn't grant access. Workers still authenticate to control over mTLS with the certificates from `fdc join` or your own CA, so an untrusted machine on the same Wi-Fi can't join your cluster.
+
+**Workers find each other automatically.** Authorized workers on the same LAN discover one another over `libp2p` mDNS, so you don't list the IP addresses of sibling workers. They ignore any peer that isn't authorized.
+
+**Workers can find control too.** `fdc join` writes `mode = "static"` with control's address by default, so you turn this on yourself. In `control.toml`, add this line to the existing `[advertise]` table to announce control on the LAN:
+
+```toml
+[advertise]
+mdns_service = "_fdc-control._tcp.local"
+```
+
+In each worker's `worker.toml`, set `[control]` to look for the same name. Remove `endpoints`, which isn't allowed with `mode = "mdns"`:
+
+```toml
+[control]
+mode = "mdns"
+service = "_fdc-control._tcp.local"
+```
+
+Control and each worker still need [addresses that other machines can reach](#start-a-worker-after-it-joins) in their own configs.
+
+Control discovery uses multicast on `224.0.0.251:5353` and only works within one LAN. On a network with managed DNS, set `mode = "dns_srv"` and point `service` at your SRV record instead. The [worker configuration](/fdc-cli/reference/configuration/#worker) shows all three modes.
 
 ## Inspect and manage devices
 

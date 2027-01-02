@@ -90,7 +90,7 @@ openai_http = "http://127.0.0.1:8080"
 native_grpc = "http://127.0.0.1:7443"
 grpc_web = "http://127.0.0.1:7444"
 settlement_grpc = "http://127.0.0.1:7445"
-# mdns_service = "_fdc._tcp.local"  # Optional. Lets workers on the LAN find control.
+# mdns_service = "_fdc-control._tcp.local"  # Optional. Lets workers on the LAN find control.
 
 # The data connections between control and workers.
 [network]
@@ -565,7 +565,7 @@ endpoints = ["http://127.0.0.1:7443"]            # 1 to 32. https with mTLS.
 # mode = "dns_srv"
 # service = "_fdc._tcp.example.org"
 # mode = "mdns"
-# service = "_fdc._tcp.local"                    # Same LAN only.
+# service = "_fdc-control._tcp.local"            # Same LAN only.
 
 # Connections between workers.
 [network]

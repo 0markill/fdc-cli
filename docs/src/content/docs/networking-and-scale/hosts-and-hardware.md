@@ -7,7 +7,7 @@ FDC runs models on a CPU and speeds up with each layer that fits in GPU memory (
 
 ## Choose a layout
 
-**Home or office LAN.** One machine runs control, and the others join as workers. Everything connects directly, so passing data between one model's layers adds only your LAN's latency.
+**Home or office LAN.** One machine runs control, and the others join as workers. Enrolled workers find each other automatically over mDNS, and you can [set them to find control over LAN mDNS too](/fdc-cli/networking-and-scale/networks-and-join-keys/#lan-auto-discovery-mdns). Everything connects directly, so passing data between one model's layers adds only your LAN's latency.
 
 ```mermaid
 flowchart LR
