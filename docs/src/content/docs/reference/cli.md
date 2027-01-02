@@ -26,6 +26,22 @@ FDC writes the config files to `~/.fdc/hosts/default/`, or to a folder named aft
 
 A new host is ready for more machines. Its worker pool takes any approved worker with the label `pool = "local"`, which [fdc join](#fdc-join) gives each new worker, and requests go to the copy with the least work waiting (`strategy = "least_predicted_work"`). FDC doesn't change the files of a host you already have.
 
+To let other machines on your LAN join, use `--lan`:
+
+```sh
+fdc create --lan
+```
+
+Control then listens on your network, with no addresses to set. Its certificate covers a stable name, `fdc-c-<control-uuid>.local`, and it announces itself over IPv4 and IPv6 mDNS as `_fdc-control._tcp.local`. It listens on `[::]` for both IPv6 and IPv4, or on `0.0.0.0` if this machine has only IPv4 or can't serve both from one listener. It also creates `peer-ca-cert.pem`, a separate CA for data connections between machines. mDNS only helps devices find control. Each one still needs a [join key](#fdc-invite). See [how to set up a LAN](/fdc-cli/networking-and-scale/networks-and-join-keys/#create-a-cell).
+
+| Flag | When to use it |
+| --- | --- |
+| `--lan` | Let machines on your LAN find and join this network. |
+| `--mdns` | Another name for `--lan`. |
+| `--interface <name>` | With `--lan`, use only this network interface, such as `en0`. Repeat it to add more. |
+
+Managed `fdc create` needs Linux or macOS. Private credential storage for it isn't implemented on Windows yet.
+
 To choose the addresses, roles, or limits yourself, start from a host file:
 
 ```sh
@@ -45,21 +61,32 @@ For signed components, pass `--bundle-dir` for a local bundle or `--release-url`
 Use a join key to connect this device to an FDC network as a client, a worker, or both.
 
 ```sh
-fdc join --key-file ./join-key.txt --role client
+fdc join --lan --key-file ./join-key.txt --role client+worker
 ```
 
-Use `--key-file` to read a saved key or `--stdin` to read a line from standard input. With neither flag, FDC reads `FDC_JOIN_KEY`. The `--role` choices are `client`, `worker`, and `client+worker`. The default is `client`, and the key must grant the role you ask for.
+With `--lan`, FDC looks up control's `.local` name over mDNS. It connects only on the bootstrap port from the join key, `7447`, and checks the server's TLS key against the fingerprint pinned in the key. The join key is what establishes trust, and mDNS only supplies an address. Without `--lan`, FDC connects to the address written in the key.
 
-FDC saves the connection and its credentials in your active context, which has to be empty. To keep an existing connection, name a new context with `--context`. A client is ready for [fdc run](#fdc-run) as soon as it joins.
+| Flag | When to use it |
+| --- | --- |
+| `--lan` | Find control on your LAN over mDNS. |
+| `--mdns` | Another name for `--lan`. |
+| `--interface <name>` | With `--lan`, use only this network interface. Repeat it to add more. |
+| `--key-file <path>` | Read a saved key. |
+| `--stdin` | Read the key as one line from standard input. With neither this nor `--key-file`, FDC reads `FDC_JOIN_KEY`. |
+| `--role <role>` | Join as a `client` (the default), `worker`, or `client+worker`. The key must grant the role you ask for. |
+
+`fdc join` needs Linux or macOS. Private credential storage for it isn't implemented on Windows yet.
+
+FDC saves the connection and its credentials in your active context, which has to be empty. To keep an existing connection, name a new context with `--context`. A client is ready for [fdc run](#fdc-run) as soon as it joins. With `--lan`, the saved [`client.toml`](/fdc-cli/reference/configuration/#operator-cli) uses `schema_version = 2` with mDNS discovery, so the client follows control to a new IP address without joining again.
 
 With `worker` or `client+worker`, FDC also writes a host file that runs just a worker, in `~/.fdc/hosts/default/` or a folder named after your context. The worker has its own ID and the label `pool = "local"`, and it connects to your control with the certificates it got when it joined. The output shows where the file is, and says `(worker approval pending)` if an operator has to approve the worker first.
 
 ```sh
-fdc join --key-file ./join-key.txt --role worker
+fdc join --lan --key-file ./join-key.txt --role worker
 fdc host start --config ~/.fdc/hosts/default/host.toml
 ```
 
-The generated addresses only work on this machine. Before you start a worker on a separate machine, [set addresses the other machines can reach](/fdc-cli/networking-and-scale/networks-and-join-keys/#start-a-worker-after-it-joins). If that folder already exists, FDC leaves it as it is and says so. The device has still joined.
+With `--lan`, the worker finds control over mDNS and picks its own address, so there's nothing to edit. Without it, the generated addresses only work on this machine. Before you start that worker on a separate machine, [set addresses the other machines can reach](/fdc-cli/networking-and-scale/networks-and-join-keys/#set-the-workers-address-yourself). If that folder already exists, FDC leaves it as it is and says so. The device has still joined.
 
 ## fdc advise
 
@@ -275,6 +302,24 @@ The first command lists files in the named root. The second narrows the results 
 - Repeat `--root` to search additional directories. The default is `~/.fdc/models`.
 - Use `--refresh` to revalidate catalog feeds. Use `--offline` to skip network access and use available cached data. Use `--local-only` to search local files without catalog caches.
 - Use `--context-length` to check a model at a specific context size. It applies to results from your connected network.
+
+### fdc discover lan
+
+List the FDC control services announcing themselves on your LAN. This looks for networks to join, not models.
+
+```sh
+fdc discover lan
+fdc discover lan --json --interface en0 --timeout-millis 3000
+```
+
+Treat the results as unverified hints. Any machine on the LAN can announce this service, and nothing in the list is checked until you run [fdc join](#fdc-join) with a join key. You can skip this command, because `fdc join --lan` does its own lookup.
+
+| Flag | When to use it |
+| --- | --- |
+| `--json` | Print the results as JSON, for scripts. |
+| `--service <name>` | Look for a particular mDNS service name. `fdc create --lan` announces `_fdc-control._tcp.local`. |
+| `--interface <name>` | Search on a particular network interface. |
+| `--timeout-millis <ms>` | Set how long to search, in milliseconds. |
 
 ## fdc catalog
 

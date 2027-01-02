@@ -12,13 +12,13 @@ Each file below is complete. Copy it, change the names, paths, and IDs, and keep
 | [`worker.toml`](#worker) | 2 | The process that runs models |
 | [`deployment.toml`](#deployment) | 1 | The first model control serves |
 | [`policy.toml`](#policy) | 1 | Time limits, privacy rules, and which workers take which requests |
-| [`fdcctl.toml`](#operator-cli) or a context's `client.toml` | 1 | Where the operator CLI connects |
+| [`fdcctl.toml`](#operator-cli) or a context's `client.toml` | 1, or 2 with `[discovery]` | Where the operator CLI connects |
 | [`gateway.toml`](#gateway) | None | One address for several specialists or clusters |
 | [`gateway-client.toml`](#gateway-client) | None | How `fdc run --gateway` reaches a gateway |
 | [`relay.toml`](#relay) | None | A meeting point for machines behind NAT |
 | `integration.toml` | 1 | How FDC launches a client. See the [plugin manifest guide](/fdc-cli/integrations/custom-plugins/). |
 
-`fdc create --model` writes the host, control, worker, deployment, and policy files for you, with certificates, in `~/.fdc/hosts/<context>/`. When a machine joins as a worker, `fdc join` writes its host and worker files there too. Write your own when you need something different.
+`fdc create --model` writes the host, control, worker, deployment, and policy files for you, with certificates, in `~/.fdc/hosts/<context>/`. When a machine joins as a worker, `fdc join` writes its host and worker files there too. To connect machines on a LAN, use [`fdc create --lan` and `fdc join --lan`](/fdc-cli/networking-and-scale/networks-and-join-keys/), which need no edits to these files. Write your own when you need something different.
 
 **How to read the examples**
 
@@ -93,7 +93,8 @@ openai_http = "http://127.0.0.1:8080"
 native_grpc = "http://127.0.0.1:7443"
 grpc_web = "http://127.0.0.1:7444"
 settlement_grpc = "http://127.0.0.1:7445"
-# mdns_service = "_fdc-control._tcp.local"  # Optional. Lets workers on the LAN find control.
+# mdns_service = "_fdc-control._tcp.local"  # Optional. Lets devices on the LAN find control.
+# mdns_interfaces = ["en0"]                 # Optional. Announce on these network interfaces only.
 
 # The data connections between control and workers.
 [network]
@@ -196,7 +197,9 @@ The blocks below are optional. Add the ones you need to the end of the file.
 
 ### Switch control to mTLS and let devices join
 
-`fdc invite create` and `fdc join` need this. Replace the `[listen]`, `[advertise]`, and `[security]` tables with these, and add `[enrollment]`. Use `https` addresses in `[etcd].endpoints` too, because mTLS mode refuses plain HTTP.
+`fdc invite create` and `fdc join` need this. On a LAN, `fdc create --lan` sets it up for you, with listeners on `[::]` for IPv6 and IPv4, or `0.0.0.0` where one listener can't serve both. Control advertises only the address families that all its listeners cover.
+
+To do it by hand, replace the `[listen]`, `[advertise]`, and `[security]` tables with these, and add `[enrollment]`. Use `https` addresses in `[etcd].endpoints` too, because mTLS mode refuses plain HTTP.
 
 ```toml
 [listen]
@@ -572,9 +575,13 @@ endpoints = ["http://127.0.0.1:7443"]            # 1 to 32. https with mTLS.
 # service = "_fdc._tcp.example.org"
 # mode = "mdns"
 # service = "_fdc-control._tcp.local"            # Same LAN only.
+# trusted_hosts = ["fdc-c-CONTROL_UUID.local"]   # Control hosts this worker may connect to.
 
 # Connections between workers.
 [network]
+# address_selection = "route_to_control"         # Optional. Use the local address that reaches
+                                                 # control, and follow it when it changes.
+# interfaces = ["en0"]                           # Optional. Use these network interfaces only.
 transports = [
   { transport = "quic", listen = "127.0.0.1:7445", advertise = "127.0.0.1:7445" },
 ]
@@ -709,6 +716,8 @@ mode = "development"                             # "development" (this machine o
 # certificate_ref = "file:/home/you/.fdc/contexts/default/worker-cert.pem"
 # private_key_ref = "file:/home/you/.fdc/contexts/default/worker-key.pem"
 # trust_bundle_ref = "file:/home/you/.fdc/contexts/default/ca-cert.pem"
+# The separate CA for data connections. fdc join --lan sets this.
+# peer_trust_bundle_ref = "file:/home/you/.fdc/contexts/default/peer-ca-cert.pem"
 
 # Optional. Labels your policy can match.
 # [metadata]
@@ -723,6 +732,22 @@ mkdir -p state && (umask 077; head -c 32 /dev/urandom > state/worker-peer.key)
 ```
 
 The blocks below are optional. Add the ones you need to the end of the file.
+
+### Set up LAN discovery by hand
+
+This is for configs you write yourself. `fdc create --lan` and `fdc join --lan` fill in these settings for you. To add them to your own files, follow the [manual mDNS steps](/fdc-cli/networking-and-scale/networks-and-join-keys/#lan-auto-discovery-mdns).
+
+| File | Setting | What it does |
+| --- | --- | --- |
+| `control.toml` | `[advertise] mdns_service` | Announces control on the LAN under this service name. |
+| `control.toml` | `[advertise] mdns_interfaces` | Limits the announcement to these network interfaces. |
+| `worker.toml` | `[control] mode = "mdns"` and `service` | Looks for control under the same service name. You can't combine it with `endpoints`. |
+| `worker.toml` | `[control] trusted_hosts` | Names the control hosts this worker may connect to, such as `fdc-c-CONTROL_UUID.local`. |
+| `worker.toml` | `[network] address_selection = "route_to_control"` | Uses the local address this machine reaches control from. When it changes, the worker reopens its listeners and tells control the new address. IPv6 zone IDs stay on this machine. |
+| `worker.toml` | `[network] interfaces` | Limits the worker to these network interfaces. |
+| `worker.toml` | `[security] peer_trust_bundle_ref` | The CA for data connections between machines, `peer-ca-cert.pem`. It's separate from `trust_bundle_ref`, which checks control. |
+
+mDNS supplies addresses and never establishes trust. Workers still need certificates from `fdc join` or your own CA.
 
 ### Drain when a spot node is reclaimed
 
@@ -972,6 +997,26 @@ private_key_ref = "file:client-key.pem"
 trust_bundle_ref = "file:ca-cert.pem"
 ```
 
+`fdc join --lan` writes version 2, which adds a `[discovery]` table. The client finds control's current address over mDNS, so you don't join again when it changes:
+
+```toml
+schema_version = 2
+endpoint = "https://fdc-c-CONTROL_UUID.local:7443"   # Control's stable name, not an IP address.
+
+[discovery]
+mode = "mdns"
+service = "_fdc-control._tcp.local"
+# interfaces = ["en0"]                               # Optional. Use these network interfaces only.
+
+[security]
+mode = "mtls"
+certificate_ref = "file:client-cert.pem"
+private_key_ref = "file:client-key.pem"
+trust_bundle_ref = "file:ca-cert.pem"
+```
+
+On the machine that runs control, the local context connects over loopback instead. It uses IPv4 or IPv6 to match the listener saved in `control.toml`, whatever state your network interfaces are in.
+
 ## Context and credentials
 
 A context is a saved connection to an FDC network. Each command reads its addresses and credentials from the active context.
@@ -979,7 +1024,8 @@ A context is a saved connection to an FDC network. Each command reads its addres
 | Path | What FDC reads or stores |
 | --- | --- |
 | `~/.fdc/current` | The saved context name. With no selection file, the CLI uses `default`. |
-| `~/.fdc/contexts/<name>/client.toml` | The operator connection with `schema_version = 1`, `endpoint`, and `[security]`. |
+| `~/.fdc/contexts/<name>/client.toml` | The operator connection with `schema_version = 1`, `endpoint`, and `[security]`. After `fdc join --lan`, it's `schema_version = 2` with a `[discovery]` table too. |
+| `~/.fdc/contexts/<name>/peer-ca-cert.pem` | The separate CA for data connections between machines, saved by `fdc join --lan`. |
 | `~/.fdc/contexts/<name>/api-origin` | The upstream HTTPS origin for a client launched through FDC. Use the origin alone, such as `https://localhost:8443`, with no path beyond `/`. |
 | `~/.fdc/contexts/<name>/api-token` | The credential for that upstream API. On Unix, use an owner-only regular file with mode `0600` in a private context directory. |
 | `~/.fdc/hosts/<name>/` | The host, control, worker, deployment, and policy files `fdc create --model` writes for that context. On a machine that joined as a worker, just the host and worker files, written by `fdc join`. |

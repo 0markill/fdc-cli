@@ -7,7 +7,21 @@ FDC runs models on a CPU and speeds up with each layer that fits in GPU memory (
 
 ## Choose a layout
 
-**Home or office LAN.** One machine runs control, and the others join as workers. Enrolled workers find each other automatically over mDNS, and you can [set them to find control over LAN mDNS too](/fdc-cli/networking-and-scale/networks-and-join-keys/#lan-auto-discovery-mdns). Everything connects directly, so passing data between one model's layers adds only your LAN's latency.
+**Home or office LAN.** One machine runs control, and the others join as workers. You don't type an IP address or edit a config file:
+
+```sh
+# On the machine that runs control
+fdc create --lan
+fdc invite create --role worker          # In a second terminal
+
+# On each worker, with the key saved in join-key.txt
+fdc join --lan --key-file ./join-key.txt --role worker
+fdc host start --config ~/.fdc/hosts/default/host.toml
+```
+
+mDNS finds the machines, and the [join key](/fdc-cli/networking-and-scale/networks-and-join-keys/) decides which ones to trust. Workers and clients [keep up when your router changes an address](/fdc-cli/networking-and-scale/networks-and-join-keys/#when-addresses-change), over IPv4 or IPv6. Everything connects directly, so passing data between one model's layers adds only your LAN's latency.
+
+Managed `fdc create` and `fdc join` need Linux or macOS. Private credential storage for them isn't implemented on Windows yet.
 
 ```mermaid
 flowchart LR
@@ -85,7 +99,7 @@ See how many logical processors this machine has. `--compare` adds a reminder th
 fdc host preview --compare
 ```
 
-Start the services you set up in your host config. The host runner stays in the foreground, so open a second terminal to list workers in your current context.
+Start the services in a host config, either one you wrote or the one `fdc join` saved in `~/.fdc/hosts/default/`. The host runner stays in the foreground, so open a second terminal to list workers in your current context.
 
 ```sh
 fdc host start --config ./config/host.toml
