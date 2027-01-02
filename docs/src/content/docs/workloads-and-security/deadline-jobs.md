@@ -35,7 +35,16 @@ FDC uploads your input in chunks and checks the server’s reply before printing
 If you lose the reply, retry with the same operation ID, deployment and creation revision, timestamps, privacy setting, and input. Use a fresh ID for each new job.
 :::
 
-Jobs are private by default. FDC adds `"private": true` to the request even if you omit `--private`. If this job is allowed to use an external provider, pass `--allow-external-fallback` in place of `--private`. This skips the automatic privacy mark. External dispatch still needs a matching route and permission under your serving policy.
+## Overflow to an external provider before a deadline miss
+
+Jobs are private by default. FDC adds `"private": true` even if you omit `--private`, keeping the request on your own workers. A private job that can't finish locally before its deadline expires without a result.
+
+If a job is allowed to finish on an external API when local workers can't meet the deadline:
+
+1. Pass `--allow-external-fallback` in place of `--private` when you submit the job.
+2. In `policy.toml`, set `external_route_allowed = true` under `[inference]`, configure your approved providers, and include `"completion_deadline_miss"` in `[inference.external_fallback].allowed_causes` (alongside any other causes you want, such as `"predicted_sla_miss"` or `"overloaded"`). See [Allow an external provider](/fdc-cli/reference/configuration/#allow-an-external-provider).
+
+When FDC predicts that local workers won't finish before the deadline, it dispatches the job to an authorized external provider predicted to finish in time. Deadlines are never extended: if no allowed local or external path can finish before the cutoff, the job expires without a result.
 
 ## Watch and retrieve
 

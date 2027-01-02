@@ -374,7 +374,7 @@ fdc job submit --operation-id OPERATION_ID --deployment DEPLOYMENT_ID \
   --retain RETAIN_UNTIL_UNIX_MS --input-file ./filing-0412.json --private
 ```
 
-- **The deadline is firm.** A job that can't finish in time expires without a result. Set the deadline earlier than your real cutoff, so you have time to run it again.
+- **The deadline is firm, and private jobs stay local.** Because this batch uses `--private`, FDC won't overflow it to an external API, so a job that can't finish on your machines in time expires without a result. Set the deadline earlier than your real cutoff so you have time to rerun it. For non-private batches that can overflow externally when local workers are predicted to miss the deadline, see [overflowing deadline jobs to an external provider](/fdc-cli/workloads-and-security/deadline-jobs/#overflow-to-an-external-provider-before-a-deadline-miss).
 - **Jobs share your workers.** They don't wait for the machines to be idle, so submit them when the desk is quiet.
 - **Collect results with the same certificate.** A job belongs to the certificate that submitted it, and client certificates last 24 hours by default. For longer gaps, raise `client_credential_ttl_seconds` in `control.toml` before the device joins.
 - **Jobs take chat requests only.** To score a batch with a decision model, have a script call `/v1/systemone` for each document.
