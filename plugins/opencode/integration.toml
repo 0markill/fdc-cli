@@ -12,6 +12,7 @@ rollback_fields = [
 ]
 
 [detection]
+config_path = "~/.config/opencode"
 binary = "opencode"
 
 [env_injection]

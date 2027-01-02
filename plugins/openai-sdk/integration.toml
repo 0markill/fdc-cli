@@ -7,7 +7,7 @@ live_probe_fixture = "codex-responses-turn.json"
 rollback_fields = []
 
 [detection]
-module = "openai"
+mode = "explicit"
 
 [env_injection]
 OPENAI_BASE_URL = "loopback_v1"

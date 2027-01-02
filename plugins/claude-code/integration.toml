@@ -7,6 +7,7 @@ live_probe_fixture = "claude-messages-tool-turn.json"
 rollback_fields = ["env.ANTHROPIC_BASE_URL", "model"]
 
 [detection]
+config_path = "~/.claude"
 binary = "claude"
 
 [env_injection]

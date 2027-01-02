@@ -7,7 +7,7 @@ live_probe_fixture = "claude-messages-tool-turn.json"
 rollback_fields = []
 
 [detection]
-module = "anthropic"
+mode = "explicit"
 
 [env_injection]
 ANTHROPIC_BASE_URL = "loopback_origin"

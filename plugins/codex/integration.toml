@@ -14,6 +14,7 @@ rollback_fields = [
 ]
 
 [detection]
+config_path = "~/.codex"
 binary = "codex"
 
 [env_injection]
